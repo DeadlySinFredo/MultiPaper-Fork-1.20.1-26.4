@@ -5,10 +5,10 @@ Subject: [PATCH] Add MultiPaper API
 
 
 diff --git a/src/main/java/org/bukkit/Bukkit.java b/src/main/java/org/bukkit/Bukkit.java
-index 584e3b08935f43beb27f478cc72229b6a5f40689..31d4e2df37990e75e16404cfc4fc8e0275d7deed 100644
+index bb09c468ab1261ea4eaf59012d30a2e45199caf7..2ef32fbb8ba0d05a088581abdf4f06fffea857df 100644
 --- a/src/main/java/org/bukkit/Bukkit.java
 +++ b/src/main/java/org/bukkit/Bukkit.java
-@@ -765,6 +765,28 @@ public final class Bukkit {
+@@ -795,6 +795,28 @@ public final class Bukkit {
          return server.getServicesManager();
      }
  
@@ -38,10 +38,10 @@ index 584e3b08935f43beb27f478cc72229b6a5f40689..31d4e2df37990e75e16404cfc4fc8e02
       * Gets a list of all worlds on this server.
       *
 diff --git a/src/main/java/org/bukkit/Chunk.java b/src/main/java/org/bukkit/Chunk.java
-index 4418c41f75e9a190dd77abdd6048b0a4fb2a57ed..8f35880c12e16a8ed7f1ef7d3fd9df5cd2569d7b 100644
+index bc8b5bc17706250b8535b1b309134843d2ce2bb1..9ced31c0e23fe8304a214068ad026648884c3099 100644
 --- a/src/main/java/org/bukkit/Chunk.java
 +++ b/src/main/java/org/bukkit/Chunk.java
-@@ -192,6 +192,26 @@ public interface Chunk extends PersistentDataHolder {
+@@ -212,6 +212,26 @@ public interface Chunk extends PersistentDataHolder {
       */
      boolean unload();
  
@@ -69,7 +69,7 @@ index 4418c41f75e9a190dd77abdd6048b0a4fb2a57ed..8f35880c12e16a8ed7f1ef7d3fd9df5c
       * Checks if this chunk can spawn slimes without being a swamp biome.
       *
 diff --git a/src/main/java/org/bukkit/Location.java b/src/main/java/org/bukkit/Location.java
-index 1bfe465b9aaeea7d3c871140145b7de1b8f1d93d..2a18c57a2b6c686a807a19e44e6db2f0eb57b566 100644
+index a104efba13133ce2bc397e32af53da8889218e11..8f6e2d963c408934d68289fd4c181ec92479e014 100644
 --- a/src/main/java/org/bukkit/Location.java
 +++ b/src/main/java/org/bukkit/Location.java
 @@ -346,6 +346,30 @@ public class Location implements Cloneable, ConfigurationSerializable, io.paperm
@@ -248,10 +248,10 @@ index 0000000000000000000000000000000000000000..809fcfc71b8d7ebdf9321b860543c9de
 +    }
 +}
 diff --git a/src/main/java/org/bukkit/Server.java b/src/main/java/org/bukkit/Server.java
-index aaef58468a3c31f35e5067ed4263e9dd3fbddddd..90473491298e519155d0444cc0828d1f8cc3f3fe 100644
+index 36d8ce7a21513600ab10b7e6f47c9f1d2cc51947..32e1730f2aa1115ab5f941a380b33b5bbe37acc0 100644
 --- a/src/main/java/org/bukkit/Server.java
 +++ b/src/main/java/org/bukkit/Server.java
-@@ -640,6 +640,24 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
+@@ -667,6 +667,24 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
      @NotNull
      public ServicesManager getServicesManager();
  
@@ -277,10 +277,10 @@ index aaef58468a3c31f35e5067ed4263e9dd3fbddddd..90473491298e519155d0444cc0828d1f
       * Gets a list of all worlds on this server.
       *
 diff --git a/src/main/java/org/bukkit/World.java b/src/main/java/org/bukkit/World.java
-index 63bf1d70cce9176f47a158a4a767b1bf38d60dbd..b45339c1ba6c9dfd288a67d50d29c36808656aa2 100644
+index 0f2f7cb8acb226d6f9a1085ec9cac3f8faa77813..7da49e26dda1ca62c4913a6e64a1aca8da77df28 100644
 --- a/src/main/java/org/bukkit/World.java
 +++ b/src/main/java/org/bukkit/World.java
-@@ -399,6 +399,26 @@ public interface World extends RegionAccessor, WorldInfo, PluginMessageRecipient
+@@ -426,6 +426,26 @@ public interface World extends RegionAccessor, WorldInfo, PluginMessageRecipient
      @Deprecated
      public boolean isChunkInUse(int x, int z);
  
@@ -308,7 +308,7 @@ index 63bf1d70cce9176f47a158a4a767b1bf38d60dbd..b45339c1ba6c9dfd288a67d50d29c368
       * Loads the {@link Chunk} at the specified coordinates.
       * <p>
 diff --git a/src/main/java/org/bukkit/block/Block.java b/src/main/java/org/bukkit/block/Block.java
-index 41b7310a514bf4d42c501e4bffe04008bda2541f..3408b26127c0bf08b009a5253c0b4663d51f0da5 100644
+index a13c8ddd4a1222e7a16debb61769af3758502d7c..7d882d2b033cd06db11d456794a24a5937f10700 100644
 --- a/src/main/java/org/bukkit/block/Block.java
 +++ b/src/main/java/org/bukkit/block/Block.java
 @@ -440,6 +440,28 @@ public interface Block extends Metadatable, Translatable, net.kyori.adventure.tr
@@ -341,10 +341,10 @@ index 41b7310a514bf4d42c501e4bffe04008bda2541f..3408b26127c0bf08b009a5253c0b4663
       * Checks if this block is empty.
       * <p>
 diff --git a/src/main/java/org/bukkit/entity/Entity.java b/src/main/java/org/bukkit/entity/Entity.java
-index 98de85d1382fe84cdc2e2c9db04bf1b4f157291c..36d21a3083db86b0d1ed586e62fb239d7957dc9b 100644
+index 2d12c70b0baa50504619c8e37881a11a56d7df2c..325883333bd2494667b0d2c3b461de3f6341be10 100644
 --- a/src/main/java/org/bukkit/entity/Entity.java
 +++ b/src/main/java/org/bukkit/entity/Entity.java
-@@ -235,6 +235,26 @@ public interface Entity extends Metadatable, CommandSender, Nameable, Persistent
+@@ -246,6 +246,26 @@ public interface Entity extends Metadatable, CommandSender, Nameable, Persistent
       */
      public int getEntityId();
  
@@ -372,11 +372,11 @@ index 98de85d1382fe84cdc2e2c9db04bf1b4f157291c..36d21a3083db86b0d1ed586e62fb239d
       * Returns the entity's current fire ticks (ticks before the entity stops
       * being on fire).
 diff --git a/src/main/java/org/bukkit/entity/Player.java b/src/main/java/org/bukkit/entity/Player.java
-index d3d5d2c78cc4ee36beaa355ef7e61ef13332abab..e19096451411b48222f9936ddbaf632e6c4c6558 100644
+index c41b5e13c519b3f48cbc866ad77b153cdde13136..485085f693540b1fd2ce813fbe539e3785432987 100644
 --- a/src/main/java/org/bukkit/entity/Player.java
 +++ b/src/main/java/org/bukkit/entity/Player.java
-@@ -499,6 +499,84 @@ public interface Player extends HumanEntity, Conversable, OfflinePlayer, PluginM
-      */
+@@ -588,6 +588,84 @@ public interface Player extends HumanEntity, Conversable, OfflinePlayer, PluginM
+     @Deprecated
      public void setBedSpawnLocation(@Nullable Location location, boolean force);
  
 +    // MultiPaper start
@@ -458,5 +458,5 @@ index d3d5d2c78cc4ee36beaa355ef7e61ef13332abab..e19096451411b48222f9936ddbaf632e
 +    // MultiPaper end
 +
      /**
-      * Play a note for a player at a location. This requires a note block
-      * at the particular location (as far as the client is concerned). This
+      * Sets the Location where the player will respawn.
+      *
