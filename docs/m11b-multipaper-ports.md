@@ -75,17 +75,24 @@ Was dafür geändert wurde:
 - Eigene Befehle (`/servers`, `/mpmap` …) werden nach Purpurs Befehlen registriert, nicht im Konstruktor der Befehlsliste (der Plugin-Manager fehlte dort noch).
 - `scheduleTick`-Hook überspringt `WorldGenRegion` (warf außerhalb der Region und brach die Weltgenerierung ab). Purpur 1.20.6 hat keinen Profiler mehr; die Aufrufe im Chunk-Handler sind auskommentiert.
 - Master und Messaging-Protokoll bauen mit `release 17`, weil shadow 8.1.1 keine Java-21-Klassen liest.
+- Externe Spieler (Spieler eines anderen Servers) haben keinen Netty-Channel. Seit 1.20.2 laufen alle Pakete über `Connection.send(packet, listener, flush)`, und jeder Spieler wird pro Tick geleert. `ExternalPlayerConnection` überschreibt deshalb die dreistellige `send`-Methode und `flushChannel()`. Vorher wurden keine Pakete an externe Spieler weitergeleitet, und der zweite Server stürzte ab, sobald ein Spieler beitrat. Dazu kommen zwei Null-Prüfungen: das Locale-Attribut in `handleClientInformation` und ein leerer Tab-Listen-Name in `PlayerListNameUpdatePacket`.
 
 Weggelassen, weil in 1.20.6 überholt: „Fix decompile issues“, „Paper config changes“ (`keepSpawnLoaded` ist jetzt die Gamerule `spawnChunkRadius`), Pferderüstungs-Sound, die Umgehung der Item-Bereinigung (Paper bereinigt nur noch auf Wunsch), Pufferfish-DAB, zwei temporäre Debug-Logs, die Enchantment-Sortierung (NBT-Liste gibt es nicht mehr), der Tag-Parser-Backport (in Paper enthalten).
 
 Offen: die Performance-Änderung „Only create a spawner state when we are actually spawning mobs“ ist nicht portiert (Upstream-Logik bleibt); `RegionFileIOThread.doesRegionFileExist` gibt es nicht mehr, die Abkürzung für vorhandene Region-Dateien ist ungeprüft. `WorldUUID` loggt beim ersten Start eine `EOFException`, weil der Master noch keine `uid.dat` hat (so auch in 1.20.1, harmlos).
 
-Test (2026-12-16, lokal, Container `mpc-test-*` auf `debian:12`, Temurin 23 vom Host nur lesend, nicht privilegiert): Master und zwei Server starten; beide verbinden sich direkt miteinander; `/servers` zeigt beide; ein Block, den s1 setzt, ist auf s2 sichtbar und umgekehrt; Region-Dateien liegen beim Master. Skripte: `tools/m11b-test/cluster.sh <testordner>`, danach `tools/m11b-test/sync-test.sh`. Der Testordner braucht `master/master.jar` und `s1`, `s2` mit `server.jar` (Bundler-Jar), `eula.txt`, `server.properties` (RCON an, Passwort `mpctest`) und `multipaper.yml` (`master-connection.master-address: mpc-test-master:35353`, `my-name`).
+Test (2026-12-16, lokal, Container `mpc-test-*`, nicht privilegiert, JDKs vom Host nur lesend): Ergebnis in `../MultiPaperCloud-m11b-work/test/1206/test-results.txt`, Client-Ausgaben und Velocity-Log in `test/1206/player-test/`.
+
+- Sync-Test (`sync-test.sh`, RCON): Master und zwei Server starten, beide verbinden sich direkt miteinander, `/servers` zeigt beide. Ein Block, den s1 setzt, ist auf s2 sichtbar und umgekehrt, die Gegenprobe schlägt wie erwartet fehl. `save-all` schreibt die Region-Dateien beim Master. Bestanden.
+- Spieler-Test (`player-test.sh`): Velocity 4.4.1 (offline, Modern Forwarding) vor beiden Servern, zwei headless Clients (`tools/m11b-test/mc-client`, MCProtocolLib `1.20.6-2-SNAPSHOT`). alice tritt über Velocity bei und landet auf s1, bob tritt über den Forced Host `s2.mpc-test` auf s2 bei. MultiPaper-`/servers` zeigt je einen Spieler pro Server. Beide sehen sich gegenseitig in der Tab-Liste und als Spieler-Entity. Ein Schwein, das per RCON auf s1 neben alice erscheint, sieht bob auf s2. Die Server-Logs enthalten keine Exceptions außer dem bekannten SSL-Rauschen. Bestanden.
+- Grenze wie in 1.20.1: Ein Wechsel mit Velocitys `/server` zwischen zwei Servern desselben MultiPaper-Clusters wird abgewiesen („You are already logged in“). Velocity meldet sich beim neuen Server an, bevor es den alten verlässt, und MultiPaper lässt keinen zweiten Login zu, solange der Spieler auf einem anderen Server des Clusters ist. Spieler werden deshalb beim Beitritt auf einen Server verteilt (Forced Host oder Lastverteilung), nicht per `/server` umgezogen.
+
+Ablauf: `tools/m11b-test/proxy-setup.sh <testordner> <velocity-ordner>`, `cluster.sh <testordner>`, `sync-test.sh`, `player-test.sh <testordner> <client-installordner> <velocity-ordner>`. Der Testordner braucht `master/master.jar` und `s1`, `s2` mit `server.jar` (Bundler-Jar), `eula.txt`, `server.properties` (online-mode aus, RCON an, Passwort `mpctest`) und `multipaper.yml` (`master-connection.master-address: mpc-test-master:35353`, `my-name`). Den Client baut `gradle -p tools/m11b-test/mc-client -Pmcpl=<MCProtocolLib-Version> installDist`.
 
 Gebaute Jars (lokal, nicht im Repo), Ordner `../MultiPaperCloud-m11b-work/dist/1.20.6/`:
 
 | Jar | SHA-256 |
 |---|---|
-| `multipaper-paperclip-1.20.6-R0.1-SNAPSHOT-mojmap.jar` (Verteil-Jar) | `321179f9f6267f0629d3b84df937e9586d43c67d5865fc00b9d3846b643ac77d` |
-| `multipaper-bundler-1.20.6-R0.1-SNAPSHOT-mojmap.jar` (Testlauf ohne Download) | `a651911aa9804ad56cfa6b80a0e43046f17ce02fdfa132739f7fb9d1cf62845f` |
+| `multipaper-paperclip-1.20.6-R0.1-SNAPSHOT-mojmap.jar` (Verteil-Jar) | `aec6097500fb974a46e9aaba28b5f328a9be8154cd522be8d5088827569ec81c` |
+| `multipaper-bundler-1.20.6-R0.1-SNAPSHOT-mojmap.jar` (Testlauf ohne Download) | `f7217a1c730b1b0b12eafaaa213798843fef74a02bc78189964058a1e9f92a70` |
 | `multipaper-master-2.12.3-all.jar` | `be26746ed526c1b26fbfd9c4e1f723438445695c91b851347cb3860f1d1bb61d` |
