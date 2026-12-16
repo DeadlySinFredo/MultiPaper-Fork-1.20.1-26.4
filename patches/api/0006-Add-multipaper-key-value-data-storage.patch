@@ -5,18 +5,18 @@ Subject: [PATCH] Add multipaper key-value data storage
 
 
 diff --git a/src/main/java/org/bukkit/Bukkit.java b/src/main/java/org/bukkit/Bukkit.java
-index 4485e50a4ce952638f78694223a24ad7b69ebdcd..904748314c846a6fa0851488aa336bebbfa6a376 100644
+index c475e1064bcb473471d924b19843f1ad03528b3e..21c7f07e9505161cd1c88d6b50528fac46ee7cb7 100644
 --- a/src/main/java/org/bukkit/Bukkit.java
 +++ b/src/main/java/org/bukkit/Bukkit.java
-@@ -57,6 +57,7 @@ import org.jetbrains.annotations.Contract;
+@@ -60,6 +60,7 @@ import org.bukkit.util.CachedServerIcon;
+ import org.jetbrains.annotations.Contract;
  import org.jetbrains.annotations.NotNull;
  import org.jetbrains.annotations.Nullable;
- import io.papermc.paper.util.JarManifests; // Paper
 +import puregero.multipaper.MultiPaperDataStorage;
  
  /**
   * Represents the Bukkit core, for version and Server singleton handling
-@@ -855,6 +856,17 @@ public final class Bukkit {
+@@ -885,6 +886,17 @@ public final class Bukkit {
      public static String getLocalServerName() {
          return server.getLocalServerName();
      }
@@ -35,10 +35,10 @@ index 4485e50a4ce952638f78694223a24ad7b69ebdcd..904748314c846a6fa0851488aa336beb
  
      /**
 diff --git a/src/main/java/org/bukkit/Server.java b/src/main/java/org/bukkit/Server.java
-index 2b1ea1f427dc757b9e5da656cb9cb341acd00d00..8d6220333acfc0cea807eb8fa077e78e2730e477 100644
+index fed6ac288f3a23d93d7edfe7778b72650999b011..11987c4423ceba06030e1e6ad77113a3c947e9c1 100644
 --- a/src/main/java/org/bukkit/Server.java
 +++ b/src/main/java/org/bukkit/Server.java
-@@ -57,6 +57,7 @@ import org.bukkit.util.CachedServerIcon;
+@@ -61,6 +61,7 @@ import org.bukkit.util.CachedServerIcon;
  import org.jetbrains.annotations.Contract;
  import org.jetbrains.annotations.NotNull;
  import org.jetbrains.annotations.Nullable;
@@ -46,7 +46,7 @@ index 2b1ea1f427dc757b9e5da656cb9cb341acd00d00..8d6220333acfc0cea807eb8fa077e78e
  
  /**
   * Represents a server implementation.
-@@ -722,6 +723,15 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
+@@ -749,6 +750,15 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
       */
      @NotNull
      public String getLocalServerName();
