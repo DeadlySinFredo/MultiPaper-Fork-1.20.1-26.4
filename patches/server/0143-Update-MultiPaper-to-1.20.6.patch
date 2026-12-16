@@ -67,7 +67,7 @@ index 4b3eff5e798c6053991701cdf6814ddd7f17d601..ee871557c6ff3894236b5d2ad5e0fd48
  import com.mojang.authlib.GameProfile;
  import com.mojang.datafixers.util.Either;
 diff --git a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index e50e748744020d73d3306d6463cc10212868a618..a2e229c686ac414b740151f6627134d55d58da85 100644
+index e50e748744020d73d3306d6463cc10212868a618..ff31375bdb80f05d7ac9694f02aa1f748d0db95e 100644
 --- a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -2238,7 +2238,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
@@ -79,6 +79,14 @@ index e50e748744020d73d3306d6463cc10212868a618..a2e229c686ac414b740151f6627134d5
          } else {
              ServerGamePacketListenerImpl.LOGGER.warn("{} tried to set an invalid carried item", this.player.getName().getString());
              this.disconnect("Invalid hotbar selection (Hacking?)", org.bukkit.event.player.PlayerKickEvent.Cause.ILLEGAL_ACTION); // CraftBukkit // Paper - kick event cause
+@@ -3615,6 +3615,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+         // Paper end - do not accept invalid information
+         MultiPaperPlayerHandler.handleClientInformation(this.player, packet); // MultiPaper
+         this.player.updateOptions(packet.information());
++        if (this.connection.channel != null) // MultiPaper - external players have no channel
+         this.connection.channel.attr(io.papermc.paper.adventure.PaperAdventure.LOCALE_ATTRIBUTE).set(net.kyori.adventure.translation.Translator.parseLocale(packet.information().language())); // Paper
+     }
+ 
 diff --git a/src/main/java/net/minecraft/server/players/PlayerList.java b/src/main/java/net/minecraft/server/players/PlayerList.java
 index 8e9756248b4acd32e0733c14d040dc5cbd09260a..27dbcee279bb80e39a32e6429c5f54cde686e8a5 100644
 --- a/src/main/java/net/minecraft/server/players/PlayerList.java
@@ -390,7 +398,7 @@ index bfe98067f3a73aa4cdb17d31c8ab34dad0a718b4..44c0b2064f44fb52fb72da1cf3aa6d58
  import com.google.common.collect.ImmutableSet;
  import com.google.common.io.BaseEncoding;
 diff --git a/src/main/java/puregero/multipaper/ExternalPlayer.java b/src/main/java/puregero/multipaper/ExternalPlayer.java
-index 3dcc25bc6b6d98050e854fc6d22f7aef28edd20e..5c24702a0cc7d11835db50e8f52f2c198248806e 100644
+index 3dcc25bc6b6d98050e854fc6d22f7aef28edd20e..66b920c0690df9226aa9ad1cc8e6c7c3e7f55f2e 100644
 --- a/src/main/java/puregero/multipaper/ExternalPlayer.java
 +++ b/src/main/java/puregero/multipaper/ExternalPlayer.java
 @@ -47,7 +47,7 @@ public class ExternalPlayer extends ServerPlayer {
@@ -428,7 +436,21 @@ index 3dcc25bc6b6d98050e854fc6d22f7aef28edd20e..5c24702a0cc7d11835db50e8f52f2c19
          this.server.getProfileCache().add(this.getGameProfile());
      }
  
-@@ -145,9 +144,7 @@ public class ExternalPlayer extends ServerPlayer {
+@@ -113,7 +112,12 @@ public class ExternalPlayer extends ServerPlayer {
+         }
+ 
+         @Override
+-        public void send(Packet<?> packet, @Nullable PacketSendListener packetsendlistener) {
++        public void flushChannel() {
++            // No channel: packets go straight to the external server (1.20.2+ flushes every player each tick)
++        }
++
++        @Override
++        public void send(Packet<?> packet, @Nullable PacketSendListener packetsendlistener, boolean flush) { // 1.20.2+: every send ends here
+             if (sendPackets && !(packet instanceof ClientboundPlayerAbilitiesPacket)
+                     && !(packet instanceof ClientboundSetPlayerTeamPacket)
+                     && !(packet instanceof ClientboundCommandsPacket)
+@@ -145,9 +149,7 @@ public class ExternalPlayer extends ServerPlayer {
  
      @Override
      public boolean hurt(DamageSource source, float amount) {
@@ -1216,22 +1238,23 @@ index 3517b13be13c729056c6e05291b7f95312476432..e20c14d56cea263fa8f3b28c65b5f523
      }
  }
 diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerListNameUpdatePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerListNameUpdatePacket.java
-index aab884bd07c93321ce857fc10b7a35d5d356c9bc..0741f50a55c9df70a99422756276fbc369e734b2 100644
+index aab884bd07c93321ce857fc10b7a35d5d356c9bc..157fe19ec07e1c5393572fff4549ee7a2f547594 100644
 --- a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerListNameUpdatePacket.java
 +++ b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerListNameUpdatePacket.java
-@@ -22,13 +22,13 @@ public class PlayerListNameUpdatePacket extends ExternalServerPacket {
+@@ -22,13 +22,14 @@ public class PlayerListNameUpdatePacket extends ExternalServerPacket {
  
      public PlayerListNameUpdatePacket(FriendlyByteBuf in) {
          uuid = in.readUUID();
 -        listName = Component.Serializer.fromJson(in.readUtf());
-+        listName = Component.Serializer.fromJson(in.readUtf(), net.minecraft.server.MinecraftServer.getServer().registryAccess());
++        listName = in.readBoolean() ? Component.Serializer.fromJson(in.readUtf(), net.minecraft.server.MinecraftServer.getServer().registryAccess()) : null; // null: default name
      }
  
      @Override
      public void write(FriendlyByteBuf out) {
          out.writeUUID(uuid);
 -        out.writeUtf(Component.Serializer.toJson(listName));
-+        out.writeUtf(Component.Serializer.toJson(listName, net.minecraft.server.MinecraftServer.getServer().registryAccess()));
++        out.writeBoolean(listName != null);
++        if (listName != null) out.writeUtf(Component.Serializer.toJson(listName, net.minecraft.server.MinecraftServer.getServer().registryAccess()));
      }
  
      @Override
