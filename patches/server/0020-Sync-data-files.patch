@@ -26,20 +26,20 @@ index 4cbb943b702baaeb8bfd2b558cc848e719cf095d..64cbd36597e9190029d914c5f4b3c38e
                  LOGGER.error("Could not save data {}", this, var5);
              }
 diff --git a/src/main/java/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java b/src/main/java/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
-index e26f6215ca42885cb0635a3183a8df93a924ba7f..ae0557a5218a1601618768ec8a752a15bacb68ca 100644
+index 769d283cd98cba829262e45020ce3936c484938a..d017a3d75cf606fbf332eb742c24632472bf199c 100644
 --- a/src/main/java/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
 +++ b/src/main/java/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
-@@ -351,7 +351,8 @@ public class MapItemSavedData extends SavedData {
+@@ -352,7 +352,8 @@ public class MapItemSavedData extends SavedData {
              --this.trackedDecorationCount;
          }
  
--        this.setDecorationsDirty();
+-        if (mapicon != null) this.setDecorationsDirty(); // Paper - only mark dirty if a change occurs
 +        if (mapicon != null) // MultiPaper - don't set dirty unless it's actually removed something
 +        this.setDecorationsDirty(mapicon.getType()); // MultiPaper - track the decoration being made dirty
      }
  
      public static void addTargetDecoration(ItemStack stack, BlockPos pos, String id, Holder<MapDecorationType> decorationType) {
-@@ -432,7 +433,7 @@ public class MapItemSavedData extends SavedData {
+@@ -433,7 +434,7 @@ public class MapItemSavedData extends SavedData {
                  ++this.trackedDecorationCount;
              }
  
@@ -48,7 +48,7 @@ index e26f6215ca42885cb0635a3183a8df93a924ba7f..ae0557a5218a1601618768ec8a752a15
          }
  
      }
-@@ -456,7 +457,8 @@ public class MapItemSavedData extends SavedData {
+@@ -457,7 +458,8 @@ public class MapItemSavedData extends SavedData {
  
      }
  

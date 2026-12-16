@@ -5,10 +5,10 @@ Subject: [PATCH] Add --add-plugin-dir command line option
 
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index e55c82a6a2ab64360c89405e49d4f51b2ee557da..00b1ac77b9a1cc715d8a64a02af3c50c41946e7a 100644
+index baed3460c61fd3c73c74f529a26c012f88fc3f32..a9c0dea588789af22c7a737f6725df7ea6060030 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -578,6 +578,20 @@ public final class CraftServer implements Server {
+@@ -593,6 +593,20 @@ public final class CraftServer implements Server {
              }
              list.add(file);
          }
@@ -30,10 +30,10 @@ index e55c82a6a2ab64360c89405e49d4f51b2ee557da..00b1ac77b9a1cc715d8a64a02af3c50c
      }
      // Paper end
 diff --git a/src/main/java/org/bukkit/craftbukkit/Main.java b/src/main/java/org/bukkit/craftbukkit/Main.java
-index 74450e878c0139524661dca7ff18cbcd7651b023..2629a3c489a8d43ab0d2d6a3b8504e6edad9fb05 100644
+index a73da051071d4e2cba44fed1ef0c8d664a9db42d..c1e09de5e3f45d0b38451ad3c1adff84642ddbf4 100644
 --- a/src/main/java/org/bukkit/craftbukkit/Main.java
 +++ b/src/main/java/org/bukkit/craftbukkit/Main.java
-@@ -190,6 +190,12 @@ public class Main {
+@@ -196,6 +196,12 @@ public class Main {
                          .ofType(File.class)
                          .defaultsTo(new File("multipaper.yml"))
                          .describedAs("Yml file");

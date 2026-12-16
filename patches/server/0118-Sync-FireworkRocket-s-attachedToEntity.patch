@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureGero <puregero@gmail.com>
+Date: Wed, 6 Jul 2022 16:15:42 +1000
+Subject: [PATCH] Sync FireworkRocket's attachedToEntity
+
+
+diff --git a/src/main/java/net/minecraft/world/entity/projectile/FireworkRocketEntity.java b/src/main/java/net/minecraft/world/entity/projectile/FireworkRocketEntity.java
+index 09d465947a5720e05c350d455c86002682104079..beb25e0f522b7781b20d35d8d0b4dd8719202f60 100644
+--- a/src/main/java/net/minecraft/world/entity/projectile/FireworkRocketEntity.java
++++ b/src/main/java/net/minecraft/world/entity/projectile/FireworkRocketEntity.java
+@@ -307,6 +307,11 @@ public class FireworkRocketEntity extends Projectile implements ItemSupplier {
+             nbt.putUUID("SpawningEntity", this.spawningEntity);
+         }
+         // Paper end
++        // MultiPaper start
++        if (this.attachedToEntity != null) {
++            nbt.putUUID("AttachedToEntity", this.attachedToEntity.getUUID());
++        }
++        // MultiPaper end
+     }
+ 
+     @Override
+@@ -328,6 +333,11 @@ public class FireworkRocketEntity extends Projectile implements ItemSupplier {
+             this.spawningEntity = nbt.getUUID("SpawningEntity");
+         }
+         // Paper end
++        // MultiPaper start
++        if (nbt.hasUUID("AttachedToEntity") && this.level().getEntities().get(nbt.getUUID("AttachedToEntity")) instanceof LivingEntity livingEntity) {
++            this.attachedToEntity = livingEntity;
++        }
++        // MultiPaper end
+     }
+ 
+     private List<FireworkExplosion> getExplosions() {

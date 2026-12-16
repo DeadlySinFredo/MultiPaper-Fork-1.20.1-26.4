@@ -5,7 +5,7 @@ Subject: [PATCH] Add MultiPaperConnection
 
 
 diff --git a/build.gradle.kts b/build.gradle.kts
-index 76dac30bd39a6adfe7a2c315f004a811327ded81..d8b8cef50745f3c07362d59a2e7dd5f3435c3f64 100644
+index 288c92e724a58edd32bb6aa34b50a08f4d760911..120bf52d8ffc8c4a171151662d4b2b57722df509 100644
 --- a/build.gradle.kts
 +++ b/build.gradle.kts
 @@ -13,6 +13,7 @@ configurations.named(log4jPlugins.compileClasspathConfigurationName) {
@@ -17,7 +17,7 @@ index 76dac30bd39a6adfe7a2c315f004a811327ded81..d8b8cef50745f3c07362d59a2e7dd5f3
      // Paper start
      implementation("org.jline:jline-terminal-jansi:3.21.0")
 diff --git a/src/main/java/net/minecraft/server/Main.java b/src/main/java/net/minecraft/server/Main.java
-index fb1ab93105365ce51744d07b10dfe9d7116d89af..62814a202decac090f4d6d5a41612817312a5e4e 100644
+index d73741ab0a6296f12954086462c6a9809d54529d..a60dd40ef18e0e84a2ff79f5974ff0f0535b6610 100644
 --- a/src/main/java/net/minecraft/server/Main.java
 +++ b/src/main/java/net/minecraft/server/Main.java
 @@ -71,6 +71,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
@@ -28,7 +28,7 @@ index fb1ab93105365ce51744d07b10dfe9d7116d89af..62814a202decac090f4d6d5a41612817
  
  public class Main {
  
-@@ -129,6 +130,7 @@ public class Main {
+@@ -130,6 +131,7 @@ public class Main {
              // Purpur end - load config files early
              MultiPaperConfigurationLoader.init((File) optionset.valueOf("multipaper-settings")); // MultiPaper
              System.setProperty("multipaper.master-connection.my-name", MultiPaperConfiguration.get().masterConnection.myName); // MultiPaper - remember this property even after config reloads
@@ -37,16 +37,16 @@ index fb1ab93105365ce51744d07b10dfe9d7116d89af..62814a202decac090f4d6d5a41612817
              io.papermc.paper.plugin.PluginInitializerManager.load(optionset); // Paper
              Bootstrap.bootStrap();
 diff --git a/src/main/java/net/minecraft/server/MinecraftServer.java b/src/main/java/net/minecraft/server/MinecraftServer.java
-index 678a448edb5e167d5d2d3d162034312b8a0bf468..c01c7bcb4d2aa3cc3346ecd9f60a4651964aa964 100644
+index d78cb68c3a53b277aa26186062efc716c8f80f36..7e663ebfe853d363d757a12da833f1a5dfc670de 100644
 --- a/src/main/java/net/minecraft/server/MinecraftServer.java
 +++ b/src/main/java/net/minecraft/server/MinecraftServer.java
-@@ -191,6 +191,7 @@ import org.bukkit.event.server.ServerLoadEvent;
+@@ -197,6 +197,7 @@ import org.bukkit.event.server.ServerLoadEvent;
  // CraftBukkit end
  
  import co.aikar.timings.MinecraftTimings; // Paper
 +import puregero.multipaper.MultiPaper;
  
- public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements ServerInfo, CommandSource, AutoCloseable {
+ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements ServerInfo, ChunkIOErrorReporter, CommandSource, AutoCloseable, ca.spottedleaf.moonrise.patches.chunk_system.server.ChunkSystemMinecraftServer { // Paper - rewrite chunk system
  
 diff --git a/src/main/java/puregero/multipaper/ExternalServer.java b/src/main/java/puregero/multipaper/ExternalServer.java
 new file mode 100644

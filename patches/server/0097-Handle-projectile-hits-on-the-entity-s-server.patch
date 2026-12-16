@@ -5,10 +5,10 @@ Subject: [PATCH] Handle projectile hits on the entity's server
 
 
 diff --git a/src/main/java/net/minecraft/world/entity/projectile/Projectile.java b/src/main/java/net/minecraft/world/entity/projectile/Projectile.java
-index a013435c55cfc21ba46c078b883ff6e9aa3648b3..400a8a49e6f1d1fa17e04ca43075a714ad4ede2b 100644
+index a9aeeb9a2e27873181bf4fec4780ff2f6990a099..d146a5ed58a297bc851f2964a54dc260eab03975 100644
 --- a/src/main/java/net/minecraft/world/entity/projectile/Projectile.java
 +++ b/src/main/java/net/minecraft/world/entity/projectile/Projectile.java
-@@ -27,6 +27,9 @@ import net.minecraft.world.phys.HitResult;
+@@ -31,6 +31,9 @@ import net.minecraft.world.phys.HitResult;
  import net.minecraft.world.phys.Vec3;
  // CraftBukkit start
  import org.bukkit.projectiles.ProjectileSource;
@@ -18,15 +18,15 @@ index a013435c55cfc21ba46c078b883ff6e9aa3648b3..400a8a49e6f1d1fa17e04ca43075a714
  // CraftBukkit end
  
  public abstract class Projectile extends Entity implements TraceableEntity {
-@@ -37,6 +40,7 @@ public abstract class Projectile extends Entity implements TraceableEntity {
-     public Entity cachedOwner;
-     public boolean leftOwner;
+@@ -43,6 +46,7 @@ public abstract class Projectile extends Entity implements TraceableEntity {
      public boolean hasBeenShot;
+     @Nullable
+     private Entity lastDeflectedBy;
 +    private boolean hasHitEntity; // MultiPaper
  
      // CraftBukkit start
      protected boolean hitCancelled = false;
-@@ -234,6 +238,7 @@ public abstract class Projectile extends Entity implements TraceableEntity {
+@@ -285,6 +289,7 @@ public abstract class Projectile extends Entity implements TraceableEntity {
  
      protected void onDeflection(@Nullable Entity deflector, boolean fromAttack) {}
  
@@ -34,7 +34,7 @@ index a013435c55cfc21ba46c078b883ff6e9aa3648b3..400a8a49e6f1d1fa17e04ca43075a714
      protected void onHit(HitResult hitResult) {
          HitResult.Type movingobjectposition_enummovingobjecttype = hitResult.getType();
  
-@@ -247,6 +252,17 @@ public abstract class Projectile extends Entity implements TraceableEntity {
+@@ -298,6 +303,17 @@ public abstract class Projectile extends Entity implements TraceableEntity {
                  iprojectile.deflect(ProjectileDeflection.AIM_DEFLECT, this.getOwner(), this.getOwner(), true);
              }
  

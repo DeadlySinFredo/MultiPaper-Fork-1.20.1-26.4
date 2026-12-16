@@ -1,0 +1,1380 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 23:43:11 +0100
+Subject: [PATCH] Update MultiPaper to 1.21.1 (moonrise chunk system,
+ starlight, leashable, internal tasks)
+
+
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
+index 9d8ff791ac0e67c0a42f76af0e1dd1cac4d01e38..fe23429ef8560cfd458e3d0cff2f7e2073d57861 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
+@@ -103,7 +103,7 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
+     }
+ 
+     // MultiPaper start
+-    @Nullable
++    @org.jetbrains.annotations.Nullable
+     public Entity getEntityIgnoringAccessible(UUID uuid) {
+         return this.entityByUUID.get(uuid);
+     }
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
+index 98106b8ca6bfbd892958aa1d69022f556cc0b840..f312a6a5f0915b7524ebb427c3e7fc2fe2ca1569 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
+@@ -72,7 +72,7 @@ public final class NewChunkHolder {
+ 
+     public final ChunkTaskScheduler scheduler;
+ 
+-    @Nullable public ExternalServer externalOwner; // MultiPaper - Chunk owner
++    @org.jetbrains.annotations.Nullable public ExternalServer externalOwner; // MultiPaper - Chunk owner
+     public Set<ExternalServer> externalSubscribers = ConcurrentHashMap.newKeySet(); // MultiPaper - Chunk subscribers
+     public boolean hasExternalLockRequest = false; // MultiPaper - Have we sent a request to lock this chunk?
+     public Set<ExternalServer> externalEntitiesSubscribers = ConcurrentHashMap.newKeySet(); // MultiPaper - Entities subscribers
+@@ -167,7 +167,7 @@ public final class NewChunkHolder {
+             if (result != null) {
+                 this.entityDataLoadTaskWaiters = null;
+                 this.pendingEntityChunk = result.left() == null ? EMPTY_ENTITY_CHUNK : result.left();
+-                MultiPaper.runSync(() -> world.chunkTaskScheduler.chunkHolderManager.getOrCreateEntityChunk(chunkX, chunkZ, false)); // MultiPaper - we can't leave entities cached in nbt. We need all entities accessible in case another server updates the entities in the chunk
++                MultiPaper.runSync(() -> world.moonrise$getChunkTaskScheduler().chunkHolderManager.getOrCreateEntityChunk(chunkX, chunkZ, false)); // MultiPaper - we can't leave entities cached in nbt. We need all entities accessible in case another server updates the entities in the chunk
+                 if (result.right() != null) {
+                     LOGGER.error("Unhandled entity data load exception, data data will be lost: ", result.right());
+                 }
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ThreadedTicketLevelPropagator.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ThreadedTicketLevelPropagator.java
+index 310a8f80debadd64c2d962ebf83b7d0505ce6e42..d711eca6c04a56d311e7ea95615e33d628d42d2e 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ThreadedTicketLevelPropagator.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ThreadedTicketLevelPropagator.java
+@@ -1301,7 +1301,7 @@ public abstract class ThreadedTicketLevelPropagator {
+ 
+     /*
+     private static final java.util.Random random = new java.util.Random(4L);
+-    private static final List<io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void>> walkers =
++    private static final List<ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void>> walkers =
+         new java.util.ArrayList<>();
+     static final int PLAYERS = 0;
+     static final int RAD_BLOCKS = 10000;
+@@ -1315,7 +1315,7 @@ public abstract class ThreadedTicketLevelPropagator {
+     static final int TP_BACK_PLAYERS = 200;
+     static final double TP_BACK_CHANCE = 0.25;
+     static final double TP_STEAL_CHANCE = 0.25;
+-    private static final List<io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void>> tpBack =
++    private static final List<ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void>> tpBack =
+         new java.util.ArrayList<>();
+ 
+     public static void main(final String[] args) {
+@@ -1354,7 +1354,7 @@ public abstract class ThreadedTicketLevelPropagator {
+                     int posX = random.nextInt(-rad, rad + 1);
+                     int posZ = random.nextInt(-rad, rad + 1);
+ 
+-                    io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void> map = new io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<>(null) {
++                    ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void> map = new ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<>(null) {
+                         @Override
+                         protected void addCallback(Void parameter, int chunkX, int chunkZ) {
+                             int src = 45 - 31 + 1;
+@@ -1378,7 +1378,7 @@ public abstract class ThreadedTicketLevelPropagator {
+                     int posX = random.nextInt(-rad, rad + 1);
+                     int posZ = random.nextInt(-rad, rad + 1);
+ 
+-                    io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void> map = new io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<>(null) {
++                    ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void> map = new ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<>(null) {
+                         @Override
+                         protected void addCallback(Void parameter, int chunkX, int chunkZ) {
+                             int src = 45 - 31 + 1;
+@@ -1403,7 +1403,7 @@ public abstract class ThreadedTicketLevelPropagator {
+                         continue;
+                     }
+ 
+-                    io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void> map = walkers.get(i);
++                    ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void> map = walkers.get(i);
+ 
+                     int updateX = random.nextInt(-1, 2);
+                     int updateZ = random.nextInt(-1, 2);
+@@ -1420,7 +1420,7 @@ public abstract class ThreadedTicketLevelPropagator {
+                     int posX = random.nextInt(-rad, rad + 1);
+                     int posZ = random.nextInt(-rad, rad + 1);
+ 
+-                    io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void> map = walkers.get(i);
++                    ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void> map = walkers.get(i);
+ 
+                     map.update(posX, posZ, VD);
+                 }
+@@ -1430,7 +1430,7 @@ public abstract class ThreadedTicketLevelPropagator {
+                         continue;
+                     }
+ 
+-                    io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void> map = tpBack.get(i);
++                    ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void> map = tpBack.get(i);
+ 
+                     map.update(-map.lastChunkX, -map.lastChunkZ, random.nextInt(1, 63));
+ 
+diff --git a/src/main/java/io/papermc/paper/util/MCUtil.java b/src/main/java/io/papermc/paper/util/MCUtil.java
+index 0449d4619e3a0752dea0981fb149542e23076c52..94cb34e3089b02b0df1de1565b3c7812c7262a5e 100644
+--- a/src/main/java/io/papermc/paper/util/MCUtil.java
++++ b/src/main/java/io/papermc/paper/util/MCUtil.java
+@@ -170,6 +170,16 @@ public final class MCUtil {
+         return (modX == 0 || modX == 15 || modZ == 0 || modZ == 15);
+     }
+ 
++    // MultiPaper start - Paper removed these in 1.21
++    public static org.bukkit.scheduler.BukkitTask scheduleTask(int ticks, Runnable runnable) {
++        return scheduleTask(ticks, runnable, null);
++    }
++
++    public static org.bukkit.scheduler.BukkitTask scheduleTask(int ticks, Runnable runnable, String taskName) {
++        return MinecraftServer.getServer().server.getScheduler().scheduleInternalTask(runnable, ticks, taskName);
++    }
++    // MultiPaper end
++
+     public static void scheduleAsyncTask(Runnable run) {
+         asyncExecutor.execute(run);
+     }
+diff --git a/src/main/java/net/minecraft/server/MinecraftServer.java b/src/main/java/net/minecraft/server/MinecraftServer.java
+index 1fc1cc037613acf6fd6e5fcbf23007dd7fe9984e..1f8e5636cc65a2d97c3c497e2691b47328260cfc 100644
+--- a/src/main/java/net/minecraft/server/MinecraftServer.java
++++ b/src/main/java/net/minecraft/server/MinecraftServer.java
+@@ -14,7 +14,7 @@ import com.mojang.authlib.GameProfileRepository;
+ import com.mojang.authlib.minecraft.MinecraftSessionService;
+ import com.mojang.datafixers.DataFixer;
+ import com.mojang.logging.LogUtils;
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import it.unimi.dsi.fastutil.longs.LongIterator;
+ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+ import it.unimi.dsi.fastutil.objects.ObjectArraySet;
+@@ -1108,12 +1108,13 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+ 
+         // MultiPaper start
+         for (ServerLevel world : this.getAllLevels()) {
+-            world.getChunkSource().entityTickingChunks.unsafeIterator().forEachRemaining(chunk -> {
++            for (net.minecraft.server.level.ServerChunkCache.ChunkAndHolder chunkAndHolder : world.moonrise$getEntityTickingChunks().copy()) {
++                net.minecraft.world.level.chunk.LevelChunk chunk = chunkAndHolder.chunk();
+                 NewChunkHolder chunkHolder = chunk.getChunkHolder();
+                 if (chunkHolder.hasExternalLockRequest) {
+                     MultiPaper.unlockChunk(chunkHolder, chunk, chunkHolder.getEntityChunk());
+                 }
+-            });
++            }
+         }
+         // MultiPaper end
+         this.isSaving = true;
+diff --git a/src/main/java/net/minecraft/server/level/ChunkHolder.java b/src/main/java/net/minecraft/server/level/ChunkHolder.java
+index b1b369590115dec9db92573b10901517fedfe3c6..88de0e20ecbbd8c19929ce59e81faa63021b9037 100644
+--- a/src/main/java/net/minecraft/server/level/ChunkHolder.java
++++ b/src/main/java/net/minecraft/server/level/ChunkHolder.java
+@@ -235,8 +235,8 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
+     }
+ 
+     public void blockChanged(BlockPos pos) {
+-        if (addChangesToPlayersOnly && !MultiPaper.isChunkLocal(this.chunkMap.level.getChunkIfLoaded(pos))) { broadcastBlockToPlayersLater(pos); return; } // MultiPaper
+-        LevelChunk chunk = this.chunkMap.level.getChunkSource().getChunkAtIfLoadedImmediately(this.pos.x, this.pos.z); // MultiPaper - if we modify this chunk, even if it's not sent to players, we still need to send it to other servers
++        if (addChangesToPlayersOnly && !MultiPaper.isChunkLocal(this.newChunkHolder.world.getChunkIfLoaded(pos))) { broadcastBlockToPlayersLater(pos); return; } // MultiPaper
++        LevelChunk chunk = this.newChunkHolder.world.getChunkSource().getChunkAtIfLoadedImmediately(this.pos.x, this.pos.z); // MultiPaper - if we modify this chunk, even if it's not sent to players, we still need to send it to other servers
+ 
+         if (chunk != null) {
+             if (!MultiPaperConfiguration.get().optimizations.dontSaveJustForLightingUpdates) chunk.setUnsaved(true); // MultiPaper
+@@ -291,8 +291,8 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
+     }
+ 
+     private void addToBroadcastMap() {
+-        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.chunkMap.level, this.pos, "Asynchronous ChunkHolder update is not allowed");
+-        this.chunkMap.needsChangeBroadcasting.add(this);
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.newChunkHolder.world, this.pos, "Asynchronous ChunkHolder update is not allowed");
++        this.newChunkHolder.world.getChunkSource().chunkMap.needsChangeBroadcasting.add(this);
+     }
+     // Paper end - optimise chunk tick iteration
+     
+diff --git a/src/main/java/net/minecraft/server/level/ChunkMap.java b/src/main/java/net/minecraft/server/level/ChunkMap.java
+index 71c67be5f826f5b61f289101fb95be217168195d..3bbae407a68170d4513aa6cd73159f0efa7b84f5 100644
+--- a/src/main/java/net/minecraft/server/level/ChunkMap.java
++++ b/src/main/java/net/minecraft/server/level/ChunkMap.java
+@@ -1206,7 +1206,7 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+             Iterator iterator = this.seenBy.iterator();
+ 
+             // MultiPaper start - Are we ticking this entity?
+-            NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(entity);
++            ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(entity);
+             if (!MultiPaper.isExternalPlayer(MultiPaperEntitiesHandler.getControllingPassenger(entity)) &&
+                     (MultiPaper.isRealPlayer(MultiPaperEntitiesHandler.getControllingPassenger(entity)) ||
+                     MultiPaper.isChunkLocal(newChunkHolder))) {
+diff --git a/src/main/java/net/minecraft/server/level/ServerPlayer.java b/src/main/java/net/minecraft/server/level/ServerPlayer.java
+index 36e5f6e881a2576a3edce85dcb08a7619e554027..45e2a78d85994cb4a5b29faa8114b893885f0ee9 100644
+--- a/src/main/java/net/minecraft/server/level/ServerPlayer.java
++++ b/src/main/java/net/minecraft/server/level/ServerPlayer.java
+@@ -286,7 +286,7 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
+     public boolean queueHealthUpdatePacket;
+     public net.minecraft.network.protocol.game.ClientboundSetHealthPacket queuedHealthUpdatePacket;
+     // Paper end - cancellable death event
+-    public static final Map<UUID, Integer> persistentEntityIds = new ConcurrentHashMap<>(); // MultiPaper - persistent entity ids for players across servers
++    public static final Map<java.util.UUID, Integer> persistentEntityIds = new ConcurrentHashMap<>(); // MultiPaper - persistent entity ids for players across servers
+     // Paper start - Optional per player mob spawns
+     public static final int MOBCATEGORY_TOTAL_ENUMS = net.minecraft.world.entity.MobCategory.values().length;
+     public final int[] mobCounts = new int[MOBCATEGORY_TOTAL_ENUMS]; // Paper
+diff --git a/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java b/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
+index b7aaddac6550aabcb4f60c76b90eb4aa9c7f4a20..0f28d574fc2c9e2485cd6f34f58eced77be50cc2 100644
+--- a/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
++++ b/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
+@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
+ import java.util.Objects;
+ import javax.annotation.Nullable;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.advancements.CriteriaTriggers;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+diff --git a/src/main/java/net/minecraft/server/level/TicketType.java b/src/main/java/net/minecraft/server/level/TicketType.java
+index f56e5c0f53f9b52a9247b9be9265b949494fc924..498bf62f043d93d0114e73d43e4a2b6e86225c37 100644
+--- a/src/main/java/net/minecraft/server/level/TicketType.java
++++ b/src/main/java/net/minecraft/server/level/TicketType.java
+@@ -22,6 +22,7 @@ public class TicketType<T> {
+     public static final TicketType<ChunkPos> FORCED = TicketType.create("forced", Comparator.comparingLong(ChunkPos::toLong));
+     public static final TicketType<BlockPos> PORTAL = TicketType.create("portal", Vec3i::compareTo, 300);
+     public static final TicketType<Integer> POST_TELEPORT = TicketType.create("post_teleport", Integer::compareTo, 5);
++    public static final TicketType<net.minecraft.util.Unit> UNLOAD_COOLDOWN = create("unload_cooldown", (u1, u2) -> 0, 5 * 20); // MultiPaper - chunk syncing, Paper dropped it with moonrise
+     public static final TicketType<ChunkPos> UNKNOWN = TicketType.create("unknown", Comparator.comparingLong(ChunkPos::toLong), 1);
+     public static final TicketType<Unit> PLUGIN = TicketType.create("plugin", (a, b) -> 0); // CraftBukkit
+     public static final TicketType<org.bukkit.plugin.Plugin> PLUGIN_TICKET = TicketType.create("plugin_ticket", (plugin1, plugin2) -> plugin1.getClass().getName().compareTo(plugin2.getClass().getName())); // CraftBukkit
+diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
+index e3429b1307e06c54e7537d6795a616352b005c6d..c60e67dc7e23acc01844635c231d7a4a5804882e 100644
+--- a/src/main/java/net/minecraft/world/entity/Entity.java
++++ b/src/main/java/net/minecraft/world/entity/Entity.java
+@@ -1735,7 +1735,7 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+                         // Lazy load - Load iblockdata here only if we'll use it for the check
+                         BlockState iblockdata = this instanceof ServerPlayer ? this.level().getBlockState(blockposition_mutableblockposition) : null;
+ 
+-                        boolean tickOnLocalServer = iblockdata != null && (iblockdata.getBlock() instanceof NetherPortalBlock || iblockdata.getBlock() instanceof EndPortalBlock || iblockdata.getBlock() instanceof PowderSnowBlock || iblockdata.getBlock() instanceof SweetBerryBushBlock || iblockdata.getBlock() instanceof WebBlock);
++                        boolean tickOnLocalServer = iblockdata != null && (iblockdata.getBlock() instanceof net.minecraft.world.level.block.NetherPortalBlock || iblockdata.getBlock() instanceof net.minecraft.world.level.block.EndPortalBlock || iblockdata.getBlock() instanceof net.minecraft.world.level.block.PowderSnowBlock || iblockdata.getBlock() instanceof net.minecraft.world.level.block.SweetBerryBushBlock || iblockdata.getBlock() instanceof net.minecraft.world.level.block.WebBlock);
+                         if (!(tickOnLocalServer && MultiPaper.isRealPlayer(this)) && MultiPaper.isChunkExternal(this.level.getChunkAt(blockposition_mutableblockposition))) continue;
+                         if (tickOnLocalServer && MultiPaper.isExternalPlayer(this)) continue;
+ 
+@@ -1950,8 +1950,8 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+             int maxBlockZ = Mth.ceil(axisalignedbb.maxZ);
+ 
+             // based off CollisionUtil.getCollisionsForBlocksOrWorldBorder
+-            final int minSection = io.papermc.paper.util.WorldUtil.getMinSection(this.level);
+-            final int maxSection = io.papermc.paper.util.WorldUtil.getMaxSection(this.level);
++            final int minSection = ca.spottedleaf.moonrise.common.util.WorldUtil.getMinSection(this.level);
++            final int maxSection = ca.spottedleaf.moonrise.common.util.WorldUtil.getMaxSection(this.level);
+             final int minBlock = minSection << 4;
+             final int maxBlock = (maxSection << 4) | 15;
+ 
+@@ -3302,7 +3302,7 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+             if (!entity.removePassenger(this, suppressCancellation)) this.vehicle = entity; // CraftBukkit // Paper - Force entity dismount during teleportation
+ 
+             // MultiPaper start - inform other servers that the player is no longer riding the entity and hand them the entity's data
+-            NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(entity);
++            ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(entity);
+             if (vehicle == null && MultiPaper.isRealPlayer(this) && wasControllingPassenger && !EntityRemovePacket.removedEntities.containsKey(entity.getRootVehicle().getUUID())) {
+                 // Any server might now be controlling this vehicle
+                 Set<ExternalServer> servers = new LinkedHashSet<>(newChunkHolder == null ? Collections.emptyList() : newChunkHolder.externalEntitiesSubscribers);
+@@ -5384,12 +5384,12 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+     }
+     // Purpur end
+     // MultiPaper start - Fake entity nms
+-    @DontObfuscate
++    @net.minecraft.obfuscate.DontObfuscate
+     public boolean isFake() {
+         return this.fake;
+     }
+ 
+-    @DontObfuscate
++    @net.minecraft.obfuscate.DontObfuscate
+     public void setFake() {
+         // we need to make sure that actual players are not set fake
+         if (this instanceof ServerPlayer serverPlayer && getServer().getPlayerList().players.contains(serverPlayer)) {
+diff --git a/src/main/java/net/minecraft/world/entity/Leashable.java b/src/main/java/net/minecraft/world/entity/Leashable.java
+index 15bad25d2cfc41439fa8a742cfc9eccc32c49e4e..c8cb2a8f973a96734af26ebee6cbc51013fc831e 100644
+--- a/src/main/java/net/minecraft/world/entity/Leashable.java
++++ b/src/main/java/net/minecraft/world/entity/Leashable.java
+@@ -163,6 +163,15 @@ public interface Leashable {
+ 
+     }
+ 
++    // MultiPaper start - restore a leash after the entity was updated from another server
++    static <E extends Entity & Leashable> void restoreLeashFromSave(E entity) {
++        Leashable.LeashData leashData = entity.getLeashData();
++        if (leashData != null && leashData.delayedLeashInfo != null) {
++            Leashable.restoreLeashFromSave(entity, leashData);
++        }
++    }
++    // MultiPaper end
++
+     static <E extends Entity & Leashable> void tickLeash(E entity) {
+         Leashable.LeashData leashable_a = ((Leashable) entity).getLeashData();
+ 
+diff --git a/src/main/java/net/minecraft/world/entity/ai/village/poi/PoiManager.java b/src/main/java/net/minecraft/world/entity/ai/village/poi/PoiManager.java
+index b9ae28ba41ef02625e06b082334c2b1ea96934d7..399b96444594ea816b6c573e0d7c95512ab3a3f5 100644
+--- a/src/main/java/net/minecraft/world/entity/ai/village/poi/PoiManager.java
++++ b/src/main/java/net/minecraft/world/entity/ai/village/poi/PoiManager.java
+@@ -104,7 +104,7 @@ public class PoiManager extends SectionStorage<PoiSection> implements ca.spotted
+     }
+ 
+     @Override
+-    protected PoiSection getOrCreate(final long pos) {
++    public PoiSection getOrCreate(final long pos) { // MultiPaper - public
+         final int chunkX = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionX(pos);
+         final int chunkY = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionY(pos);
+         final int chunkZ = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionZ(pos);
+diff --git a/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+index a1862e4862c34e7495a4d5d4fca77907d003186d..e451500333667bb46dc7d9d723bbdb722d2093ac 100644
+--- a/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java
++++ b/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+@@ -6,7 +6,7 @@ import java.util.List;
+ import java.util.function.BooleanSupplier;
+ import javax.annotation.Nullable;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.core.HolderLookup;
+diff --git a/src/main/java/net/minecraft/world/level/block/piston/PistonBaseBlock.java b/src/main/java/net/minecraft/world/level/block/piston/PistonBaseBlock.java
+index 9460afb9676f514140af3f1942d1004746616cea..a256344a973c8705990d64cff4c3bf3242df85b0 100644
+--- a/src/main/java/net/minecraft/world/level/block/piston/PistonBaseBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/piston/PistonBaseBlock.java
+@@ -540,13 +540,13 @@ public class PistonBaseBlock extends DirectionalBlock {
+             // MultiPaper start - broadcast changes to sync other servers
+             LevelChunk chunk = world.getChunkIfLoaded(pos);
+             if (chunk != null) {
+-                chunk.playerChunk.broadcastChangesToOtherServers(chunk);
++                chunk.getPlayerChunk().broadcastChangesToOtherServers(chunk);
+             }
+ 
+             if (retract) {
+                 LevelChunk facingChunk = world.getChunkIfLoaded(blockposition1);
+                 if (facingChunk != null) {
+-                    facingChunk.playerChunk.broadcastChangesToOtherServers(facingChunk);
++                    facingChunk.getPlayerChunk().broadcastChangesToOtherServers(facingChunk);
+                 }
+             }
+             // MultiPaper end
+diff --git a/src/main/java/net/minecraft/world/level/block/state/BlockBehaviour.java b/src/main/java/net/minecraft/world/level/block/state/BlockBehaviour.java
+index 48b3568d304e05b7f89ac37fcfc483f8ac59a9f0..dd8c1370dd400ee694d9b448a6a0dfa360c8864d 100644
+--- a/src/main/java/net/minecraft/world/level/block/state/BlockBehaviour.java
++++ b/src/main/java/net/minecraft/world/level/block/state/BlockBehaviour.java
+@@ -15,7 +15,7 @@ import java.util.function.ToIntFunction;
+ import java.util.stream.Stream;
+ import javax.annotation.Nullable;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.core.Holder;
+diff --git a/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java b/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
+index 316828e894c7ba8416a4101fbb9d62da9a08a603..df10aa609431d38f94a1c4ede6d1158e98bec5a2 100644
+--- a/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
++++ b/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
+@@ -160,6 +160,18 @@ public class LevelChunk extends ChunkAccess implements ca.spottedleaf.moonrise.p
+         return this.chunkAndHolder;
+     }
+ 
++    // MultiPaper start - chunk holder accessors used by MultiPaper, on top of moonrise
++    public ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder getChunkHolder() {
++        final net.minecraft.server.level.ServerChunkCache.ChunkAndHolder holder = this.chunkAndHolder;
++        return holder == null ? null : ((ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemChunkHolder) holder.holder()).moonrise$getRealChunkHolder();
++    }
++
++    public net.minecraft.server.level.ChunkHolder getPlayerChunk() {
++        final net.minecraft.server.level.ServerChunkCache.ChunkAndHolder holder = this.chunkAndHolder;
++        return holder == null ? null : holder.holder();
++    }
++    // MultiPaper end
++
+     @Override
+     public final void moonrise$setChunkAndHolder(final net.minecraft.server.level.ServerChunkCache.ChunkAndHolder holder) {
+         this.chunkAndHolder = holder;
+diff --git a/src/main/java/net/minecraft/world/level/dimension/end/EndDragonFight.java b/src/main/java/net/minecraft/world/level/dimension/end/EndDragonFight.java
+index 98c1473dede5838cbcda0d0031784205284ba87b..baff69a5ded19b1a6875e02e4590f0bb12dc69aa 100644
+--- a/src/main/java/net/minecraft/world/level/dimension/end/EndDragonFight.java
++++ b/src/main/java/net/minecraft/world/level/dimension/end/EndDragonFight.java
+@@ -132,7 +132,7 @@ public class EndDragonFight {
+             this.respawnStage = DragonRespawnAnimation.START;
+         }
+         // Paper start - Add config to disable ender dragon legacy check
+-        if (data == EndDragonFight.Data.DEFAULT && !world.paperConfig().entities.spawning.scanForLegacyEnderDragon) {
++        if (data == EndDragonFight.Data.DEFAULT && !this.level.paperConfig().entities.spawning.scanForLegacyEnderDragon) {
+             this.needsStateScanning = false;
+             this.dragonKilled = true;
+         }
+diff --git a/src/main/java/net/minecraft/world/level/entity/PersistentEntitySectionManager.java b/src/main/java/net/minecraft/world/level/entity/PersistentEntitySectionManager.java
+index c6fac033d01638e17c4e8e44c09dde486b09dc6c..d0c84330bf70a871a3f3e9ffd494a1dca0a41c09 100644
+--- a/src/main/java/net/minecraft/world/level/entity/PersistentEntitySectionManager.java
++++ b/src/main/java/net/minecraft/world/level/entity/PersistentEntitySectionManager.java
+@@ -4,7 +4,7 @@ import com.google.common.collect.ImmutableList;
+ import com.google.common.collect.Queues;
+ import com.google.common.collect.Sets;
+ import com.mojang.logging.LogUtils;
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+ import it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry;
+ import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
+@@ -314,7 +314,7 @@ public class PersistentEntitySectionManager<T extends EntityAccess> implements A
+             // MultiPaper end
+             chunkentities.getEntities().forEach((entityaccess) -> {
+                 this.addEntity(entityaccess, true);
+-                if (entityaccess instanceof Mob mob) mob.restoreLeashFromSave(); // MultiPaper
++                if (entityaccess instanceof Mob mob) net.minecraft.world.entity.Leashable.restoreLeashFromSave(mob); // MultiPaper
+             });
+             this.chunkLoadStatuses.put(chunkentities.getPos().toLong(), PersistentEntitySectionManager.ChunkLoadStatus.LOADED);
+             // CraftBukkit start - call entity load event
+diff --git a/src/main/java/net/minecraft/world/ticks/LevelTicks.java b/src/main/java/net/minecraft/world/ticks/LevelTicks.java
+index d443a0fdf5e10de8bee651dffbc00b94a53c92af..cc0ee1cc19fc8b06bc44905e2a01689d46a6abe7 100644
+--- a/src/main/java/net/minecraft/world/ticks/LevelTicks.java
++++ b/src/main/java/net/minecraft/world/ticks/LevelTicks.java
+@@ -116,7 +116,7 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+                 if (levelChunkTicks == null) {
+                     objectIterator.remove();
+                 // MultiPaper start - Don't tick chunks that aren't owned by us
+-                } else if (levelChunkTicks.count() > 0 && !MultiPaper.isChunkLocal(level.chunkTaskScheduler.chunkHolderManager.getChunkHolder(l))) {
++                } else if (levelChunkTicks.count() > 0 && !MultiPaper.isChunkLocal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(l))) {
+                     levelChunkTicks.getAll().forEach(tick -> tick.triggerTick++);
+                 // MultiPaper end - Don't tick chunks that aren't owned by us
+                 } else {
+diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
+index 828bffdf4e537109f088c8d81720c162a49d77aa..20234e32f1a30e31cddb458ea4f7241e13fd3db3 100644
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
+@@ -8,7 +8,7 @@ import com.google.common.collect.Lists;
+ import java.util.List;
+ import java.util.Set;
+ import java.util.UUID;
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.nbt.Tag;
+ import net.minecraft.network.chat.Component;
+diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
+index dee9243ef2536b28021eb2385422f09f9c8ae75e..6e03f22d8030ae08068c972acf3841951e6b9671 100644
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
+@@ -2477,7 +2477,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+         // MultiPaper start - store persistent data
+         if (nbttagcompound.contains("MultiPaperPersistentData")) {
+             CompoundTag multipaperPersistentData = nbttagcompound.getCompound("MultiPaperPersistentData");
+-            multipaperPersistentData.tags.forEach((key, tag) -> persistentData.put(key, tag.getAsString()));
++            for (String key : multipaperPersistentData.getAllKeys()) persistentData.put(key, multipaperPersistentData.get(key).getAsString());
+         }
+         // MultiPaper end
+     }
+diff --git a/src/main/java/org/bukkit/craftbukkit/scheduler/CraftScheduler.java b/src/main/java/org/bukkit/craftbukkit/scheduler/CraftScheduler.java
+index 48999a860a3b9ed691691c355beaf3e0674acb95..cbd64a5a29548c7ac8897876984bcc9ea6310d85 100644
+--- a/src/main/java/org/bukkit/craftbukkit/scheduler/CraftScheduler.java
++++ b/src/main/java/org/bukkit/craftbukkit/scheduler/CraftScheduler.java
+@@ -215,6 +215,14 @@ public class CraftScheduler implements BukkitScheduler {
+         this.runTaskTimer(plugin, (Object) task, delay, period);
+     }
+ 
++    // MultiPaper start - internal tasks, Paper removed them in 1.21
++    private static final org.purpurmc.purpur.util.MinecraftInternalPlugin MULTIPAPER_INTERNAL_PLUGIN = new org.purpurmc.purpur.util.MinecraftInternalPlugin();
++
++    public BukkitTask scheduleInternalTask(Runnable run, int delay, String taskName) {
++        return this.handle(new CraftTask(MULTIPAPER_INTERNAL_PLUGIN, run, this.nextId(), CraftTask.NO_REPEATING), delay);
++    }
++    // MultiPaper end
++
+     public BukkitTask runTaskTimer(Plugin plugin, Object runnable, long delay, long period) {
+         CraftScheduler.validate(plugin, runnable);
+         if (delay < 0L) {
+diff --git a/src/main/java/puregero/multipaper/CraftMultiPaperNotificationManager.java b/src/main/java/puregero/multipaper/CraftMultiPaperNotificationManager.java
+index 5f1236af934f47c359921c40ce80ee3270144c1b..d0593b2741526a6ba2a66f99faea71e6adb8793f 100644
+--- a/src/main/java/puregero/multipaper/CraftMultiPaperNotificationManager.java
++++ b/src/main/java/puregero/multipaper/CraftMultiPaperNotificationManager.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import org.bukkit.Bukkit;
+ import org.bukkit.Chunk;
+ import org.bukkit.MultiPaperNotificationManager;
+diff --git a/src/main/java/puregero/multipaper/ExternalPlayer.java b/src/main/java/puregero/multipaper/ExternalPlayer.java
+index 66b920c0690df9226aa9ad1cc8e6c7c3e7f55f2e..c1f266cc55b0a9d88e57aac1369b5150f7963bab 100644
+--- a/src/main/java/puregero/multipaper/ExternalPlayer.java
++++ b/src/main/java/puregero/multipaper/ExternalPlayer.java
+@@ -55,8 +55,6 @@ public class ExternalPlayer extends ServerPlayer {
+         if (MultiPaperConfiguration.get().syncSettings.syncEntityIds) {
+             setId(entityId);
+             if (MultiPaperConfiguration.get().syncSettings.persistentPlayerEntityIds) persistentEntityIds.put(gameProfile.getId(), getId());// MultiPaper - persistent entity ids for players across servers
+-            // Update cache hast sets with our new entity id
+-            this.cachedSingleHashSet = new com.destroystokyo.paper.util.misc.PooledLinkedHashSets.PooledObjectLinkedOpenHashSet<>(this);
+         }
+ 
+         this.externalServerConnection = externalServerConnection;
+diff --git a/src/main/java/puregero/multipaper/ExternalServerConnection.java b/src/main/java/puregero/multipaper/ExternalServerConnection.java
+index 65d7430f05fce13fe77951a30ab027230d1f772b..0554eafde8c8431b94adf17769565e36360bf9d2 100644
+--- a/src/main/java/puregero/multipaper/ExternalServerConnection.java
++++ b/src/main/java/puregero/multipaper/ExternalServerConnection.java
+@@ -145,7 +145,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel>
+             if (future.isDone()) {
+                 for (ServerPlayer player : DedicatedServer.getServer().getPlayerList().players) {
+                     if (player instanceof ExternalPlayer && ((ExternalPlayer) player).externalServerConnection == this) {
+-                        MultiPaper.runSync(() -> player.connection.disconnect("External server disconnected"));
++                        MultiPaper.runSync(() -> player.connection.disconnect(net.minecraft.network.chat.Component.literal("External server disconnected")));
+                     }
+                 }
+             }
+diff --git a/src/main/java/puregero/multipaper/MultiPaper.java b/src/main/java/puregero/multipaper/MultiPaper.java
+index b40e7603080873f9c711ae01d39e994aa145c2cf..77fed6ee6fa0225178470ff12a10a8b84f01768e 100644
+--- a/src/main/java/puregero/multipaper/MultiPaper.java
++++ b/src/main/java/puregero/multipaper/MultiPaper.java
+@@ -1,7 +1,7 @@
+ package puregero.multipaper;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
+-import io.papermc.paper.world.ChunkEntitySlices;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
+ import net.minecraft.core.registries.BuiltInRegistries;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.Container;
+@@ -312,7 +312,7 @@ public class MultiPaper {
+     }
+ 
+     public static boolean isChunkExternal(ServerLevel level, BlockPos pos) {
+-        return isChunkExternal(level.chunkTaskScheduler.chunkHolderManager.getChunkHolder(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)));
++        return isChunkExternal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)));
+     }
+ 
+     public static boolean isChunkExternal(NewChunkHolder newChunkHolder) {
+@@ -328,7 +328,7 @@ public class MultiPaper {
+     }
+ 
+     public static boolean isChunkLocal(ServerLevel level, BlockPos pos) {
+-        return isChunkLocal(level.chunkTaskScheduler.chunkHolderManager.getChunkHolder(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)));
++        return isChunkLocal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)));
+     }
+ 
+     public static boolean isChunkLocal(NewChunkHolder newChunkHolder) {
+@@ -620,7 +620,7 @@ public class MultiPaper {
+     }
+ 
+     public static NewChunkHolder getChunkHolder(ServerLevel level, int x, int z) {
+-        return level.chunkTaskScheduler.chunkHolderManager.getChunkHolder(x, z);
++        return level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(x, z);
+     }
+ 
+     public static NewChunkHolder getChunkHolder(Entity entity) {
+diff --git a/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java b/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
+index 957d75947e865d83993213c633037d71490ee154..94f5f16d86d69c38f0b7f60b86843e826a303b82 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
+@@ -1,9 +1,9 @@
+ package puregero.multipaper;
+ 
+-import ca.spottedleaf.starlight.common.light.SWMRNibbleArray;
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.starlight.light.SWMRNibbleArray;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import io.papermc.paper.util.MCUtil;
+-import io.papermc.paper.world.ChunkEntitySlices;
++import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.network.protocol.Packet;
+ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+@@ -241,9 +241,9 @@ public class MultiPaperChunkHandler {
+             boolean flag1 = bitset3.get(k);
+             if (flag || flag1) {
+                 if (lightLayer == LightLayer.BLOCK) {
+-                    chunk.getBlockNibbles()[k] = flag ? new SWMRNibbleArray(iterator1.next().clone()) : new SWMRNibbleArray();
++                    chunk.starlight$getBlockNibbles()[k] = flag ? new SWMRNibbleArray(iterator1.next().clone()) : new SWMRNibbleArray();
+                 } else if (lightLayer == LightLayer.SKY) {
+-                    chunk.getSkyNibbles()[k] = flag ? new SWMRNibbleArray(iterator1.next().clone()) : new SWMRNibbleArray();
++                    chunk.starlight$getSkyNibbles()[k] = flag ? new SWMRNibbleArray(iterator1.next().clone()) : new SWMRNibbleArray();
+                 }
+             }
+         }
+diff --git a/src/main/java/puregero/multipaper/MultiPaperConnection.java b/src/main/java/puregero/multipaper/MultiPaperConnection.java
+index 65e615024cea46e46400079284b05494cf2bb0a6..5e092eb2ccdcd1894b48e22b91dab632bc03d0c0 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperConnection.java
++++ b/src/main/java/puregero/multipaper/MultiPaperConnection.java
+@@ -10,10 +10,10 @@ import io.netty.channel.epoll.EpollEventLoopGroup;
+ import io.netty.channel.epoll.EpollSocketChannel;
+ import io.netty.channel.socket.SocketChannel;
+ import io.netty.channel.socket.nio.NioSocketChannel;
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.core.registries.BuiltInRegistries;
+ import io.papermc.paper.util.MCUtil;
+-import io.papermc.paper.world.ChunkEntitySlices;
++import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
+ import net.minecraft.resources.ResourceLocation;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerLevel;
+@@ -118,7 +118,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
+ 
+         if (MinecraftServer.getServer() != null) {
+             for (ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
+-                level.chunkTaskScheduler.chunkHolderManager.getChunkHolders().forEach(chunkHolder -> {
++                level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolders().forEach(chunkHolder -> {
+                     chunkHolder.externalSubscribers.clear();
+                     channel.write(new SubscribeChunkMessage(level.getWorld().getName(), chunkHolder.chunkX, chunkHolder.chunkZ));
+                     if (chunkHolder.getEntityChunk() != null) {
+@@ -281,7 +281,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
+             } else {
+                 newChunkHolder.externalOwner = null;
+             }
+-            if (server != null && newChunkHolder.getCurrentChunk() != null && newChunkHolder.getCurrentChunk().getStatus() != ChunkStatus.FULL) {
++            if (server != null && newChunkHolder.getCurrentChunk() != null && newChunkHolder.getCurrentChunk().getPersistedStatus() != ChunkStatus.FULL) {
+                 // A server has locked the chunk, which means their chunk must be full.
+                 // Let's redownload their full copy
+                 SendChunkPacket.forceChunkUnsafeUnload(message.world, message.cx, message.cz);
+@@ -341,13 +341,13 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
+     @Override
+     public void handle(ServerChangedChunkStatusMessage message) {
+         ExternalServer server = getOrCreateServer(message.server);
+-        ChunkStatus status = BuiltInRegistries.CHUNK_STATUS.get(new ResourceLocation(message.status));
++        ChunkStatus status = BuiltInRegistries.CHUNK_STATUS.get(ResourceLocation.parse(message.status));
+ 
+         if (!server.isMe()) {
+             NewChunkHolder holder = MultiPaper.getChunkHolder(message.world, message.cx, message.cz);
+             if (holder == null) {
+                 LOGGER.warn("Received a chunk change status notification for an unloaded chunk " + message.world + ";" + message.cx + ";" + message.cz + " from " + server.getName());
+-            } else if (holder.getCurrentChunk() != null && !holder.getCurrentChunk().getStatus().isOrAfter(status)) {
++            } else if (holder.getCurrentChunk() != null && !holder.getCurrentChunk().getPersistedStatus().isOrAfter(status)) {
+                 SendChunkPacket.forceChunkUnsafeUnload(message.world, message.cx, message.cz);
+             }
+         }
+diff --git a/src/main/java/puregero/multipaper/MultiPaperContainerHandler.java b/src/main/java/puregero/multipaper/MultiPaperContainerHandler.java
+index e344051cfbd7441360a6aab811179aaca1f8f3aa..254db29dbdb71f1d6724f56efdd7df741a25b884 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperContainerHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperContainerHandler.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.world.CompoundContainer;
+ import net.minecraft.world.Container;
+diff --git a/src/main/java/puregero/multipaper/MultiPaperDirtyCraftPersistentDataContainer.java b/src/main/java/puregero/multipaper/MultiPaperDirtyCraftPersistentDataContainer.java
+index 148f163c5a262e2f46eadb554d8ff8dc01592734..7132ef21bba28a0915d0983f9da4f37b7f0e7dba 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperDirtyCraftPersistentDataContainer.java
++++ b/src/main/java/puregero/multipaper/MultiPaperDirtyCraftPersistentDataContainer.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.world.entity.Entity;
+ import org.bukkit.NamespacedKey;
+diff --git a/src/main/java/puregero/multipaper/MultiPaperEffectsHandler.java b/src/main/java/puregero/multipaper/MultiPaperEffectsHandler.java
+index 271550f662434fbd83b7d6c422de72d7bdf23e28..8eccb7b3bd56463b6cdb51aeaf6465b2e9002d98 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperEffectsHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperEffectsHandler.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.effect.MobEffectInstance;
+ import net.minecraft.world.entity.Entity;
+diff --git a/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java b/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java
+index 4e9390c246d08ac9ea9e44d934b41880efaa4bb8..cb89571cce1e50199efe48dfd327b5b3d2ad2e2f 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java
+@@ -1,7 +1,7 @@
+ package puregero.multipaper;
+ 
+ import com.mojang.datafixers.util.Pair;
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.network.protocol.Packet;
+ import net.minecraft.network.protocol.game.*;
+@@ -202,7 +202,7 @@ public class MultiPaperEntitiesHandler {
+             VecDeltaCodec vecDeltaCodec = new VecDeltaCodec();
+             vecDeltaCodec.setBase(entity.position());
+             Vec3 vector = vecDeltaCodec.decode(moveEntityPacket.getXa(), moveEntityPacket.getYa(), moveEntityPacket.getZa());
+-            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) vector.x, (int) vector.y, (int) vector.z)))) {
++            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) vector.x, (int) vector.y, (int) vector.z)))) {
+                 setRemovedRecursive(entity);
+                 return;
+             }
+@@ -216,7 +216,7 @@ public class MultiPaperEntitiesHandler {
+             }
+             entity.onGround = moveEntityPacket.isOnGround();
+         } else if (packet instanceof ClientboundTeleportEntityPacket teleportEntityPacket) {
+-            if (!(entity instanceof ServerPlayer) &&!((ServerLevel) entity.level()).getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) teleportEntityPacket.getX(), (int) teleportEntityPacket.getY(), (int) teleportEntityPacket.getZ())))) {
++            if (!(entity instanceof ServerPlayer) &&!((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) teleportEntityPacket.getX(), (int) teleportEntityPacket.getY(), (int) teleportEntityPacket.getZ())))) {
+                 setRemovedRecursive(entity);
+                 return;
+             }
+@@ -244,8 +244,8 @@ public class MultiPaperEntitiesHandler {
+             }
+ 
+             // Due 1.19.3 packet changes when apply the values we should resync it to local players.
+-            if (entity.tracker != null) {
+-                entity.tracker.seenBy.forEach(serverplayerconnection -> {
++            if (entity.moonrise$getTrackedEntity() != null) {
++                entity.moonrise$getTrackedEntity().seenBy.forEach(serverplayerconnection -> {
+                     if (MultiPaper.isRealPlayer(serverplayerconnection.getPlayer())) {
+                         entity.refreshEntityData(serverplayerconnection.getPlayer());
+                     }
+@@ -265,17 +265,17 @@ public class MultiPaperEntitiesHandler {
+                 }
+             }
+         } else if (packet instanceof ClientboundAnimatePacket animatePacket) {
+-            ChunkMap.TrackedEntity trackedEntity = entity.tracker;
++            ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
+             if (trackedEntity != null) {
+                 trackedEntity.broadcast(new ClientboundAnimatePacket(entity, animatePacket.getAction()));
+             }
+         } else if (packet instanceof ClientboundDamageEventPacket damageEventPacket) {
+-            ChunkMap.TrackedEntity trackedEntity = entity.tracker;
++            ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
+             if (trackedEntity != null) {
+                 trackedEntity.broadcast(new ClientboundDamageEventPacket(entity, damageEventPacket.getSource(entity.level())));
+             }
+         } else if (packet instanceof ClientboundEntityEventPacket entityEventPacket) {
+-            ChunkMap.TrackedEntity trackedEntity = entity.tracker;
++            ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
+             if (trackedEntity != null) {
+                 trackedEntity.broadcast(new ClientboundEntityEventPacket(entity, entityEventPacket.getEventId()));
+             }
+diff --git a/src/main/java/puregero/multipaper/MultiPaperEntityInteractHandler.java b/src/main/java/puregero/multipaper/MultiPaperEntityInteractHandler.java
+index 54126110ba25f6ac16bfe55b19c0e39d3217da3b..d44237f3cf8333976403bc61bf2c819882a71168 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperEntityInteractHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperEntityInteractHandler.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.entity.Entity;
+diff --git a/src/main/java/puregero/multipaper/MultiPaperExternalBlocksHandler.java b/src/main/java/puregero/multipaper/MultiPaperExternalBlocksHandler.java
+index c88ad1b59de282ffa6feda50e91447e2928f513f..fb01e6a55ad96b107dd29097952ecfbf09dcec05 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperExternalBlocksHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperExternalBlocksHandler.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerLevel;
+diff --git a/src/main/java/puregero/multipaper/MultiPaperIO.java b/src/main/java/puregero/multipaper/MultiPaperIO.java
+index 50da564699b3b420f9dba252f61b4d781444944c..f16c82597424a08343c90a7b6268fef6cc68b33e 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperIO.java
++++ b/src/main/java/puregero/multipaper/MultiPaperIO.java
+@@ -3,7 +3,7 @@ package puregero.multipaper;
+ import ca.spottedleaf.concurrentutil.executor.Cancellable;
+ import ca.spottedleaf.concurrentutil.executor.standard.PrioritisedExecutor;
+ import com.mojang.logging.LogUtils;
+-import io.papermc.paper.chunk.system.io.RegionFileIOThread;
++import ca.spottedleaf.moonrise.patches.chunk_system.io.RegionFileIOThread;
+ import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.nbt.NbtIo;
+ import net.minecraft.server.level.ServerLevel;
+diff --git a/src/main/java/puregero/multipaper/MultiPaperInactiveTracker.java b/src/main/java/puregero/multipaper/MultiPaperInactiveTracker.java
+index bdc544bd0cc908349c66b31aa178297140b36d55..44edda1385389bd7f69e01f01f1903ee19dd78af 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperInactiveTracker.java
++++ b/src/main/java/puregero/multipaper/MultiPaperInactiveTracker.java
+@@ -17,7 +17,7 @@ public class MultiPaperInactiveTracker {
+     }
+ 
+     public void track(Entity entity) {
+-        if (MultiPaperConfiguration.get().optimizations.ticksPerInactiveEntityTracking > 1 && !entity.sendChangesThisTick && entity.tracker != null) {
++        if (MultiPaperConfiguration.get().optimizations.ticksPerInactiveEntityTracking > 1 && !entity.sendChangesThisTick && entity.moonrise$getTrackedEntity() != null) {
+             entity.sendChangesThisTick = true;
+             entitiesToSendChangesThisTick.add(entity);
+         }
+@@ -32,16 +32,16 @@ public class MultiPaperInactiveTracker {
+                 while (iterator.hasNext()) {
+                     Entity entity = iterator.next();
+ 
+-                    if (entity.tracker == null) {
++                    if (entity.moonrise$getTrackedEntity() == null) {
+                         entity.sendChangesThisTick = false;
+                         iterator.remove();
+                         continue;
+                     }
+ 
+-                    if (tickCount - entity.tracker.serverEntity.lastChangesSent >= entity.tracker.serverEntity.updateInterval) {
+-                        entity.tracker.serverEntity.lastChangesSent = tickCount;
+-                        entity.tracker.updatePlayers(entity.getPlayersInTrackRange());
+-                        entity.tracker.serverEntity.sendChanges();
++                    if (tickCount - entity.moonrise$getTrackedEntity().serverEntity.lastChangesSent >= entity.moonrise$getTrackedEntity().serverEntity.updateInterval) {
++                        entity.moonrise$getTrackedEntity().serverEntity.lastChangesSent = tickCount;
++                        ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity) entity.moonrise$getTrackedEntity()).moonrise$tick(level.moonrise$getNearbyPlayers().getChunk(entity.chunkPosition()));
++                        entity.moonrise$getTrackedEntity().serverEntity.sendChanges();
+                         entity.sendChangesThisTick = false;
+                         iterator.remove();
+                     }
+diff --git a/src/main/java/puregero/multipaper/MultiPaperInventoryHandler.java b/src/main/java/puregero/multipaper/MultiPaperInventoryHandler.java
+index 74bc608b2a62553a7848a1ab91127e92c730501f..3dac426b306de975b6668b385d9cc7190d8be525 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperInventoryHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperInventoryHandler.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.nbt.ListTag;
+ import net.minecraft.network.protocol.Packet;
+@@ -278,7 +278,7 @@ public class MultiPaperInventoryHandler {
+      * Returns true if the changes to the inventory component should be marked as dirty.
+      */
+     public static <E extends ItemStack> boolean markDirty(NonNullListFilter<E> inventoryComponent) {
+-        if ( !io.papermc.paper.util.TickThread.isTickThread() ) {
++        if ( !ca.spottedleaf.moonrise.common.util.TickThread.isTickThread() ) {
+             LOGGER.warn("Asynchronous inventory modification. This is unsafe and will eventually cause an issue.", new IllegalStateException("Async access"));
+         }
+ 
+diff --git a/src/main/java/puregero/multipaper/MultiPaperPacketCodec.java b/src/main/java/puregero/multipaper/MultiPaperPacketCodec.java
+index a01fc66c1d55f93d6df8f26bee844bf733ddb0ba..48b2789e2fb6c87aec92ba44ad1e4b9b8f209f52 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperPacketCodec.java
++++ b/src/main/java/puregero/multipaper/MultiPaperPacketCodec.java
+@@ -23,14 +23,14 @@ public final class MultiPaperPacketCodec {
+ 
+     private static ProtocolInfo<ClientGamePacketListener> clientbound() {
+         if (clientbound == null) {
+-            clientbound = GameProtocols.CLIENTBOUND.bind(RegistryFriendlyByteBuf.decorator(MinecraftServer.getServer().registryAccess()));
++            clientbound = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(MinecraftServer.getServer().registryAccess()));
+         }
+         return clientbound;
+     }
+ 
+     private static ProtocolInfo<ServerGamePacketListener> serverbound() {
+         if (serverbound == null) {
+-            serverbound = GameProtocols.SERVERBOUND.bind(RegistryFriendlyByteBuf.decorator(MinecraftServer.getServer().registryAccess()));
++            serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(MinecraftServer.getServer().registryAccess()));
+         }
+         return serverbound;
+     }
+diff --git a/src/main/java/puregero/multipaper/MultiPaperSignHandler.java b/src/main/java/puregero/multipaper/MultiPaperSignHandler.java
+index 08d802a86b85603465dd939ef735756404297298..4ea42084002cf27085ebac7fce32564522170731 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperSignHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperSignHandler.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
+ import net.minecraft.server.level.ServerPlayer;
+ import puregero.multipaper.externalserverprotocol.PlayerActionPacket;
+diff --git a/src/main/java/puregero/multipaper/MultiPaperStatHandler.java b/src/main/java/puregero/multipaper/MultiPaperStatHandler.java
+index 37158bb5e836ca29ad3f82992c089935205d920a..797079d78231d06b0374a3cd81328bb99c45ec28 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperStatHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperStatHandler.java
+@@ -1,6 +1,5 @@
+ package puregero.multipaper;
+ 
+-import com.destroystokyo.paper.util.pooled.PooledObjects;
+ import net.minecraft.stats.Stat;
+ import net.minecraft.world.entity.player.Player;
+ import puregero.multipaper.externalserverprotocol.PlayerStatsIncreasePacket;
+@@ -12,7 +11,17 @@ import java.util.HashMap;
+  */
+ public class MultiPaperStatHandler {
+     private static final HashMap<Player, HashMap<Stat<?>, Integer>> statIncreases = new HashMap<>();
+-    public static final PooledObjects<HashMap<Stat<?>, Integer>> hashMapPool = new PooledObjects<>(HashMap::new, 1024);
++    // Paper's PooledObjects is gone in 1.21, the pool hands out new maps now
++    public static final HashMapPool hashMapPool = new HashMapPool();
++
++    public static final class HashMapPool {
++        public HashMap<Stat<?>, Integer> acquire() {
++            return new HashMap<>();
++        }
++
++        public void release(HashMap<Stat<?>, Integer> map) {
++        }
++    }
+ 
+     public static void onStatIncrease(Player player, Stat<?> stat, int value) {
+         HashMap<Stat<?>, Integer> stats = statIncreases.computeIfAbsent(player, key -> hashMapPool.acquire());
+diff --git a/src/main/java/puregero/multipaper/commands/EntitiesMapCommand.java b/src/main/java/puregero/multipaper/commands/EntitiesMapCommand.java
+index f9cd928a931ddd21f4a420058486d006f342d2d8..c9f872f906492fccaca730a8fe10ee9a5824923d 100644
+--- a/src/main/java/puregero/multipaper/commands/EntitiesMapCommand.java
++++ b/src/main/java/puregero/multipaper/commands/EntitiesMapCommand.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper.commands;
+ 
+-import io.papermc.paper.world.ChunkEntitySlices;
++import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
+ import net.kyori.adventure.text.format.NamedTextColor;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.world.level.ChunkPos;
+@@ -23,7 +23,7 @@ public class EntitiesMapCommand extends MapCommandBase {
+     protected ChunkStatus getStatus(Player player, ChunkPos chunkPos) {
+         ServerLevel level = ((CraftPlayer) player).getHandle().serverLevel();
+ 
+-        ChunkEntitySlices chunk = level.getEntityLookup().getChunk(chunkPos.x, chunkPos.z);
++        ChunkEntitySlices chunk = level.moonrise$getEntityLookup().getChunk(chunkPos.x, chunkPos.z);
+ 
+         if (chunk == null) return UNLOADED;
+ 
+diff --git a/src/main/java/puregero/multipaper/commands/MPDebugCommand.java b/src/main/java/puregero/multipaper/commands/MPDebugCommand.java
+index 5c7e1fbcb1dadbcab507b6eba68c4319c415eca7..0f5fad572702ab636d94a31e48023df04f3aa311 100644
+--- a/src/main/java/puregero/multipaper/commands/MPDebugCommand.java
++++ b/src/main/java/puregero/multipaper/commands/MPDebugCommand.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper.commands;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.kyori.adventure.text.Component;
+ import net.kyori.adventure.text.format.NamedTextColor;
+ import net.minecraft.core.BlockPos;
+diff --git a/src/main/java/puregero/multipaper/commands/MPMapCommand.java b/src/main/java/puregero/multipaper/commands/MPMapCommand.java
+index 2789b3fe3e58e50593e84b10dd08dfbc38e4f8fa..16f463075dd94d20da880710bb82e03bd199257b 100644
+--- a/src/main/java/puregero/multipaper/commands/MPMapCommand.java
++++ b/src/main/java/puregero/multipaper/commands/MPMapCommand.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper.commands;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.kyori.adventure.text.format.NamedTextColor;
+ import net.minecraft.world.level.ChunkPos;
+ import org.bukkit.entity.Player;
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/AddDeltaMovementPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/AddDeltaMovementPacket.java
+index 903e370df7b0629675c3a4aed8c1941bcb3148ed..f9fd53858a175f52731673b3e00ee3232bec36a0 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/AddDeltaMovementPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/AddDeltaMovementPacket.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper.externalserverprotocol;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.network.FriendlyByteBuf;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.world.entity.Entity;
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/AdvancementGrantProgressPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/AdvancementGrantProgressPacket.java
+index cbad3a6f53b864c83cd47a55e795e8617347f18a..22911a67e800020f937dc7bcd9edb59a5f961909 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/AdvancementGrantProgressPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/AdvancementGrantProgressPacket.java
+@@ -43,7 +43,7 @@ public class AdvancementGrantProgressPacket extends ExternalServerPacket {
+             updatingAdvancements = true;
+             ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
+             if (player != null) {
+-                player.getAdvancements().award(player.getServer().getAdvancements().get(new ResourceLocation(advancement)), criterion);
++                player.getAdvancements().award(player.getServer().getAdvancements().get(ResourceLocation.parse(advancement)), criterion);
+             }
+             updatingAdvancements = false;
+         });
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/EntityPersistentDataUpdatePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/EntityPersistentDataUpdatePacket.java
+index 0346469115249449deef672814a22d475af6be12..3f2c50c030f5734f24d2806e03af05eccea5d439 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/EntityPersistentDataUpdatePacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/EntityPersistentDataUpdatePacket.java
+@@ -72,14 +72,15 @@ public class EntityPersistentDataUpdatePacket extends ExternalServerPacket {
+                 if (bukkitWorld instanceof CraftWorld craftWorld) {
+                     ServerLevel level = craftWorld.getHandle();
+                     CompoundTag tag = MultiPaper.nbtFromBytes(data);
+-                    Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
++                    Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
+                     if (entity != null) {
+                         CraftEntity craftEntity = entity.getBukkitEntity();
+-                        for (Map.Entry<String, Tag> entry : tag.tags.entrySet()) {
+-                            if (Objects.equals(entry.getValue(), NULL_TAG)) {
+-                                craftEntity.getPersistentDataContainer().remove(NamespacedKey.fromString(entry.getKey()));
++                        for (String key : tag.getAllKeys()) {
++                            Tag value = tag.get(key);
++                            if (Objects.equals(value, NULL_TAG)) {
++                                craftEntity.getPersistentDataContainer().remove(NamespacedKey.fromString(key));
+                             } else {
+-                                craftEntity.getPersistentDataContainer().put(entry.getKey(), entry.getValue());
++                                craftEntity.getPersistentDataContainer().put(key, value);
+                             }
+                         }
+                     }
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/EntityRemovePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/EntityRemovePacket.java
+index 40b6e6ed16c4a56f80ac32bf17b68ddb5a821610..688944710019c29c3193aec6ea723a79eb674121 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/EntityRemovePacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/EntityRemovePacket.java
+@@ -58,7 +58,7 @@ public class EntityRemovePacket extends ExternalServerPacket {
+     private void removeEntity() {
+         ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
+ 
+-        Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
++        Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
+ 
+         if (entity != null) {
+             MultiPaperEntitiesHandler.removingEntity = true;
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/EntityTeleportPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/EntityTeleportPacket.java
+index 279b1898ef54b807214f68e12458da29b05cfda9..f98b6cc9648e41bb546fc1b00de825a750d345d7 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/EntityTeleportPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/EntityTeleportPacket.java
+@@ -57,8 +57,8 @@ public class EntityTeleportPacket extends ExternalServerPacket {
+             ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
+             Entity entity = level.getEntity(uuid);
+             if (entity != null) {
+-                if (entity.tracker != null && entity.tracker.serverEntity != null) {
+-                    entity.tracker.serverEntity.teleportDelay = 10000;
++                if (entity.moonrise$getTrackedEntity() != null && entity.moonrise$getTrackedEntity().serverEntity != null) {
++                    entity.moonrise$getTrackedEntity().serverEntity.teleportDelay = 10000;
+                 }
+                 entity.moveTo(x, y, z, yaw, pitch);
+             }
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateEffectPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateEffectPacket.java
+index d980f38ff7de8c9d3e1f287b1aa3d820adbedd80..b7e5bbb1aa4a2c224f43347983e2173b5106cbfe 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateEffectPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateEffectPacket.java
+@@ -55,7 +55,7 @@ public class EntityUpdateEffectPacket extends ExternalServerPacket {
+         MultiPaper.runSync(() -> {
+             try {
+                 ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
+-                Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
++                Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
+                 CompoundTag tag = MultiPaper.nbtFromBytes(data);
+                 MobEffectInstance effect = MobEffectInstance.load(tag);
+                 if (entity != null) {
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateNBTPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateNBTPacket.java
+index d8577ae2759359324384c59d433ba12fc204cb4a..2806ae66a22d29fb7a7b1ceb2217707488988cfb 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateNBTPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateNBTPacket.java
+@@ -86,13 +86,13 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
+             return null;
+         }
+ 
+-        Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
++        Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
+ 
+         if (entity == null) {
+             entity = EntityType.loadEntityRecursive(tag, level, entity2 -> {
+-                if (level.getEntityLookup().isChunkLoaded(entity2.chunkPosition())) {
+-                    level.getEntityLookup().addNewEntity(entity2);
+-                    if (entity2 instanceof Mob mob) mob.restoreLeashFromSave();
++                if (level.moonrise$getEntityLookup().isChunkLoaded(entity2.chunkPosition())) {
++                    level.moonrise$getEntityLookup().addNewEntity(entity2);
++                    if (entity2 instanceof Mob mob) net.minecraft.world.entity.Leashable.restoreLeashFromSave(mob);
+                     return entity2;
+                 } else {
+                     EntityRemovePacket.setEntityRemoved(uuid, Entity.RemovalReason.UNLOADED_TO_CHUNK, 20);
+@@ -104,8 +104,8 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
+             new Exception("Tried to update the nbt of player " + player.getScoreboardName() + " to " + tag).printStackTrace();
+         } else {
+             entity.load(tag);
+-            if (entity.tracker != null) {
+-                entity.tracker.serverEntity.teleportDelay = 10000;
++            if (entity.moonrise$getTrackedEntity() != null) {
++                entity.moonrise$getTrackedEntity().serverEntity.teleportDelay = 10000;
+             }
+         }
+ 
+@@ -122,7 +122,7 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
+             }
+         }
+ 
+-        if (entity instanceof Mob mob) mob.restoreLeashFromSave();
++        if (entity instanceof Mob mob) net.minecraft.world.entity.Leashable.restoreLeashFromSave(mob);
+ 
+         return entity;
+     }
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdatePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdatePacket.java
+index a7aac5e82c16aad54ff4fd51297882a595c24a59..81b41db956e817659b21f05ef46c8f707e86ad5b 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdatePacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdatePacket.java
+@@ -78,7 +78,7 @@ public class EntityUpdatePacket extends ExternalServerPacket {
+ 
+         if (bukkitWorld instanceof CraftWorld craftWorld) {
+             ServerLevel level = craftWorld.getHandle();
+-            Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
++            Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
+             if (entity == null) {
+                 if (EntityRemovePacket.removedEntities.containsKey(uuid)) {
+                     return;
+@@ -88,7 +88,7 @@ public class EntityUpdatePacket extends ExternalServerPacket {
+                 // the spawn entity packet is probably coming later
+ 
+                 // first we check if we really need to request the entity by checking if entity's chunk is loaded
+-                if (!level.getEntityLookup().isChunkLoaded(new ChunkPos(this.chunkPos))) {
++                if (!level.moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(this.chunkPos))) {
+                     return;
+                 }
+ 
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateWithDependenciesPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateWithDependenciesPacket.java
+index b2bcbc8d7310296f9346f30fedbf81ee554a5682..e675725c8c43f30b8f10a927b3b8ffa5e1020b2b 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateWithDependenciesPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateWithDependenciesPacket.java
+@@ -91,7 +91,7 @@ public class EntityUpdateWithDependenciesPacket extends ExternalServerPacket {
+ 
+         if (bukkitWorld instanceof CraftWorld craftWorld) {
+             ServerLevel level = craftWorld.getHandle();
+-            Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
++            Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
+             if (entity == null) {
+                 if (EntityRemovePacket.removedEntities.containsKey(uuid)) {
+                     return;
+@@ -101,7 +101,7 @@ public class EntityUpdateWithDependenciesPacket extends ExternalServerPacket {
+                 // the spawn entity packet is probably coming later
+ 
+                 // first we check if we really need to request the entity by checking if entity's chunk is loaded
+-                if (!level.getEntityLookup().isChunkLoaded(new ChunkPos(this.chunkPos))) {
++                if (!level.moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(this.chunkPos))) {
+                     return;
+                 }
+ 
+@@ -120,7 +120,7 @@ public class EntityUpdateWithDependenciesPacket extends ExternalServerPacket {
+             Entity[] entities = new Entity[uuids.length];
+ 
+             for (int i = 0; i < uuids.length; i++) {
+-                entities[i] = level.getEntityLookup().getEntityIgnoringAccessible(uuids[i]);
++                entities[i] = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuids[i]);
+ 
+                 if (entities[i] == null) {
+                     if (EntityRemovePacket.removedEntities.containsKey(uuids[i])) {
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/PistonMoveBlockEndPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/PistonMoveBlockEndPacket.java
+index d712e40441fa44cd09b9c91843cbc7c606a0ea8a..970718a11d6c25432276862f680459a67ae182cd 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/PistonMoveBlockEndPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/PistonMoveBlockEndPacket.java
+@@ -59,13 +59,13 @@ public class PistonMoveBlockEndPacket extends ExternalServerPacket {
+             level.getChunkSource().blockChanged(to);
+ 
+             if (isExternal) {
+-                chunk.playerChunk.broadcastChangesToOtherServers(chunk);
++                chunk.getPlayerChunk().broadcastChangesToOtherServers(chunk);
+             }
+             return;
+         }
+ 
+         // Ensure any changes have already been sent over before the server executes the piston move
+-        chunk.playerChunk.broadcastChangesToOtherServers(chunk);
++        chunk.getPlayerChunk().broadcastChangesToOtherServers(chunk);
+ 
+         chunk.getChunkHolder().externalOwner.getConnection().send(new PistonMoveBlockEndPacket(level, from, to, pistonDir, retract, blockState));
+     }
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/PistonMoveBlockStartPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/PistonMoveBlockStartPacket.java
+index aa950abd4ef8e5f00cfaa87f3c66a7b17128824d..5648a76892ea520b7b6c015902aab554a5eaa3ec 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/PistonMoveBlockStartPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/PistonMoveBlockStartPacket.java
+@@ -48,15 +48,15 @@ public class PistonMoveBlockStartPacket extends ExternalServerPacket {
+             }
+ 
+             if (isExternal) {
+-                fromChunk.playerChunk.broadcastChangesToOtherServers(fromChunk);
++                fromChunk.getPlayerChunk().broadcastChangesToOtherServers(fromChunk);
+             }
+ 
+             return;
+         }
+ 
+         // Ensure any changes have already been sent over before the server executes the piston move
+-        fromChunk.playerChunk.broadcastChangesToOtherServers(fromChunk);
+-        toChunk.playerChunk.broadcastChangesToOtherServers(toChunk);
++        fromChunk.getPlayerChunk().broadcastChangesToOtherServers(fromChunk);
++        toChunk.getPlayerChunk().broadcastChangesToOtherServers(toChunk);
+ 
+         fromChunk.getChunkHolder().externalOwner.getConnection().send(new PistonMoveBlockStartPacket(level, from, to, pistonDir, retract));
+     }
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerCreatePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerCreatePacket.java
+index 1f22d5a3e381cda84533d85285071395711090cd..cd1835d2b64f634c1939edab89f8b7baf9dc68a7 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerCreatePacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerCreatePacket.java
+@@ -1,7 +1,7 @@
+ package puregero.multipaper.externalserverprotocol;
+ 
+ import com.mojang.authlib.GameProfile;
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.network.FriendlyByteBuf;
+ import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerSetRespawnPosition.java b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerSetRespawnPosition.java
+index ab163344ef2af1cf1ce61d0e0852683ce60ef9e9..be0c8a723d60efac9576e7f60731532e8b401fca 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerSetRespawnPosition.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerSetRespawnPosition.java
+@@ -36,7 +36,7 @@ public class PlayerSetRespawnPosition extends ExternalServerPacket {
+ 
+     public PlayerSetRespawnPosition(FriendlyByteBuf in) {
+         uuid = in.readUUID();
+-        dimension = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(in.readUtf()));
++        dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(in.readUtf()));
+         pos = in.readBoolean() ? BlockPos.of(in.readLong()) : null;
+         angle = in.readFloat();
+         forced = in.readBoolean();
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerStatsIncreasePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerStatsIncreasePacket.java
+index fa1d84b204ca1c99ffc3384b106a46fa735c03a8..6470dbb03f8452a605566f3194444ded60735160 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerStatsIncreasePacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerStatsIncreasePacket.java
+@@ -45,7 +45,7 @@ public class PlayerStatsIncreasePacket extends ExternalServerPacket {
+             String type = in.readUtf();
+             String subtype = in.readUtf();
+ 
+-            StatType<?> statType = BuiltInRegistries.STAT_TYPE.get(new ResourceLocation(type));
++            StatType<?> statType = BuiltInRegistries.STAT_TYPE.get(ResourceLocation.parse(type));
+             Stat<?> stat = getStat(statType, subtype);
+ 
+             stats.put(stat, in.readInt());
+@@ -53,7 +53,7 @@ public class PlayerStatsIncreasePacket extends ExternalServerPacket {
+     }
+ 
+     private static <T> Stat<T> getStat(StatType<T> type, String subtype) {
+-        ResourceLocation subtypeLocation = new ResourceLocation(subtype);
++        ResourceLocation subtypeLocation = ResourceLocation.parse(subtype);
+         Registry<T> typeRegistry = type.getRegistry();
+         return type.get(typeRegistry.get(subtypeLocation));
+     }
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/RaidJoinPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/RaidJoinPacket.java
+index ee993b1e8208a37dcd7527c055522ecdf23b79d0..b6ae635a00a63b9e802a90d875072a0b52462c98 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/RaidJoinPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/RaidJoinPacket.java
+@@ -53,7 +53,7 @@ public class RaidJoinPacket extends ExternalServerPacket {
+ 
+             if (bukkitWorld instanceof CraftWorld craftWorld) {
+                 ServerLevel level = craftWorld.getHandle();
+-                Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
++                Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
+                 Raid raid = level.getRaids().get(raidId);
+                 if (raid != null && entity instanceof Raider raider) {
+                     raid.joinRaid(raid.getGroupsSpawned(), raider, null, true);
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/RequestChunkPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/RequestChunkPacket.java
+index 4bfe8626ccfc5de2918a3b3416c884e74b26cba3..dd7a32a3470dc55f6d6edd2578bd40bfeeaa1174 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/RequestChunkPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/RequestChunkPacket.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper.externalserverprotocol;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.nbt.ListTag;
+ import net.minecraft.network.FriendlyByteBuf;
+@@ -97,7 +97,7 @@ public class RequestChunkPacket extends ExternalServerPacket {
+                 return;
+             }
+ 
+-            CompletableFuture<Void> lightFuture = ((ThreadedLevelLightEngine) level.getLightEngine()).theLightEngine.lightQueue.getChunkFuture(newChunkHolder.vanillaChunkHolder.getPos());
++            CompletableFuture<Void> lightFuture = ((ca.spottedleaf.moonrise.patches.starlight.light.StarLightInterface.ServerLightQueue) ((ca.spottedleaf.moonrise.patches.starlight.light.StarLightLightingProvider) level.getLightEngine()).starlight$getLightEngine().getLightQueue()).getChunkFuture(newChunkHolder.vanillaChunkHolder.getPos());
+ 
+             if (!lightFuture.isDone()) {
+                 lightFuture.thenRunAsync(() -> handle(connection));
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntitiesPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntitiesPacket.java
+index 26df6c6d6052f71da435d4ef973d1bb15b103bc3..b673e5b8f56835fa7faffc745a5c0cefbeb4470b 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntitiesPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntitiesPacket.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper.externalserverprotocol;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.network.FriendlyByteBuf;
+ import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
+ import net.minecraft.server.MinecraftServer;
+@@ -52,7 +52,7 @@ public class RequestEntitiesPacket extends ExternalServerPacket {
+ 
+     private void sendChunkLater(ExternalServerConnection connection, String world, int cx, int cz, int depth) {
+         ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
+-        NewChunkHolder chunkHolder = level.chunkTaskScheduler.chunkHolderManager.getChunkHolder(ChunkPos.asLong(cx, cz));
++        NewChunkHolder chunkHolder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.asLong(cx, cz));
+         if (chunkHolder == null || chunkHolder.getEntityChunk() == null) {
+             if (depth >= 20 || Bukkit.isStopping()) {
+                 LOGGER.warn(connection.externalServer.getName() + " is requesting entities " + world + "," + cx + "," + cz + " but we timed out waiting for them to load.");
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntityPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntityPacket.java
+index 01a07a3ef3d414f8bfd557e6a924bfc98660d06f..0e0a7d3ab5ce55b587d27ee31a1e9604a50c0967 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntityPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntityPacket.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper.externalserverprotocol;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.network.FriendlyByteBuf;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerLevel;
+@@ -77,7 +77,7 @@ public class RequestEntityPacket extends ExternalServerPacket {
+             CraftWorld craftWorld = ((CraftWorld) Bukkit.getWorld(world));
+             if (craftWorld == null) return;
+             ServerLevel level = craftWorld.getHandle();
+-            Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
++            Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
+             if (entity != null) {
+                 if (entity.isFake()) return;
+                 if (entity instanceof ServerPlayer serverPlayer) {
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
+index 341ec259d653dd03a8b47042eb0a1f431d295240..51c34e49ddc74c6c2fb2be9e8c88d7dc60827020 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper.externalserverprotocol;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.network.FriendlyByteBuf;
+ import net.minecraft.server.level.ChunkHolder;
+@@ -101,7 +101,7 @@ public class SendChunkPacket extends ExternalServerPacket {
+     }
+ 
+     private ChunkAccess loadChunk(ServerLevel level, ChunkPos pos, CompoundTag tag) {
+-        net.minecraft.world.level.chunk.ProtoChunk newChunk = ChunkSerializer.read(level, level.getPoiManager(), pos, tag);
++        net.minecraft.world.level.chunk.ProtoChunk newChunk = ChunkSerializer.read(level, level.getPoiManager(), level.getChunkSource().chunkMap.storageInfo(), pos, tag);
+         return newChunk instanceof ImposterProtoChunk imposterProtoChunk ? imposterProtoChunk.getWrapped() : newChunk;
+     }
+ 
+@@ -111,10 +111,10 @@ public class SendChunkPacket extends ExternalServerPacket {
+             CraftWorld craftWorld = ((CraftWorld) Bukkit.getWorld(world));
+             if (craftWorld != null) {
+                 ServerLevel level = craftWorld.getHandle();
+-                NewChunkHolder holder = level.chunkTaskScheduler.chunkHolderManager.getChunkHolder(pos.longKey);
++                NewChunkHolder holder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(pos.longKey);
+ 
+                 if (holder != null) {
+-                    level.chunkTaskScheduler.chunkHolderManager.unloadChunkNowNoSave(holder);
++                    level.moonrise$getChunkTaskScheduler().chunkHolderManager.unloadChunkNowNoSave(holder);
+                 }
+             }
+         });
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/SendEntitiesPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/SendEntitiesPacket.java
+index 8842391e3949104b0a77959327597e656a6eafca..08d61058de9fb658d0a4a889af9c6bbdf865f4a1 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/SendEntitiesPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/SendEntitiesPacket.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper.externalserverprotocol;
+ 
+-import io.papermc.paper.world.ChunkEntitySlices;
++import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
+ import net.minecraft.SharedConstants;
+ import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.nbt.IntArrayTag;
+@@ -55,7 +55,7 @@ public class SendEntitiesPacket extends ExternalServerPacket {
+ 
+     public static CompoundTag getEntities(ServerLevel level, ChunkPos pos, @Nullable Consumer<ServerPlayer> foreachPlayer, @Nullable ChunkEntitySlices chunkEntities) {
+         if (chunkEntities == null) {
+-            chunkEntities = level.getEntityLookup().getChunk(pos.x, pos.z);
++            chunkEntities = level.moonrise$getEntityLookup().getChunk(pos.x, pos.z);
+             if (chunkEntities == null) {
+                 new Exception("Entities are not loaded in " + level.convertable.getLevelId() + pos + ", sending null entities").printStackTrace();
+                 return null;
+@@ -132,7 +132,7 @@ public class SendEntitiesPacket extends ExternalServerPacket {
+                 ChunkPos pos = new ChunkPos(cx, cz);
+                 ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
+                 // Check that we have these entities loaded in the first place
+-                if (level.getEntityLookup().isChunkLoaded(pos)) {
++                if (level.moonrise$getEntityLookup().isChunkLoaded(pos)) {
+                     CompoundTag tag = MultiPaper.nbtFromBytes(data);
+                     ListTag entities = tag == null ? new ListTag() : tag.getList("Entities", Tag.TAG_COMPOUND);
+                     MultiPaper.runSync(() -> {
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/SetPoiPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/SetPoiPacket.java
+index 22235e29d5de0e789447c587ec2419adbacb8654..19257475129ff628505163db4c742088065df438 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/SetPoiPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/SetPoiPacket.java
+@@ -1,6 +1,6 @@
+ package puregero.multipaper.externalserverprotocol;
+ 
+-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Holder;
+ import net.minecraft.core.SectionPos;
+diff --git a/src/main/java/puregero/multipaper/util/DamageSourceSerializer.java b/src/main/java/puregero/multipaper/util/DamageSourceSerializer.java
+index 7981ac08e020e0e7814f4262571adf4e8b7332ff..1bee72ccb7a08388b538807972da94cfe857991d 100644
+--- a/src/main/java/puregero/multipaper/util/DamageSourceSerializer.java
++++ b/src/main/java/puregero/multipaper/util/DamageSourceSerializer.java
+@@ -73,7 +73,7 @@ public class DamageSourceSerializer {
+         boolean poison = friendlyByteBuf.readBoolean();
+         boolean critical = friendlyByteBuf.readBoolean();
+ 
+-        ResourceKey<DamageType> resourceKey = ResourceKey.create(Registries.DAMAGE_TYPE, new ResourceLocation(msgId));
++        ResourceKey<DamageType> resourceKey = ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.parse(msgId));
+ 
+         return createDamageSource(entity.damageSources().getDamageType(resourceKey), causingEntity, directEntity, sourcePosition, sweep, melting, poison, critical);
+     }

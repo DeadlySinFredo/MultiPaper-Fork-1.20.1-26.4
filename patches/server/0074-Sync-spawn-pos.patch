@@ -5,18 +5,18 @@ Subject: [PATCH] Sync spawn pos
 
 
 diff --git a/src/main/java/net/minecraft/server/level/ServerLevel.java b/src/main/java/net/minecraft/server/level/ServerLevel.java
-index d80685f7b5621b40600d60b1a09d628c4724a326..563456bb2186bf664f5d303185fd234486d406ad 100644
+index a20571260c0eb9e3ce86c057bfaf39a555f6c7ed..3bd287b126cb82ecc76fc78dbafbf6623da6016e 100644
 --- a/src/main/java/net/minecraft/server/level/ServerLevel.java
 +++ b/src/main/java/net/minecraft/server/level/ServerLevel.java
-@@ -188,6 +188,7 @@ import org.bukkit.event.world.TimeSkipEvent;
+@@ -189,6 +189,7 @@ import org.bukkit.event.world.TimeSkipEvent;
  import puregero.multipaper.MultiPaper;
  import puregero.multipaper.MultiPaperChunkHandler;
  import puregero.multipaper.MultiPaperEntitiesHandler;
 +import puregero.multipaper.externalserverprotocol.SpawnUpdatePacket;
  import puregero.multipaper.externalserverprotocol.TimeUpdatePacket;
  
- public class ServerLevel extends Level implements WorldGenLevel {
-@@ -2253,6 +2254,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+ public class ServerLevel extends Level implements WorldGenLevel, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevelReader { // Paper - rewrite chunk system
+@@ -2102,6 +2103,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ca.spottedleaf.
              org.bukkit.Location prevSpawnLoc = this.getWorld().getSpawnLocation(); // Paper - Call SpawnChangeEvent
              this.levelData.setSpawn(pos, angle);
              new org.bukkit.event.world.SpawnChangeEvent(this.getWorld(), prevSpawnLoc).callEvent(); // Paper - Call SpawnChangeEvent

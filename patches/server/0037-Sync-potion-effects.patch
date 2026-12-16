@@ -5,10 +5,10 @@ Subject: [PATCH] Sync potion effects
 
 
 diff --git a/src/main/java/net/minecraft/world/effect/MobEffectInstance.java b/src/main/java/net/minecraft/world/effect/MobEffectInstance.java
-index 32cf6ea96aaa2e6bd0cc28fa88492ceea3d34052..43eec381736a887001b405cef44da571ae63ac00 100644
+index 959c0f82a3a7dae801914be5a126c87ac3b99a63..8dfb62c1678a0f93f1bfc65c72d07ee1263f0842 100644
 --- a/src/main/java/net/minecraft/world/effect/MobEffectInstance.java
 +++ b/src/main/java/net/minecraft/world/effect/MobEffectInstance.java
-@@ -183,6 +183,7 @@ public class MobEffectInstance implements Comparable<MobEffectInstance> {
+@@ -177,6 +177,7 @@ public class MobEffectInstance implements Comparable<MobEffectInstance> {
      }
  
      private boolean isShorterDurationThan(MobEffectInstance effect) {
@@ -17,10 +17,10 @@ index 32cf6ea96aaa2e6bd0cc28fa88492ceea3d34052..43eec381736a887001b405cef44da571
      }
  
 diff --git a/src/main/java/net/minecraft/world/entity/LivingEntity.java b/src/main/java/net/minecraft/world/entity/LivingEntity.java
-index d31812c964dbaa12d61c15013a7f96755ec3a2c0..44925bde69b7d239c3af005a1a253b6ca531ae22 100644
+index cd128e5b81036b2bc41a95ab8b98364ccb904606..ef08c8880555a5f1e1cad1e41f56521437390bbc 100644
 --- a/src/main/java/net/minecraft/world/entity/LivingEntity.java
 +++ b/src/main/java/net/minecraft/world/entity/LivingEntity.java
-@@ -150,6 +150,7 @@ import org.bukkit.event.entity.EntityTeleportEvent;
+@@ -157,6 +157,7 @@ import org.bukkit.event.entity.EntityTeleportEvent;
  import org.bukkit.event.player.PlayerItemConsumeEvent;
  import puregero.multipaper.ExternalServerConnection;
  import puregero.multipaper.MultiPaper;
@@ -28,7 +28,7 @@ index d31812c964dbaa12d61c15013a7f96755ec3a2c0..44925bde69b7d239c3af005a1a253b6c
  import puregero.multipaper.MultiPaperEntityInteractHandler;
  import puregero.multipaper.externalserverprotocol.EntityUpdatePacket;
  import puregero.multipaper.externalserverprotocol.HurtEntityPacket;
-@@ -1321,11 +1322,12 @@ public abstract class LivingEntity extends Entity implements Attackable {
+@@ -1296,11 +1297,12 @@ public abstract class LivingEntity extends Entity implements Attackable {
  
      protected void onEffectAdded(MobEffectInstance effect, @Nullable Entity source) {
          this.effectsDirty = true;
@@ -42,7 +42,7 @@ index d31812c964dbaa12d61c15013a7f96755ec3a2c0..44925bde69b7d239c3af005a1a253b6c
      }
  
      public void sendEffectToPassengers(MobEffectInstance effect) {
-@@ -1343,7 +1345,7 @@ public abstract class LivingEntity extends Entity implements Attackable {
+@@ -1318,7 +1320,7 @@ public abstract class LivingEntity extends Entity implements Attackable {
  
      protected void onEffectUpdated(MobEffectInstance effect, boolean reapplyEffect, @Nullable Entity source) {
          this.effectsDirty = true;
@@ -51,7 +51,7 @@ index d31812c964dbaa12d61c15013a7f96755ec3a2c0..44925bde69b7d239c3af005a1a253b6c
              MobEffect mobeffectlist = (MobEffect) effect.getEffect().value();
  
              mobeffectlist.removeAttributeModifiers(this.getAttributes());
-@@ -1355,11 +1357,12 @@ public abstract class LivingEntity extends Entity implements Attackable {
+@@ -1330,11 +1332,12 @@ public abstract class LivingEntity extends Entity implements Attackable {
              this.sendEffectToPassengers(effect);
          }
  
@@ -65,7 +65,7 @@ index d31812c964dbaa12d61c15013a7f96755ec3a2c0..44925bde69b7d239c3af005a1a253b6c
              ((MobEffect) effect.getEffect().value()).removeAttributeModifiers(this.getAttributes());
              this.refreshDirtyAttributes();
              Iterator iterator = this.getPassengers().iterator();
-@@ -1375,6 +1378,7 @@ public abstract class LivingEntity extends Entity implements Attackable {
+@@ -1350,6 +1353,7 @@ public abstract class LivingEntity extends Entity implements Attackable {
              }
          }
  

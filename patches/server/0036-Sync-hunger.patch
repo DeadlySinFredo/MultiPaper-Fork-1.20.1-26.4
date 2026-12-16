@@ -5,26 +5,26 @@ Subject: [PATCH] Sync hunger
 
 
 diff --git a/src/main/java/net/minecraft/world/food/FoodData.java b/src/main/java/net/minecraft/world/food/FoodData.java
-index dd72d6a79139ff33f26a32b71283ce0b8d084ecc..22da559efaa19d7bb1153276f5bd577b498db103 100644
+index 842a908051bdf6c5f0ef8ce3ac84a7ce210500b5..2f39a45d8d95d64fd1791262cb1e49e4e042c9da 100644
 --- a/src/main/java/net/minecraft/world/food/FoodData.java
 +++ b/src/main/java/net/minecraft/world/food/FoodData.java
-@@ -8,6 +8,8 @@ import net.minecraft.world.Difficulty;
+@@ -9,6 +9,8 @@ import net.minecraft.world.Difficulty;
  import net.minecraft.world.entity.player.Player;
  import net.minecraft.world.item.ItemStack;
- import net.minecraft.world.level.GameRules;
+ // CraftBukkit end
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.externalserverprotocol.PlayerFoodUpdatePacket;
  
  public class FoodData {
  
-@@ -41,6 +43,7 @@ public class FoodData {
-         int oldValue = this.foodLevel; // Purpur
-         this.add(food, FoodConstants.saturationByModifier(food, saturationModifier));
+@@ -38,6 +40,7 @@ public class FoodData {
+         this.foodLevel = Mth.clamp(nutrition + this.foodLevel, 0, 20);
+         this.saturationLevel = Mth.clamp(saturation + this.saturationLevel, 0.0F, (float) this.foodLevel);
          if (this.entityhuman.level().purpurConfig.playerBurpWhenFull && this.foodLevel == 20 && oldValue < 20) this.entityhuman.burpDelay = this.entityhuman.level().purpurConfig.playerBurpDelay; // Purpur
 +        MultiPaper.broadcastPacketToExternalServers((ServerPlayer) entityhuman, new PlayerFoodUpdatePacket(entityhuman)); // MultiPaper
      }
  
-     public void eat(ItemStack stack) {
+     public void eat(int food, float saturationModifier) {
 @@ -70,12 +73,14 @@ public class FoodData {
              this.exhaustionLevel -= 4.0F;
              if (this.saturationLevel > 0.0F) {
@@ -54,7 +54,7 @@ index dd72d6a79139ff33f26a32b71283ce0b8d084ecc..22da559efaa19d7bb1153276f5bd577b
  
      public void setExhaustion(float exhaustion) {
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
-index 90265b6f2acd43713b61e277799dd31311b6b7e2..9faf5267c0fc4fb2e7a1743de2cd8eabbb75fe94 100644
+index 46856d2b7e24c5d223b7b1627ccb451749b183e7..002c78156a2819f7f695f71c79ddbb62bd209aa6 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
 @@ -66,6 +66,8 @@ import org.bukkit.permissions.Permission;
@@ -66,7 +66,7 @@ index 90265b6f2acd43713b61e277799dd31311b6b7e2..9faf5267c0fc4fb2e7a1743de2cd8eab
  
  public class CraftHumanEntity extends CraftLivingEntity implements HumanEntity {
      private CraftInventoryPlayer inventory;
-@@ -788,6 +790,7 @@ public class CraftHumanEntity extends CraftLivingEntity implements HumanEntity {
+@@ -797,6 +799,7 @@ public class CraftHumanEntity extends CraftLivingEntity implements HumanEntity {
      @Override
      public void setSaturation(float value) {
          this.getHandle().getFoodData().saturationLevel = value;
@@ -74,7 +74,7 @@ index 90265b6f2acd43713b61e277799dd31311b6b7e2..9faf5267c0fc4fb2e7a1743de2cd8eab
      }
  
      @Override
-@@ -798,6 +801,7 @@ public class CraftHumanEntity extends CraftLivingEntity implements HumanEntity {
+@@ -807,6 +810,7 @@ public class CraftHumanEntity extends CraftLivingEntity implements HumanEntity {
      @Override
      public void setFoodLevel(int value) {
          this.getHandle().getFoodData().foodLevel = value;

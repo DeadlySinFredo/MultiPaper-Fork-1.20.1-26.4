@@ -4,69 +4,35 @@ Date: Tue, 16 Nov 2021 19:23:16 +1000
 Subject: [PATCH] Add chunk syncing
 
 
-diff --git a/src/main/java/com/destroystokyo/paper/util/map/QueuedChangesMapLong2Object.java b/src/main/java/com/destroystokyo/paper/util/map/QueuedChangesMapLong2Object.java
-index 7bab31a312463cc963d9621cdc543a281459bd32..7d49a0bdb11afd8616a97d6c7f043f9d2b0ce073 100644
---- a/src/main/java/com/destroystokyo/paper/util/map/QueuedChangesMapLong2Object.java
-+++ b/src/main/java/com/destroystokyo/paper/util/map/QueuedChangesMapLong2Object.java
-@@ -42,6 +42,12 @@ public class QueuedChangesMapLong2Object<V> {
-         return this.updatingMap.remove(k);
+diff --git a/src/main/java/ca/spottedleaf/moonrise/common/util/ChunkSystem.java b/src/main/java/ca/spottedleaf/moonrise/common/util/ChunkSystem.java
+index 0abba00741b39b69a7f167e5d2670f2565c9a752..8c8d2d7458d0b83280cb6f66a2246fccce8e33a2 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/common/util/ChunkSystem.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/util/ChunkSystem.java
+@@ -130,6 +130,10 @@ public final class ChunkSystem {
+         ((ChunkSystemServerLevel)((ServerLevel)chunk.getLevel())).moonrise$getEntityTickingChunks().remove(
+                 ((ChunkSystemLevelChunk)chunk).moonrise$getChunkAndHolder()
+         );
++        // MultiPaper start - give up the lock of a chunk that no longer ticks entities here
++        final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder chunkHolder = ((ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemChunkHolder)holder).moonrise$getRealChunkHolder();
++        if (chunkHolder.hasExternalLockRequest) puregero.multipaper.MultiPaper.unlockChunk(chunkHolder, chunkHolder.getCurrentChunk(), chunkHolder.getEntityChunk());
++        // MultiPaper end
      }
  
-+    // MultiPaper start
-+    public boolean isQueuedToRemove(final long k) {
-+        return this.queuedChanges.get(k) == REMOVED;
-+    }
-+    // MultiPaper end
-+
-     public V getUpdating(final long k) {
-         return this.updatingMap.get(k);
-     }
-diff --git a/src/main/java/io/papermc/paper/chunk/system/light/LightQueue.java b/src/main/java/io/papermc/paper/chunk/system/light/LightQueue.java
-index 69e9944358951bd69ff5e8b3482da1a5e4476209..c4de96af5e70eb5a4b043d49da17c5b67762369f 100644
---- a/src/main/java/io/papermc/paper/chunk/system/light/LightQueue.java
-+++ b/src/main/java/io/papermc/paper/chunk/system/light/LightQueue.java
-@@ -22,7 +22,7 @@ import java.util.function.BooleanSupplier;
- 
- public final class LightQueue {
- 
--    protected final Long2ObjectOpenHashMap<ChunkTasks> chunkTasks = new Long2ObjectOpenHashMap<>();
-+    public final Long2ObjectOpenHashMap<ChunkTasks> chunkTasks = new Long2ObjectOpenHashMap<>(); // MultiPaper - make public
-     protected final StarLightInterface manager;
-     protected final ServerLevel world;
- 
-@@ -31,6 +31,18 @@ public final class LightQueue {
-         this.world = ((ServerLevel)manager.getWorld());
-     }
- 
-+    // MultiPaper start - get Chunk on lighting complete
-+    public CompletableFuture<Void> getChunkFuture(final ChunkPos chunkPos) {
-+        ChunkTasks tasks = chunkTasks.get(chunkPos.longKey);
-+
-+        if (tasks == null) {
-+            return CompletableFuture.completedFuture(null);
-+        }
-+
-+        return tasks.onComplete;
-+    }
-+    // MultiPaper end - get Chunk on lighting complete
-+
-     public void lowerPriority(final int chunkX, final int chunkZ, final PrioritisedExecutor.Priority priority) {
-         final ChunkTasks task;
-         synchronized (this) {
-diff --git a/src/main/java/io/papermc/paper/chunk/system/scheduling/ChunkHolderManager.java b/src/main/java/io/papermc/paper/chunk/system/scheduling/ChunkHolderManager.java
-index e1ffd62f4ebceecb9bc5471df3da406cffea0483..e4f697681721b83172a26852ee30ec3e10dcd68a 100644
---- a/src/main/java/io/papermc/paper/chunk/system/scheduling/ChunkHolderManager.java
-+++ b/src/main/java/io/papermc/paper/chunk/system/scheduling/ChunkHolderManager.java
-@@ -1041,7 +1041,7 @@ public final class ChunkHolderManager {
+     public static ChunkHolder getUnloadingChunkHolder(final ServerLevel level, final int chunkX, final int chunkZ) {
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
+index 58d3d1a47e9f2423c467bb329c2d5f4b58a8b5ef..ad5f741ccde8ab18558dfc69e38bb16b50d1e667 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
+@@ -1027,7 +1027,7 @@ public final class ChunkHolderManager {
          }
      }
  
 -    private void removeChunkHolder(final NewChunkHolder holder) {
 +    public void removeChunkHolder(final NewChunkHolder holder) { // MultiPaper - make public (unsafe method, do not use!!!)
-         holder.killed = true;
-         holder.vanillaChunkHolder.onChunkRemove();
+         holder.markUnloaded();
          this.autoSaveQueue.remove(holder);
-@@ -1301,6 +1301,65 @@ public final class ChunkHolderManager {
+         ChunkSystem.onChunkHolderDelete(this.world, holder.vanillaChunkHolder);
+@@ -1285,6 +1285,65 @@ public final class ChunkHolderManager {
          }
      }
  
@@ -132,20 +98,18 @@ index e1ffd62f4ebceecb9bc5471df3da406cffea0483..e4f697681721b83172a26852ee30ec3e
      private final ThreadLocal<Boolean> BLOCK_TICKET_UPDATES = ThreadLocal.withInitial(() -> {
          return Boolean.FALSE;
      });
-diff --git a/src/main/java/io/papermc/paper/chunk/system/scheduling/NewChunkHolder.java b/src/main/java/io/papermc/paper/chunk/system/scheduling/NewChunkHolder.java
-index 604de7aed6db44c9c84d541765e57da48883cf00..1457f67ca21004c1572fe30021ead9889ffadde6 100644
---- a/src/main/java/io/papermc/paper/chunk/system/scheduling/NewChunkHolder.java
-+++ b/src/main/java/io/papermc/paper/chunk/system/scheduling/NewChunkHolder.java
-@@ -36,12 +36,21 @@ import net.minecraft.world.level.chunk.LevelChunk;
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
+index 45eda96fd8a1acb87dbb69ce5495fec7e451416f..bf4a4f949f48f6c3d439eca70c30379e9d8715e5 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
+@@ -45,12 +45,19 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
  import net.minecraft.world.level.chunk.storage.ChunkSerializer;
- import net.minecraft.world.level.chunk.storage.EntityStorage;
  import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
 +import puregero.multipaper.ExternalServer;
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.MultiPaperChunkHandler;
 +import puregero.multipaper.mastermessagingprotocol.messages.masterbound.SubscribeChunkMessage;
-+
-+import javax.annotation.Nullable;
  import java.lang.invoke.VarHandle;
  import java.util.ArrayList;
  import java.util.Iterator;
@@ -158,7 +122,7 @@ index 604de7aed6db44c9c84d541765e57da48883cf00..1457f67ca21004c1572fe30021ead988
  import java.util.concurrent.atomic.AtomicBoolean;
  import java.util.function.Consumer;
  
-@@ -64,6 +73,10 @@ public final class NewChunkHolder {
+@@ -64,6 +71,10 @@ public final class NewChunkHolder {
  
      public final ChunkTaskScheduler scheduler;
  
@@ -169,7 +133,7 @@ index 604de7aed6db44c9c84d541765e57da48883cf00..1457f67ca21004c1572fe30021ead988
      // load/unload state
  
      // chunk data state
-@@ -445,6 +458,24 @@ public final class NewChunkHolder {
+@@ -445,6 +456,24 @@ public final class NewChunkHolder {
  
      private ChunkAccess currentChunk;
  
@@ -194,7 +158,7 @@ index 604de7aed6db44c9c84d541765e57da48883cf00..1457f67ca21004c1572fe30021ead988
      // generation status state
  
      /**
-@@ -815,13 +846,14 @@ public final class NewChunkHolder {
+@@ -880,13 +909,14 @@ public final class NewChunkHolder {
          }
      }
  
@@ -206,12 +170,12 @@ index 604de7aed6db44c9c84d541765e57da48883cf00..1457f67ca21004c1572fe30021ead988
          final ChunkEntitySlices entityChunk = state.entityChunk();
          final PoiChunk poiChunk = state.poiChunk();
  
--        final boolean shouldLevelChunkNotSave = (chunk instanceof LevelChunk levelChunk && levelChunk.mustNotSave);
-+        final boolean shouldLevelChunkNotSave = doNotSaveChunk || (chunk instanceof LevelChunk levelChunk && levelChunk.mustNotSave); // MultiPaper - add option to not save chunk
+-        final boolean shouldLevelChunkNotSave = ChunkSystemFeatures.forceNoSave(chunk);
++        final boolean shouldLevelChunkNotSave = doNotSaveChunk || ChunkSystemFeatures.forceNoSave(chunk) || (chunk instanceof LevelChunk levelChunk && levelChunk.mustNotSave); // MultiPaper - add option to not save chunk
  
          // unload chunk data
          if (chunk != null) {
-@@ -838,10 +870,13 @@ public final class NewChunkHolder {
+@@ -903,10 +933,13 @@ public final class NewChunkHolder {
              if (chunk instanceof LevelChunk levelChunk) {
                  this.world.unload(levelChunk);
              }
@@ -225,7 +189,7 @@ index 604de7aed6db44c9c84d541765e57da48883cf00..1457f67ca21004c1572fe30021ead988
              this.saveEntities(entityChunk, true);
              // yes this is a hack to pass the compound tag through...
              final CompoundTag lastEntityUnload = this.lastEntityUnload;
-@@ -1229,6 +1264,7 @@ public final class NewChunkHolder {
+@@ -1197,6 +1230,7 @@ public final class NewChunkHolder {
                  for (int dx = -NEIGHBOUR_RADIUS; dx <= NEIGHBOUR_RADIUS; ++dx) {
                      final NewChunkHolder holder = (dx | dz) == 0 ? this : this.scheduler.chunkHolderManager.getChunkHolder(dx + this.chunkX, dz + this.chunkZ);
                      if (loaded) {
@@ -233,15 +197,15 @@ index 604de7aed6db44c9c84d541765e57da48883cf00..1457f67ca21004c1572fe30021ead988
                          if (holder.setNeighbourFullLoaded(-dx, -dz)) {
                              changedFullStatus.add(holder);
                          }
-@@ -1569,6 +1605,7 @@ public final class NewChunkHolder {
-         this.currentChunk = newChunk;
-         this.currentGenStatus = newStatus;
-         this.lastChunkCompletion = new ChunkCompletion(newChunk, newStatus);
+@@ -1492,6 +1526,7 @@ public final class NewChunkHolder {
+         final ChunkCompletion completion = new ChunkCompletion(newChunk, newStatus);
+         CHUNK_COMPLETION_ARRAY_HANDLE.setVolatile(this.chunkCompletions, newStatus.getIndex(), completion);
+         this.lastChunkCompletion = completion;
 +        MultiPaper.getConnection().send(new SubscribeChunkMessage(world.getWorld().getName(), chunkX, chunkZ)); // MultiPaper - ensure we're subscribed to this chunk
  
          final ChunkStatus requestedGenStatus = this.requestedGenStatus;
  
-@@ -1648,6 +1685,8 @@ public final class NewChunkHolder {
+@@ -1570,6 +1605,8 @@ public final class NewChunkHolder {
  
              this.scheduleNeighbours(needsScheduling, scheduleList);
          }
@@ -250,40 +214,70 @@ index 604de7aed6db44c9c84d541765e57da48883cf00..1457f67ca21004c1572fe30021ead988
      }
  
      private void scheduleNeighbours(final List<NewChunkHolder> needsScheduling, final List<ChunkProgressionTask> scheduleList) {
-@@ -1862,6 +1901,7 @@ public final class NewChunkHolder {
+@@ -1782,13 +1819,14 @@ public final class NewChunkHolder {
          try {
-             if (unloading) {
+             if (unloading && ChunkSystemFeatures.supportsAsyncChunkSave()) {
                  try {
 +                    chunk.setUnsaved(false); // MultiPaper - set as saved before serializing
-                     final ChunkSerializer.AsyncSaveData asyncSaveData = ChunkSerializer.getAsyncSaveData(this.world, chunk);
+                     final AsyncChunkSaveData asyncSaveData = ChunkSystemFeatures.getAsyncSaveData(this.world, chunk);
  
                      final PrioritisedExecutor.PrioritisedTask task = this.scheduler.loadExecutor.createTask(new AsyncChunkSerializeTask(this.world, chunk, asyncSaveData, this));
-@@ -1870,7 +1910,7 @@ public final class NewChunkHolder {
  
-                     task.queue();
+                     this.chunkDataUnload.task().setTask(task);
  
 -                    chunk.setUnsaved(false);
 +                    // chunk.setUnsaved(false); // MultiPaper - set as saved before serializing
  
-                     return true;
-                 } catch (final ThreadDeath death) {
-@@ -1881,6 +1921,7 @@ public final class NewChunkHolder {
+                     task.queue();
+ 
+@@ -1800,6 +1838,7 @@ public final class NewChunkHolder {
                  }
              }
  
 +            chunk.setUnsaved(false); // MultiPaper - set as saved before serializing
-             final CompoundTag save = ChunkSerializer.saveChunk(this.world, chunk, null);
+             final CompoundTag save = ChunkSerializer.write(this.world, chunk);
  
              if (unloading) {
-@@ -1890,7 +1931,7 @@ public final class NewChunkHolder {
+@@ -1811,7 +1850,7 @@ public final class NewChunkHolder {
              } else {
                  RegionFileIOThread.scheduleSave(this.world, this.chunkX, this.chunkZ, save, RegionFileIOThread.RegionFileType.CHUNK_DATA);
              }
 -            chunk.setUnsaved(false);
 +            // chunk.setUnsaved(false); // MultiPaper - set as saved before serializing
-         } catch (final ThreadDeath death) {
-             throw death;
          } catch (final Throwable thr) {
+             LOGGER.error("Failed to save chunk data (" + this.chunkX + "," + this.chunkZ + ") in world '" + WorldUtil.getWorldName(this.world) + "'", thr);
+             if (unloading && !completing) {
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface.java b/src/main/java/ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface.java
+index c64ab41198a5e0c7cbcbe6452af11f82f5938862..1b2f32f2b48f1b8690fad5fe8130a4d30cb5dc55 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface.java
+@@ -53,6 +53,7 @@ public final class StarLightInterface {
+     private final ArrayDeque<BlockStarLightEngine> cachedBlockPropagators;
+ 
+     private final LightQueue lightQueue;
++    public LightQueue getLightQueue() { return this.lightQueue; } // MultiPaper
+ 
+     private final LayerLightEventListener skyReader;
+     private final LayerLightEventListener blockReader;
+@@ -741,6 +742,18 @@ public final class StarLightInterface {
+ 
+         private final ConcurrentLong2ReferenceChainedHashTable<ServerChunkTasks> chunkTasks = new ConcurrentLong2ReferenceChainedHashTable<>();
+ 
++        // MultiPaper start - wait for the light of a chunk before sending it
++        public java.util.concurrent.CompletableFuture<Void> getChunkFuture(final net.minecraft.world.level.ChunkPos chunkPos) {
++            final ServerChunkTasks tasks = this.chunkTasks.get(CoordinateUtils.getChunkKey(chunkPos.x, chunkPos.z));
++            if (tasks == null) {
++                return java.util.concurrent.CompletableFuture.completedFuture(null);
++            }
++            final java.util.concurrent.CompletableFuture<Void> ret = new java.util.concurrent.CompletableFuture<>();
++            tasks.queueOrRunTask(() -> ret.complete(null)); // runs at once when the tasks are already done
++            return ret;
++        }
++        // MultiPaper end
++
+         public ServerLightQueue(final StarLightInterface lightInterface) {
+             super(lightInterface);
+         }
 diff --git a/src/main/java/net/minecraft/network/protocol/game/ClientboundBlockEntityDataPacket.java b/src/main/java/net/minecraft/network/protocol/game/ClientboundBlockEntityDataPacket.java
 index 5d3e739d28d394ed59fe0003245cc55ac62e6087..71c0bbb529ecca586bf818e609ebb11d4643643f 100644
 --- a/src/main/java/net/minecraft/network/protocol/game/ClientboundBlockEntityDataPacket.java
@@ -306,7 +300,7 @@ index 5d3e739d28d394ed59fe0003245cc55ac62e6087..71c0bbb529ecca586bf818e609ebb11d
  
      public static ClientboundBlockEntityDataPacket create(BlockEntity blockEntity) {
 diff --git a/src/main/java/net/minecraft/server/MinecraftServer.java b/src/main/java/net/minecraft/server/MinecraftServer.java
-index 91cb04b2c5b14bae68dbea3d8b62b495f70e60d2..f5b5ac514aca87dfa262c70da350122ae3729d0f 100644
+index c193035beb4fe8501e83a3a0636364bff82b2107..5ad929c3bfa06b6e1fbbe0928a5ef40ddbb977d1 100644
 --- a/src/main/java/net/minecraft/server/MinecraftServer.java
 +++ b/src/main/java/net/minecraft/server/MinecraftServer.java
 @@ -14,6 +14,7 @@ import com.mojang.authlib.GameProfileRepository;
@@ -317,7 +311,7 @@ index 91cb04b2c5b14bae68dbea3d8b62b495f70e60d2..f5b5ac514aca87dfa262c70da350122a
  import it.unimi.dsi.fastutil.longs.LongIterator;
  import it.unimi.dsi.fastutil.objects.ObjectArrayList;
  import it.unimi.dsi.fastutil.objects.ObjectArraySet;
-@@ -992,7 +993,20 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1061,7 +1062,20 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          }
          // CraftBukkit end
          if (io.papermc.paper.plugin.PluginInitializerManager.instance().pluginRemapper != null) io.papermc.paper.plugin.PluginInitializerManager.instance().pluginRemapper.shutdown(); // Paper - Plugin remapping
@@ -339,28 +333,20 @@ index 91cb04b2c5b14bae68dbea3d8b62b495f70e60d2..f5b5ac514aca87dfa262c70da350122a
          this.isSaving = true;
          if (this.playerList != null) {
              MinecraftServer.LOGGER.info("Saving players");
-@@ -1037,6 +1051,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
-         LOGGER.info("Flushing Chunk IO");
-         // Paper end - move final shutdown items here
-         io.papermc.paper.chunk.system.io.RegionFileIOThread.close(true); // Paper - rewrite chunk system
+@@ -1122,6 +1136,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+         // Paper end - Improved watchdog support; move final shutdown items here
+         ca.spottedleaf.moonrise.patches.chunk_system.io.RegionFileIOThread.deinit(); // Paper - rewrite chunk system
+         // Paper start - move final shutdown items here
 +        LOGGER.info("Flushing MultiPaper Master connection"); // MultiPaper
 +        MultiPaper.flushMasterConnectionAsync().join(); // MultiPaper
-         // Paper start - move final shutdown items here
-         LOGGER.info("Closing Thread Pool");
-         Util.shutdownExecutors(); // Paper
+         Util.shutdownExecutors();
+         try {
+             net.minecrell.terminalconsole.TerminalConsoleAppender.close(); // Paper - Use TerminalConsoleAppender
 diff --git a/src/main/java/net/minecraft/server/level/ChunkHolder.java b/src/main/java/net/minecraft/server/level/ChunkHolder.java
-index 472b9494f8a34a8ba90d6a2936b0db7530a229ad..0baa63eee06a3d038a174255c59db1ea83f578f1 100644
+index 4db96543e2072e47040bb25a9d97ea6a69c4a43d..fc5fb18f16b0f1fcbcba6bfdb69c0305cab3b7dd 100644
 --- a/src/main/java/net/minecraft/server/level/ChunkHolder.java
 +++ b/src/main/java/net/minecraft/server/level/ChunkHolder.java
-@@ -1,6 +1,7 @@
- package net.minecraft.server.level;
- 
- import com.mojang.datafixers.util.Pair;
-+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
- import it.unimi.dsi.fastutil.shorts.ShortOpenHashSet;
- import it.unimi.dsi.fastutil.shorts.ShortSet;
- import java.util.ArrayList;
-@@ -16,6 +17,7 @@ import net.minecraft.Util;
+@@ -13,6 +13,7 @@ import net.minecraft.Util;
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.SectionPos;
  import net.minecraft.network.protocol.Packet;
@@ -368,48 +354,51 @@ index 472b9494f8a34a8ba90d6a2936b0db7530a229ad..0baa63eee06a3d038a174255c59db1ea
  import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
  import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
  import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
-@@ -38,6 +40,9 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
+@@ -32,12 +33,19 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
  import net.minecraft.server.MinecraftServer;
  // CraftBukkit end
  
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.MultiPaperChunkHandler;
 +
- public class ChunkHolder {
+ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemChunkHolder { // Paper - rewrite chunk system
  
-     public static final ChunkResult<ChunkAccess> UNLOADED_CHUNK = ChunkResult.error("Unloaded chunk");
-@@ -53,6 +58,10 @@ public class ChunkHolder {
-     private final DebugBuffer<ChunkHolder.ChunkSaveDebug> chunkToSaveHistory;
+     public static final ChunkResult<LevelChunk> UNLOADED_LEVEL_CHUNK = ChunkResult.error("Unloaded level chunk");
+     private static final CompletableFuture<ChunkResult<LevelChunk>> UNLOADED_LEVEL_CHUNK_FUTURE = CompletableFuture.completedFuture(ChunkHolder.UNLOADED_LEVEL_CHUNK);
+     private final LevelHeightAccessor levelHeightAccessor;
      // Paper - rewrite chunk system
-     public final ChunkPos pos;
 +    public boolean addChangesToPlayersOnly = false; // MultiPaper
 +    private boolean broadcastingToOtherServersOnly = false; // MultiPaper
 +    private boolean broadcastingToPlayersOnly = false; // MultiPaper
-+    private @Nullable Set<BlockPos> blocksToBroadcastToPlayers = null; // MultiPaper
++    private @Nullable java.util.Set<BlockPos> blocksToBroadcastToPlayers = null; // MultiPaper
      private boolean hasChangedSections;
      private final ShortSet[] changedBlocksPerSection;
      private final BitSet blockChangedLightSectionFilter;
-@@ -212,12 +221,15 @@ public class ChunkHolder {
+@@ -48,7 +56,7 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
      // Paper - rewrite chunk system
  
+     // Paper start - rewrite chunk system
+-    private ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder;
++    public ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder; // MultiPaper - public
+ 
+     private static final ServerPlayer[] EMPTY_PLAYER_ARRAY = new ServerPlayer[0];
+     private final ca.spottedleaf.moonrise.common.list.ReferenceList<ServerPlayer> playersSentChunkTo = new ca.spottedleaf.moonrise.common.list.ReferenceList<>(EMPTY_PLAYER_ARRAY);
+@@ -225,7 +233,8 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
+     }
+ 
      public void blockChanged(BlockPos pos) {
+-        LevelChunk chunk = this.playersSentChunkTo.size() == 0 ? null : this.getChunkToSend(); // Paper - rewrite chunk system
 +        if (addChangesToPlayersOnly && !MultiPaper.isChunkLocal(this.chunkMap.level.getChunkIfLoaded(pos))) { broadcastBlockToPlayersLater(pos); return; } // MultiPaper
-         // Paper start - replace player chunk loader
--        if (this.playersSentChunkTo.size() == 0) {
--            return;
--        }
-+        // MultiPaper start - save block changes even if there's no players, as there might be servers to send them to
-+        // if (this.playersSentChunkTo.size() == 0) {
-+        //     return;
-+        // }
-+        // MultiPaper end - save block changes even if there's no players, as there might be servers to send them to
-         // Paper end - replace player chunk loader
--        LevelChunk chunk = this.getSendingChunk(); // Paper - no-tick view distance
-+        LevelChunk chunk = this.chunkMap.level.getChunkSource().getChunkAtIfLoadedImmediately(this.pos.x, this.pos.z); // this.getSendingChunk(); // Paper - no-tick view distance // MultiPaper - if we modify this chunk, even if it's not sent to players, we still need to send it to other servers
++        LevelChunk chunk = this.chunkMap.level.getChunkSource().getChunkAtIfLoadedImmediately(this.pos.x, this.pos.z); // MultiPaper - if we modify this chunk, even if it's not sent to players, we still need to send it to other servers
  
          if (chunk != null) {
              int i = this.levelHeightAccessor.getSectionIndex(pos.getY());
-@@ -229,6 +241,8 @@ public class ChunkHolder {
+@@ -233,10 +242,13 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
+             if (i < 0 || i >= this.changedBlocksPerSection.length) return; // CraftBukkit - SPIGOT-6086, SPIGOT-6296
+             if (this.changedBlocksPerSection[i] == null) {
+                 this.hasChangedSections = true;
++                this.addToBroadcastMap(); // MultiPaper - also broadcast chunks outside the ticking list (to other servers)
+                 this.changedBlocksPerSection[i] = new ShortOpenHashSet();
              }
  
              this.changedBlocksPerSection[i].add(SectionPos.sectionRelativePos(pos));
@@ -418,10 +407,25 @@ index 472b9494f8a34a8ba90d6a2936b0db7530a229ad..0baa63eee06a3d038a174255c59db1ea
          }
      }
  
-@@ -273,8 +287,45 @@ public class ChunkHolder {
-         this.chunkMap.needsChangeBroadcasting.add(this);
+@@ -265,8 +277,61 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
+         }
      }
-     // Paper end - optimise chunk tick iteration
+ 
++    // Paper start - starlight
++    public void broadcast(Packet<?> packet, boolean onChunkViewEdge) {
++        this.broadcast(this.moonrise$getPlayers(onChunkViewEdge), packet); // Paper - rewrite chunk system
++    }
++    // Paper end - starlight
++    // Paper start - optimise chunk tick iteration
++    public final boolean needsBroadcastChanges() {
++        return this.hasChangedSections || !this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty();
++    }
++
++    private void addToBroadcastMap() {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.chunkMap.level, this.pos, "Asynchronous ChunkHolder update is not allowed");
++        this.chunkMap.needsChangeBroadcasting.add(this);
++    }
++    // Paper end - optimise chunk tick iteration
 +    
 +    // MultiPaper start
 +    public void broadcastChangesToOtherServers(LevelChunk chunk) {
@@ -433,7 +437,7 @@ index 472b9494f8a34a8ba90d6a2936b0db7530a229ad..0baa63eee06a3d038a174255c59db1ea
 +
 +    private void broadcastBlockToPlayersLater(BlockPos blockPos) {
 +        if (blocksToBroadcastToPlayers == null) {
-+            blocksToBroadcastToPlayers = new ObjectLinkedOpenHashSet<>();
++            blocksToBroadcastToPlayers = new it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet<>();
 +        }
 +
 +        if (blockPos instanceof BlockPos.MutableBlockPos) {
@@ -445,8 +449,9 @@ index 472b9494f8a34a8ba90d6a2936b0db7530a229ad..0baa63eee06a3d038a174255c59db1ea
 +        blocksToBroadcastToPlayers.add(blockPos);
 +    }
 +    // MultiPaper end
- 
++
      public void broadcastChanges(LevelChunk chunk) {
+-        if (this.hasChangedSections || !this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
 +        // MultiPaper start
 +        if (!broadcastingToOtherServersOnly && blocksToBroadcastToPlayers != null && !blocksToBroadcastToPlayers.isEmpty()) {
 +            // Send blocks to players that shouldn't be sent to other servers as they've already been sent to other servers
@@ -454,25 +459,26 @@ index 472b9494f8a34a8ba90d6a2936b0db7530a229ad..0baa63eee06a3d038a174255c59db1ea
 +            blocksToBroadcastToPlayers.forEach(blockPos -> {
 +                BlockState blockState = chunk.getLevel().getBlockState(blockPos);
 +                this.broadcast(new ClientboundBlockUpdatePacket(blockPos, blockState), false);
-+                this.broadcastBlockEntityIfNeeded(this.getPlayers(false), chunk.getLevel(), blockPos, blockState);
++                this.broadcastBlockEntityIfNeeded(this.moonrise$getPlayers(false), chunk.getLevel(), blockPos, blockState);
 +            });
 +            broadcastingToPlayersOnly = false;
 +            blocksToBroadcastToPlayers.clear();
 +        }
 +        // MultiPaper end
 +
-         if (this.needsBroadcastChanges()) { // Paper - optimise chunk tick iteration; moved into above, other logic needs to call
++        if (this.needsBroadcastChanges()) { // Paper - optimise chunk tick iteration; moved into above, other logic needs to call
              Level world = chunk.getLevel();
              List list;
-@@ -291,6 +342,7 @@ public class ChunkHolder {
+ 
+@@ -282,6 +347,7 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
                  this.blockChangedLightSectionFilter.clear();
              }
  
 +            if (!broadcastingToOtherServersOnly) // MultiPaper
              if (this.hasChangedSections) {
-                 list = this.getPlayers(false); // Paper - rewrite chunk system
+                 list = this.moonrise$getPlayers(false); // Paper - rewrite chunk system
  
-@@ -299,7 +351,7 @@ public class ChunkHolder {
+@@ -290,7 +356,7 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
  
                      if (shortset != null) {
                          this.changedBlocksPerSection[i] = null;
@@ -481,7 +487,7 @@ index 472b9494f8a34a8ba90d6a2936b0db7530a229ad..0baa63eee06a3d038a174255c59db1ea
                              int j = this.levelHeightAccessor.getSectionYFromSectionIndex(i);
                              SectionPos sectionposition = SectionPos.of(chunk.getPos(), j);
  
-@@ -307,6 +359,7 @@ public class ChunkHolder {
+@@ -298,6 +364,7 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
                                  BlockPos blockposition = sectionposition.relativeToBlockPos(shortset.iterator().nextShort());
                                  BlockState iblockdata = world.getBlockState(blockposition);
  
@@ -489,7 +495,7 @@ index 472b9494f8a34a8ba90d6a2936b0db7530a229ad..0baa63eee06a3d038a174255c59db1ea
                                  this.broadcast(list, new ClientboundBlockUpdatePacket(blockposition, iblockdata));
                                  this.broadcastBlockEntityIfNeeded(list, world, blockposition, iblockdata);
                              } else {
-@@ -317,11 +370,12 @@ public class ChunkHolder {
+@@ -308,11 +375,12 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
                                  // CraftBukkit start
                                  List finalList = list;
                                  packetplayoutmultiblockchange.runUpdates((blockposition1, iblockdata1) -> {
@@ -503,7 +509,7 @@ index 472b9494f8a34a8ba90d6a2936b0db7530a229ad..0baa63eee06a3d038a174255c59db1ea
                      }
                  }
  
-@@ -346,6 +400,8 @@ public class ChunkHolder {
+@@ -337,11 +405,20 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
              if (packet != null) {
                  this.broadcast(players, packet);
              }
@@ -512,8 +518,6 @@ index 472b9494f8a34a8ba90d6a2936b0db7530a229ad..0baa63eee06a3d038a174255c59db1ea
          }
  
      }
-@@ -368,6 +424,13 @@ public class ChunkHolder {
- 
  
      private void broadcast(List<ServerPlayer> players, Packet<?> packet) {
 +        // MultiPaper start - Sync blocks with external servers
@@ -527,49 +531,69 @@ index 472b9494f8a34a8ba90d6a2936b0db7530a229ad..0baa63eee06a3d038a174255c59db1ea
              entityplayer.connection.send(packet);
          });
 diff --git a/src/main/java/net/minecraft/server/level/ChunkMap.java b/src/main/java/net/minecraft/server/level/ChunkMap.java
-index 3025e749576e4442b7b8d60e14ed4c316e880313..37c2da9eec5ab240f21aebec6e0d3e11df90cd67 100644
+index 947fee54b9c55203e7bf09f59d15b65ca060877f..22d226639943944808e65f46116e16e4482e7c89 100644
 --- a/src/main/java/net/minecraft/server/level/ChunkMap.java
 +++ b/src/main/java/net/minecraft/server/level/ChunkMap.java
-@@ -909,6 +909,8 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
-             return status;
-         }
+@@ -174,7 +174,7 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+     }
+     // Paper end
+     // Paper start - optimise chunk tick iteration
+-//    public final it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ChunkHolder> needsChangeBroadcasting = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
++    public final it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ChunkHolder> needsChangeBroadcasting = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
+ //    public final com.destroystokyo.paper.util.misc.PlayerAreaMap playerMobSpawnMap = new gg.pufferfish.pufferfish.util.AsyncPlayerAreaMap(this.pooledLinkedPlayerHashSets); // Pufferfish
+     // Paper end - optimise chunk tick iteration
  
-+        if (true) return null; // MultiPaper - Don't load chunk status from the disk
-+
-         this.readChunk(chunkPos);
- 
-         return regionFile.getStatusIfCached(chunkPos.x, chunkPos.z);
 diff --git a/src/main/java/net/minecraft/server/level/ServerChunkCache.java b/src/main/java/net/minecraft/server/level/ServerChunkCache.java
-index 25aff82dd74ee87f67632af48a2a8e7436fb1a84..925d0fa70d3c9d5dababb5ce3efaf441da79c7bd 100644
+index ebe872c4643038f0c99b289d4d5afdbedd76c6ef..a6302b595da00f6499207596a31c0929bfbcf50c 100644
 --- a/src/main/java/net/minecraft/server/level/ServerChunkCache.java
 +++ b/src/main/java/net/minecraft/server/level/ServerChunkCache.java
-@@ -44,6 +44,7 @@ import net.minecraft.world.level.levelgen.RandomState;
+@@ -45,6 +45,7 @@ import net.minecraft.world.level.levelgen.RandomState;
  import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
  import net.minecraft.world.level.storage.DimensionDataStorage;
  import net.minecraft.world.level.storage.LevelStorageSource;
 +import puregero.multipaper.MultiPaper;
  
- public class ServerChunkCache extends ChunkSource {
+ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moonrise.patches.chunk_system.world.ChunkSystemServerChunkCache { // Paper - rewrite chunk system
  
-@@ -604,6 +605,16 @@ public class ServerChunkCache extends ChunkSource {
-                     // Paper end - optimise chunk tick iteration
+@@ -513,6 +514,17 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+                     LevelChunk chunk1 = chunkproviderserver_a.chunk;
                      ChunkPos chunkcoordintpair = chunk1.getPos();
  
 +                    // MultiPaper start - Don't tick this chunk if we don't own it
-+                    ChunkHolder holder = chunk1.playerChunk;
++                    ChunkHolder holder = chunkproviderserver_a.holder;
 +                    if (holder != null) {
++                        ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = ((ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemChunkHolder) holder).moonrise$getRealChunkHolder();
 +                        boolean isTicking = chunkMap.getDistanceManager().inEntityTickingRange(chunkcoordintpair.longKey);
-+                        if (isTicking && !holder.newChunkHolder.hasExternalLockRequest) MultiPaper.lockChunk(holder.newChunkHolder);
-+                        if (!isTicking && holder.newChunkHolder.hasExternalLockRequest) MultiPaper.unlockChunk(holder.newChunkHolder, chunk1, holder.newChunkHolder.getEntityChunk());
++                        if (isTicking && !newChunkHolder.hasExternalLockRequest) MultiPaper.lockChunk(newChunkHolder);
++                        if (!isTicking && newChunkHolder.hasExternalLockRequest) MultiPaper.unlockChunk(newChunkHolder, chunk1, newChunkHolder.getEntityChunk());
 +                    }
 +                    if (!MultiPaper.isChunkLocal(chunk1)) continue;
 +                    // MultiPaper end - Don't tick this chunk if we don't own it
 +
-                     // Paper start - optimise chunk tick iteration
-                     com.destroystokyo.paper.util.maplist.ReferenceList<ServerPlayer> playersNearby
-                         = nearbyPlayers.getPlayers(chunkcoordintpair, io.papermc.paper.util.player.NearbyPlayers.NearbyMapType.SPAWN_RANGE);
+                     if (true && this.chunkMap.anyPlayerCloseEnoughForSpawning(chunkcoordintpair)) { // Paper - rewrite chunk system
+                         chunk1.incrementInhabitedTime(j);
+                         if (flag && (this.spawnEnemies || this.spawnFriendlies) && (!gg.pufferfish.pufferfish.PufferfishConfig.enableAsyncMobSpawning || _pufferfish_spawnCountsReady.get()) && this.level.getWorldBorder().isWithinBounds(chunkcoordintpair) && this.chunkMap.anyPlayerCloseEnoughForSpawning(chunkcoordintpair, true)) { // Spigot
+@@ -555,6 +567,18 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+                     holder.holder().broadcastChanges(holder.chunk());
+                 }
+             }
++            // MultiPaper start - chunks outside the ticking list (block changes for other servers, see ChunkHolder.blockChanged)
++            if (!this.chunkMap.needsChangeBroadcasting.isEmpty()) {
++                it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ChunkHolder> copy = this.chunkMap.needsChangeBroadcasting.clone();
++                this.chunkMap.needsChangeBroadcasting.clear();
++                for (ChunkHolder holder : copy) {
++                    java.util.Optional.ofNullable(holder.getFullChunkNowUnchecked()).ifPresent(holder::broadcastChanges); // may be null after an unload
++                    if (holder.needsBroadcastChanges()) {
++                        this.chunkMap.needsChangeBroadcasting.add(holder);
++                    }
++                }
++            }
++            // MultiPaper end
+             //this.level.timings.broadcastChunkUpdates.stopTiming(); // Paper - timing // Purpur
+             // Paper end - chunk tick iteration optimisations
+             //gameprofilerfiller.pop(); // Purpur
 diff --git a/src/main/java/net/minecraft/server/level/ServerLevel.java b/src/main/java/net/minecraft/server/level/ServerLevel.java
-index 7924e3c597164f71056cd58dd167ee8b1d41b9c3..a3334353fdfb4501ad360e1433a923fdb0cb1d76 100644
+index 067b10134b087626e05596225744b905211e8b63..ae5e2c06a90065342673f087c5e373cb4e9a9e22 100644
 --- a/src/main/java/net/minecraft/server/level/ServerLevel.java
 +++ b/src/main/java/net/minecraft/server/level/ServerLevel.java
 @@ -6,6 +6,7 @@ import com.google.common.collect.Lists;
@@ -580,15 +604,15 @@ index 7924e3c597164f71056cd58dd167ee8b1d41b9c3..a3334353fdfb4501ad360e1433a923fd
  import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
  import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
  import it.unimi.dsi.fastutil.longs.LongSet;
-@@ -181,6 +182,7 @@ import org.bukkit.event.server.MapInitializeEvent;
+@@ -182,6 +183,7 @@ import org.bukkit.event.server.MapInitializeEvent;
  import org.bukkit.event.weather.LightningStrikeEvent;
  import org.bukkit.event.world.TimeSkipEvent;
  // CraftBukkit end
 +import puregero.multipaper.MultiPaperChunkHandler;
  
- public class ServerLevel extends Level implements WorldGenLevel {
+ public class ServerLevel extends Level implements WorldGenLevel, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevelReader { // Paper - rewrite chunk system
  
-@@ -707,8 +709,8 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -513,8 +515,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ca.spottedleaf.
          // CraftBukkit end
          this.players = Lists.newArrayList();
          this.entityTickList = new EntityTickList();
@@ -599,7 +623,7 @@ index 7924e3c597164f71056cd58dd167ee8b1d41b9c3..a3334353fdfb4501ad360e1433a923fd
          this.pathTypesByPosCache = new PathTypeCache();
          this.navigatingMobs = new ObjectOpenHashSet();
          this.blockEvents = new ObjectLinkedOpenHashSet();
-@@ -2548,6 +2550,11 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2397,6 +2399,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ca.spottedleaf.
                  return;
              }
              // CraftBukkit end
@@ -612,55 +636,55 @@ index 7924e3c597164f71056cd58dd167ee8b1d41b9c3..a3334353fdfb4501ad360e1433a923fd
          }
  
 diff --git a/src/main/java/net/minecraft/world/entity/ai/village/poi/PoiManager.java b/src/main/java/net/minecraft/world/entity/ai/village/poi/PoiManager.java
-index c6f193339fdcbcc938d4eafdcad0b112cf1698d5..5475020fde6a8edda2b113f4ffec57d0116192bb 100644
+index a908bf1dc5e821dcf6981a8c21076fb0bdc6516d..c98fe44e82cbdfe118b592197982bd3877ca5472 100644
 --- a/src/main/java/net/minecraft/world/entity/ai/village/poi/PoiManager.java
 +++ b/src/main/java/net/minecraft/world/entity/ai/village/poi/PoiManager.java
-@@ -36,6 +36,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
+@@ -37,6 +37,7 @@ import net.minecraft.world.level.chunk.storage.ChunkIOErrorReporter;
  import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
  import net.minecraft.world.level.chunk.storage.SectionStorage;
  import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
 +import puregero.multipaper.MultiPaper;
  
- public class PoiManager extends SectionStorage<PoiSection> {
+ public class PoiManager extends SectionStorage<PoiSection> implements ca.spottedleaf.moonrise.patches.chunk_system.level.poi.ChunkSystemPoiManager { // Paper - rewrite chunk system
      public static final int MAX_VILLAGE_DISTANCE = 6;
-@@ -430,6 +431,7 @@ public class PoiManager extends SectionStorage<PoiSection> {
-     @javax.annotation.Nullable
-     @Override
-     public net.minecraft.nbt.CompoundTag read(ChunkPos chunkcoordintpair) throws java.io.IOException {
-+        if (true) return MultiPaper.readRegionFileNBT(world, "poi", chunkcoordintpair); // MultiPaper
-         // Paper start - rewrite chunk system
-         if (!io.papermc.paper.chunk.system.io.RegionFileIOThread.isRegionFileThread()) {
-             return io.papermc.paper.chunk.system.io.RegionFileIOThread.loadData(
-@@ -443,6 +445,7 @@ public class PoiManager extends SectionStorage<PoiSection> {
+@@ -166,6 +167,7 @@ public class PoiManager extends SectionStorage<PoiSection> implements ca.spotted
  
      @Override
-     public void write(ChunkPos chunkcoordintpair, net.minecraft.nbt.CompoundTag nbttagcompound) throws java.io.IOException {
-+        if (true) MultiPaper.writeRegionFileNBT(world, "poi", chunkcoordintpair, nbttagcompound); // MultiPaper
-         // Paper start - rewrite chunk system
-         if (!io.papermc.paper.chunk.system.io.RegionFileIOThread.isRegionFileThread()) {
-             io.papermc.paper.chunk.system.io.RegionFileIOThread.scheduleSave(
+     public final net.minecraft.nbt.CompoundTag moonrise$read(final int chunkX, final int chunkZ) throws java.io.IOException {
++        if (true) return MultiPaper.readRegionFileNBT(world, "poi", new ChunkPos(chunkX, chunkZ)); // MultiPaper
+         if (!ca.spottedleaf.moonrise.patches.chunk_system.io.RegionFileIOThread.isRegionFileThread()) {
+             return ca.spottedleaf.moonrise.patches.chunk_system.io.RegionFileIOThread.loadData(
+                 this.world, chunkX, chunkZ, ca.spottedleaf.moonrise.patches.chunk_system.io.RegionFileIOThread.RegionFileType.POI_DATA,
+@@ -177,6 +179,7 @@ public class PoiManager extends SectionStorage<PoiSection> implements ca.spotted
+ 
+     @Override
+     public final void moonrise$write(final int chunkX, final int chunkZ, final net.minecraft.nbt.CompoundTag data) throws java.io.IOException {
++        if (true) { MultiPaper.writeRegionFileNBT(world, "poi", new ChunkPos(chunkX, chunkZ), data); return; } // MultiPaper
+         if (!ca.spottedleaf.moonrise.patches.chunk_system.io.RegionFileIOThread.isRegionFileThread()) {
+             ca.spottedleaf.moonrise.patches.chunk_system.io.RegionFileIOThread.scheduleSave(this.world, chunkX, chunkZ, data, ca.spottedleaf.moonrise.patches.chunk_system.io.RegionFileIOThread.RegionFileType.POI_DATA);
+             return;
 diff --git a/src/main/java/net/minecraft/world/level/Level.java b/src/main/java/net/minecraft/world/level/Level.java
-index 4beada452d014ec7dc7c167466ec2af3c5bfcd33..a115c35107be0d27c01f9bca7a0b0c36fba956a9 100644
+index 5057d9d433ba002a22d22adfaf7323b2cfaee9af..465a77b99c24c58e539cf169bcf3175fb53737ae 100644
 --- a/src/main/java/net/minecraft/world/level/Level.java
 +++ b/src/main/java/net/minecraft/world/level/Level.java
-@@ -99,6 +99,7 @@ import org.bukkit.craftbukkit.block.data.CraftBlockData;
+@@ -101,6 +101,7 @@ import org.bukkit.craftbukkit.block.data.CraftBlockData;
  import org.bukkit.craftbukkit.util.CraftSpawnCategory;
  import org.bukkit.entity.SpawnCategory;
  import org.bukkit.event.block.BlockPhysicsEvent;
 +import puregero.multipaper.MultiPaperChunkHandler;
  // CraftBukkit end
  
- public abstract class Level implements LevelAccessor, AutoCloseable {
-@@ -1325,6 +1326,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable {
+ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevel, ca.spottedleaf.moonrise.patches.chunk_system.world.ChunkSystemEntityGetter, ca.spottedleaf.moonrise.patches.collisions.world.CollisionLevel { // Paper - rewrite chunk system // Paper - optimise collisions
+@@ -1444,6 +1445,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
                  toRemove.add(tickingblockentity); // Paper - Fix MC-117075; use removeAll
                  // Spigot end
              } else if (flag && this.shouldTickBlocksAt(tickingblockentity.getPos())) {
 +                if (!MultiPaperChunkHandler.shouldTick(this, tickingblockentity.getPos())) continue; // MultiPaper - should tick
                  tickingblockentity.tick();
-                 // Paper start - execute chunk tasks during tick
-                 if ((this.tileTickPosition & 7) == 0) {
+                 // Paper start - rewrite chunk system
+                 if ((++tickedEntities & 7) == 0) {
 diff --git a/src/main/java/net/minecraft/world/level/block/entity/BlockEntity.java b/src/main/java/net/minecraft/world/level/block/entity/BlockEntity.java
-index cd0e43f4c53a746dd6183a8406269f9b11ad3571..08e41456f04e3f64ce85a8f2bb2dc0eab177af4b 100644
+index a7b6c20afd9ec3fe61d2bdf42f96398c8d6751cc..7d552515a185eff99d937f6806b27c883d422380 100644
 --- a/src/main/java/net/minecraft/world/level/block/entity/BlockEntity.java
 +++ b/src/main/java/net/minecraft/world/level/block/entity/BlockEntity.java
 @@ -21,6 +21,7 @@ import net.minecraft.network.chat.Component;
@@ -679,15 +703,15 @@ index cd0e43f4c53a746dd6183a8406269f9b11ad3571..08e41456f04e3f64ce85a8f2bb2dc0ea
  
      public BlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
          this.components = DataComponentMap.EMPTY;
-@@ -60,6 +62,7 @@ public abstract class BlockEntity {
-         this.worldPosition = pos.immutable();
+@@ -61,6 +63,7 @@ public abstract class BlockEntity {
+         this.validateBlockState(state);
          this.blockState = state;
          this.persistentDataContainer = new CraftPersistentDataContainer(DATA_TYPE_REGISTRY); // Paper - always init
 +        this.minecraftKey = BlockEntityType.getKey(this.type); // MultiPaper
      }
  
-     public static BlockPos getPosFromTag(CompoundTag nbt) {
-@@ -239,6 +242,7 @@ public abstract class BlockEntity {
+     private void validateBlockState(BlockState state) {
+@@ -252,6 +255,7 @@ public abstract class BlockEntity {
      }
  
      protected static void setChanged(Level world, BlockPos pos, BlockState state) {
@@ -796,10 +820,10 @@ index b35f476e26a020cf75e53a5eb488717d996a6935..780ba3b9fcae52a543646593bfc6db2b
      }
  
 diff --git a/src/main/java/net/minecraft/world/level/border/WorldBorder.java b/src/main/java/net/minecraft/world/level/border/WorldBorder.java
-index 6c6eb7deed281678c05ef27f933e1693b11dae7c..64d7b7f91c0a34402ed143605b01a96377346270 100644
+index 04e62c54f224f7949fde9ceded208e700db55aa1..fc8e263ecef553b449b32028c36aca88df3722bd 100644
 --- a/src/main/java/net/minecraft/world/level/border/WorldBorder.java
 +++ b/src/main/java/net/minecraft/world/level/border/WorldBorder.java
-@@ -14,6 +14,7 @@ import net.minecraft.world.phys.AABB;
+@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
  import net.minecraft.world.phys.shapes.BooleanOp;
  import net.minecraft.world.phys.shapes.Shapes;
  import net.minecraft.world.phys.shapes.VoxelShape;
@@ -807,7 +831,7 @@ index 6c6eb7deed281678c05ef27f933e1693b11dae7c..64d7b7f91c0a34402ed143605b01a963
  
  public class WorldBorder {
  
-@@ -31,7 +32,7 @@ public class WorldBorder {
+@@ -32,7 +33,7 @@ public class WorldBorder {
      public static final WorldBorder.Settings DEFAULT_SETTINGS = new WorldBorder.Settings(0.0D, 0.0D, 0.2D, 5.0D, 5, 15, 5.9999968E7D, 0L, 0.0D);
      public net.minecraft.server.level.ServerLevel world; // CraftBukkit
  
@@ -815,8 +839,8 @@ index 6c6eb7deed281678c05ef27f933e1693b11dae7c..64d7b7f91c0a34402ed143605b01a963
 +    public WorldBorder() { listeners.add(new MultiPaperWorldBorderHandler()); } // MultiPaper - Add our own world border listener
  
      public boolean isWithinBounds(BlockPos pos) {
-         return (double) (pos.getX() + 1) > this.getMinX() && (double) pos.getX() < this.getMaxX() && (double) (pos.getZ() + 1) > this.getMinZ() && (double) pos.getZ() < this.getMaxZ();
-@@ -304,6 +305,7 @@ public class WorldBorder {
+         return this.isWithinBounds((double) pos.getX(), (double) pos.getZ());
+@@ -321,6 +322,7 @@ public class WorldBorder {
      }
  
      public void applySettings(WorldBorder.Settings properties) {
@@ -824,7 +848,7 @@ index 6c6eb7deed281678c05ef27f933e1693b11dae7c..64d7b7f91c0a34402ed143605b01a963
          this.setCenter(properties.getCenterX(), properties.getCenterZ());
          this.setDamagePerBlock(properties.getDamagePerBlock());
          this.setDamageSafeZone(properties.getSafeZone());
-@@ -314,7 +316,7 @@ public class WorldBorder {
+@@ -331,7 +333,7 @@ public class WorldBorder {
          } else {
              this.setSize(properties.getSize());
          }
@@ -834,7 +858,7 @@ index 6c6eb7deed281678c05ef27f933e1693b11dae7c..64d7b7f91c0a34402ed143605b01a963
  
      private class StaticBorderExtent implements WorldBorder.BorderExtent {
 diff --git a/src/main/java/net/minecraft/world/level/chunk/ChunkAccess.java b/src/main/java/net/minecraft/world/level/chunk/ChunkAccess.java
-index 1aac95b03a9e2e37c24f2a30bcb259c1424e1c78..f434280d743debcf5a89ac12477d692a33f42727 100644
+index 75c8125e20b70433fe9d143a3193d821043327c3..013fdd6022d992a019623807845a951d6c3e5e1d 100644
 --- a/src/main/java/net/minecraft/world/level/chunk/ChunkAccess.java
 +++ b/src/main/java/net/minecraft/world/level/chunk/ChunkAccess.java
 @@ -63,7 +63,7 @@ public abstract class ChunkAccess implements BlockGetter, BiomeManager.NoiseBiom
@@ -847,10 +871,10 @@ index 1aac95b03a9e2e37c24f2a30bcb259c1424e1c78..f434280d743debcf5a89ac12477d692a
      protected final ChunkPos chunkPos; public final long coordinateKey; public final int locX; public final int locZ; // Paper - cache coordinate key
      private long inhabitedTime;
 diff --git a/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java b/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
-index 8fea185d3b7213dfef3c94ab7cc38bd008c38d29..e79324998d4455c99391404d981f309140da74ee 100644
+index a4578ae22409edb686d0bcbac8cbc1a2e1d7b988..148f17068df9d6ec97b288fd5bd6c0d027ebe089 100644
 --- a/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
-@@ -8,9 +8,10 @@ import com.mojang.logging.LogUtils;
+@@ -7,9 +7,10 @@ import com.mojang.logging.LogUtils;
  import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
  import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
  import it.unimi.dsi.fastutil.shorts.ShortListIterator;
@@ -863,7 +887,7 @@ index 8fea185d3b7213dfef3c94ab7cc38bd008c38d29..e79324998d4455c99391404d981f3091
  import java.util.function.Consumer;
  import java.util.function.Supplier;
  import javax.annotation.Nullable;
-@@ -22,6 +23,7 @@ import net.minecraft.core.HolderLookup;
+@@ -21,6 +22,7 @@ import net.minecraft.core.HolderLookup;
  import net.minecraft.core.SectionPos;
  import net.minecraft.core.registries.Registries;
  import net.minecraft.nbt.CompoundTag;
@@ -871,15 +895,15 @@ index 8fea185d3b7213dfef3c94ab7cc38bd008c38d29..e79324998d4455c99391404d981f3091
  import net.minecraft.network.FriendlyByteBuf;
  import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
  import net.minecraft.server.level.FullChunkStatus;
-@@ -53,6 +55,7 @@ import net.minecraft.world.level.material.Fluids;
+@@ -52,6 +54,7 @@ import net.minecraft.world.level.material.Fluids;
  import net.minecraft.world.ticks.LevelChunkTicks;
  import net.minecraft.world.ticks.TickContainerAccess;
  import org.slf4j.Logger;
 +import puregero.multipaper.*;
  
- public class LevelChunk extends ChunkAccess {
+ public class LevelChunk extends ChunkAccess implements ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemLevelChunk, ca.spottedleaf.moonrise.patches.starlight.chunk.StarlightChunk, ca.spottedleaf.moonrise.patches.chunk_getblock.GetBlockChunk { // Paper - rewrite chunk system // Paper - get block chunk optimisation
  
-@@ -84,8 +87,10 @@ public class LevelChunk extends ChunkAccess {
+@@ -83,8 +86,10 @@ public class LevelChunk extends ChunkAccess implements ca.spottedleaf.moonrise.p
      @Nullable
      private LevelChunk.PostLoadProcessor postLoad;
      private final Int2ObjectMap<GameEventListenerRegistry> gameEventListenerRegistrySections;
@@ -889,10 +913,10 @@ index 8fea185d3b7213dfef3c94ab7cc38bd008c38d29..e79324998d4455c99391404d981f3091
 +    @Nullable public ListTag blockEntitiesToLoad; // MultiPaper
 +    public LevelChunkTicks<Block> blockTicks; // MultiPaper - make public and non-final
 +    public LevelChunkTicks<Fluid> fluidTicks; // MultiPaper - make public and non-final
-     public volatile FullChunkStatus chunkStatus = FullChunkStatus.INACCESSIBLE; // Paper - rewrite chunk system
  
-     public LevelChunk(Level world, ChunkPos pos) {
-@@ -629,6 +634,12 @@ public class LevelChunk extends ChunkAccess {
+     // Pufferfish start - instead of using a random every time the chunk is ticked, define when lightning strikes preemptively
+     private int lightningTick;
+@@ -599,6 +604,12 @@ public class LevelChunk extends ChunkAccess implements ca.spottedleaf.moonrise.p
  
      @Override
      public void removeBlockEntity(BlockPos pos) {
@@ -905,32 +929,24 @@ index 8fea185d3b7213dfef3c94ab7cc38bd008c38d29..e79324998d4455c99391404d981f3091
          if (this.isInLevel()) {
              BlockEntity tileentity = (BlockEntity) this.blockEntities.remove(pos);
  
-@@ -763,6 +774,7 @@ public class LevelChunk extends ChunkAccess {
- 
-     public void onChunkNotEntityTicking(io.papermc.paper.chunk.system.scheduling.NewChunkHolder chunkHolder) {
-         io.papermc.paper.chunk.system.ChunkSystem.onChunkNotEntityTicking(this, chunkHolder.vanillaChunkHolder);
-+        if (chunkHolder.hasExternalLockRequest) MultiPaper.unlockChunk(chunkHolder, chunkHolder.getCurrentChunk(), chunkHolder.getEntityChunk());
-     }
-     // Paper end - new load callbacks
- 
-@@ -774,6 +786,7 @@ public class LevelChunk extends ChunkAccess {
-         // Paper - rewrite chunk system - move into separate callback
+@@ -669,6 +680,7 @@ public class LevelChunk extends ChunkAccess implements ca.spottedleaf.moonrise.p
+         // Paper end
          org.bukkit.Server server = this.level.getCraftServer();
-         // Paper - rewrite chunk system - move into separate callback
+         // Paper - rewrite chunk system
 +        MultiPaperChunkHandler.onChunkLoad(this); // MultiPaper
          if (server != null) {
              /*
               * If it's a new world, the first few chunks are generated inside
-@@ -850,6 +863,7 @@ public class LevelChunk extends ChunkAccess {
+@@ -722,6 +734,7 @@ public class LevelChunk extends ChunkAccess implements ca.spottedleaf.moonrise.p
  
      @Override
      public boolean isUnsaved() {
 +        if (MultiPaper.isChunkExternal(this)) return false; // MultiPaper - only save if no one else owns it
-         // Paper start - add dirty system to tick lists
-         long gameTime = this.level.getLevelData().getGameTime();
-         if (this.blockTicks.isDirty(gameTime) || this.fluidTicks.isDirty(gameTime)) {
+         // Paper start - rewrite chunk system
+         final long gameTime = this.level.getGameTime();
+         if (((ca.spottedleaf.moonrise.patches.chunk_system.ticks.ChunkSystemLevelChunkTicks)this.blockTicks).moonrise$isDirty(gameTime)
 diff --git a/src/main/java/net/minecraft/world/level/chunk/ProtoChunk.java b/src/main/java/net/minecraft/world/level/chunk/ProtoChunk.java
-index bfdee41d3095a869408abc89a6085556ff188d8d..3fd44c024b25a573060a0fb8221df3f8c4bc6313 100644
+index 082eae7032d5a8055a0f67b8a5583bbbf6fa9916..b231e84c7107ae4a47e4302a4738bde12ecfb32c 100644
 --- a/src/main/java/net/minecraft/world/level/chunk/ProtoChunk.java
 +++ b/src/main/java/net/minecraft/world/level/chunk/ProtoChunk.java
 @@ -46,8 +46,8 @@ public class ProtoChunk extends ChunkAccess {
@@ -945,13 +961,13 @@ index bfdee41d3095a869408abc89a6085556ff188d8d..3fd44c024b25a573060a0fb8221df3f8
      public ProtoChunk(ChunkPos pos, UpgradeData upgradeData, LevelHeightAccessor world, Registry<Biome> biomeRegistry, @Nullable BlendingData blendingData) {
          this(pos, upgradeData, null, new ProtoChunkTicks<>(), new ProtoChunkTicks<>(), world, biomeRegistry, blendingData);
 diff --git a/src/main/java/net/minecraft/world/level/chunk/storage/ChunkSerializer.java b/src/main/java/net/minecraft/world/level/chunk/storage/ChunkSerializer.java
-index 26431a814f6472689484dcc7cd8183fe1676e17e..996c0ffdc4ffd910ebe53fc3ecdc99e8392c73d2 100644
+index 4bd048387651250135f963303c78c17f8473cfee..67d8bba5bf09bc8a9f4774fecde98d65dd29d047 100644
 --- a/src/main/java/net/minecraft/world/level/chunk/storage/ChunkSerializer.java
 +++ b/src/main/java/net/minecraft/world/level/chunk/storage/ChunkSerializer.java
-@@ -282,6 +282,10 @@ public class ChunkSerializer {
+@@ -229,6 +229,10 @@ public class ChunkSerializer {
+             }, chunkPos);
+ 
              object1 = new LevelChunk(world.getLevel(), chunkPos, chunkconverter, levelchunkticks, levelchunkticks1, l, achunksection, ChunkSerializer.postLoadChunk(world, nbt), blendingdata);
-             ((LevelChunk)object1).setBlockNibbles(blockNibbles); // Paper - replace light impl
-             ((LevelChunk)object1).setSkyNibbles(skyNibbles); // Paper - replace light impl
 +            // MultiPaper start - Keep copy of entities and block entities until they're loaded
 +            ((LevelChunk)object1).entitiesToLoad = ChunkSerializer.getListOfCompoundsOrNull(nbt, "entities");
 +            ((LevelChunk)object1).blockEntitiesToLoad = ChunkSerializer.getListOfCompoundsOrNull(nbt, "block_entities");
@@ -959,7 +975,7 @@ index 26431a814f6472689484dcc7cd8183fe1676e17e..996c0ffdc4ffd910ebe53fc3ecdc99e8
          } else {
              ProtoChunkTicks<Block> protochunkticklist = ProtoChunkTicks.load(nbt.getList("block_ticks", 10), (s) -> {
                  return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.tryParse(s));
-@@ -469,6 +473,8 @@ public class ChunkSerializer {
+@@ -403,6 +407,8 @@ public class ChunkSerializer {
          DataResult<Tag> dataresult; // CraftBukkit - decompile error
          Logger logger;
  
@@ -968,7 +984,7 @@ index 26431a814f6472689484dcc7cd8183fe1676e17e..996c0ffdc4ffd910ebe53fc3ecdc99e8
          if (blendingdata != null) {
              dataresult = BlendingData.CODEC.encodeStart(NbtOps.INSTANCE, blendingdata);
              logger = ChunkSerializer.LOGGER;
-@@ -695,6 +701,10 @@ public class ChunkSerializer {
+@@ -601,6 +607,10 @@ public class ChunkSerializer {
                  }
              }
  
@@ -980,22 +996,22 @@ index 26431a814f6472689484dcc7cd8183fe1676e17e..996c0ffdc4ffd910ebe53fc3ecdc99e8
      }
  
 diff --git a/src/main/java/net/minecraft/world/level/chunk/storage/EntityStorage.java b/src/main/java/net/minecraft/world/level/chunk/storage/EntityStorage.java
-index 5b6bc200381a486c99061f9f5b7121c2c355b477..7cb856fb1dc47b6e135c3029071d7c5cd3e51a8f 100644
+index 97a310f042db1a838a744d2909d261aaf253ea17..819ecd596e3c58738e9155ea2a034c27a849fc3c 100644
 --- a/src/main/java/net/minecraft/world/level/chunk/storage/EntityStorage.java
 +++ b/src/main/java/net/minecraft/world/level/chunk/storage/EntityStorage.java
-@@ -75,6 +75,7 @@ public class EntityStorage implements EntityPersistentStorage<Entity> {
+@@ -90,6 +90,7 @@ public class EntityStorage implements EntityPersistentStorage<Entity> {
              if (this.emptyChunks.add(chunkPos.toLong())) {
-                 // Paper - rewrite chunk system - fix compile for unused field in dead code
+                 this.reportSaveFailureIfPresent(this.simpleRegionStorage.write(chunkPos, null), chunkPos);
              }
 +            this.emptyChunks.remove(chunkPos.toLong()); // MultiPaper - don't cache empty chunks
          } else {
-             // Paper - move into saveEntityChunk0
-             this.emptyChunks.remove(chunkPos.toLong());
+             ListTag listTag = new ListTag();
+             final java.util.Map<net.minecraft.world.entity.EntityType<?>, Integer> savedEntityCounts = new java.util.HashMap<>(); // Paper - Entity load/save limit per chunk
 diff --git a/src/main/java/net/minecraft/world/level/chunk/storage/RegionFile.java b/src/main/java/net/minecraft/world/level/chunk/storage/RegionFile.java
-index 1362a47943cf1a51a185a15094b1f74c94bf40ef..686fc6fffbe33b2441b56c9daea300c11faa9e82 100644
+index 1e0439cf3f4008fa430acb90b45f5bc4cdd6d7f2..3fd9f7d7407b7889068924950d1bc59bd80cbd35 100644
 --- a/src/main/java/net/minecraft/world/level/chunk/storage/RegionFile.java
 +++ b/src/main/java/net/minecraft/world/level/chunk/storage/RegionFile.java
-@@ -909,6 +909,7 @@ public class RegionFile implements AutoCloseable {
+@@ -876,6 +876,7 @@ public class RegionFile implements AutoCloseable {
      }
  
      public boolean hasChunk(ChunkPos pos) {
@@ -1003,30 +1019,25 @@ index 1362a47943cf1a51a185a15094b1f74c94bf40ef..686fc6fffbe33b2441b56c9daea300c1
          return this.getOffset(pos) != 0;
      }
  
-@@ -918,6 +919,12 @@ public class RegionFile implements AutoCloseable {
+@@ -884,6 +885,7 @@ public class RegionFile implements AutoCloseable {
      }
  
      public void close() throws IOException {
-+        // MultiPaper start
-+        if (this.file == null) {
-+            this.closed = true;
-+            return;
-+        }
-+        // MultiPaper end
-         // Paper start - Prevent regionfiles from being closed during use
-         this.fileLock.lock();
-         synchronized (this) {
++        if (this.file == null) return; // MultiPaper - region files of the master have no local file
+         try {
+             this.padToFullSector();
+         } finally {
 diff --git a/src/main/java/net/minecraft/world/level/portal/PortalForcer.java b/src/main/java/net/minecraft/world/level/portal/PortalForcer.java
-index 2407d93c11b806701fc7d192f39d535128281e80..45e949aac5a696746d20e9bb2b35330cf424fd34 100644
+index 49f7ba292b82bac1643cc07aa576f3c37b8e8ab3..f25eb250449f74bff6aaa5eab7999e69866a3585 100644
 --- a/src/main/java/net/minecraft/world/level/portal/PortalForcer.java
 +++ b/src/main/java/net/minecraft/world/level/portal/PortalForcer.java
-@@ -58,7 +58,7 @@ public class PortalForcer {
+@@ -60,7 +60,7 @@ public class PortalForcer {
              villageplace,
              type -> type.is(PoiTypes.NETHER_PORTAL),
              (BlockPos pos) -> {
 -                net.minecraft.world.level.chunk.ChunkAccess lowest = this.level.getChunk(pos.getX() >> 4, pos.getZ() >> 4, net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY);
 +                net.minecraft.world.level.chunk.ChunkAccess lowest = this.level.getChunk(pos.getX() >> 4, pos.getZ() >> 4, net.minecraft.world.level.chunk.status.ChunkStatus.FULL); // MultiPaper - For some reason empty was reseting the chunks nearby the portal
-                 if (!lowest.getStatus().isOrAfter(net.minecraft.world.level.chunk.status.ChunkStatus.FULL)
+                 if (!lowest.getPersistedStatus().isOrAfter(net.minecraft.world.level.chunk.status.ChunkStatus.FULL)
                      && (lowest.getBelowZeroRetrogen() == null || !lowest.getBelowZeroRetrogen().targetStatus().isOrAfter(net.minecraft.world.level.chunk.status.ChunkStatus.SPAWN))) {
                      // why would we generate the chunk?
 diff --git a/src/main/java/net/minecraft/world/ticks/LevelTicks.java b/src/main/java/net/minecraft/world/ticks/LevelTicks.java

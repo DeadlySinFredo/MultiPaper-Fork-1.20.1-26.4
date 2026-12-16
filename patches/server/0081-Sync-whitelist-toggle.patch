@@ -5,10 +5,10 @@ Subject: [PATCH] Sync whitelist toggle
 
 
 diff --git a/src/main/java/net/minecraft/server/players/PlayerList.java b/src/main/java/net/minecraft/server/players/PlayerList.java
-index 85917637ecf93353c160901d1901618f4ec91c4e..f0dab626163d322d4b443827230c29e59d02fdd6 100644
+index 5bfaeff30df602c1db6a80e625208c577e06992a..02f6cf1572e3280e52c9e80c95a38c3e619af433 100644
 --- a/src/main/java/net/minecraft/server/players/PlayerList.java
 +++ b/src/main/java/net/minecraft/server/players/PlayerList.java
-@@ -1428,6 +1428,7 @@ public abstract class PlayerList {
+@@ -1392,6 +1392,7 @@ public abstract class PlayerList {
      public void setUsingWhiteList(boolean whitelistEnabled) {
          new com.destroystokyo.paper.event.server.WhitelistToggleEvent(whitelistEnabled).callEvent(); // Paper - WhitelistToggleEvent
          this.doWhiteList = whitelistEnabled;

@@ -5,10 +5,10 @@ Subject: [PATCH] Don't compare items if they're the same item
 
 
 diff --git a/src/main/java/net/minecraft/world/entity/player/Player.java b/src/main/java/net/minecraft/world/entity/player/Player.java
-index 626b6dd9b262187c778f057d24bb0569738c95b8..03da428dc7f8a479402376b4d0243f43a1490581 100644
+index 0a250bf1b19922ec8779718f0fc9b9fb1569ccb0..1ff721dfb200733485354e01372344871f47721d 100644
 --- a/src/main/java/net/minecraft/world/entity/player/Player.java
 +++ b/src/main/java/net/minecraft/world/entity/player/Player.java
-@@ -360,12 +360,12 @@ public abstract class Player extends LivingEntity {
+@@ -362,12 +362,12 @@ public abstract class Player extends LivingEntity {
  
          ItemStack itemstack = this.getMainHandItem();
  

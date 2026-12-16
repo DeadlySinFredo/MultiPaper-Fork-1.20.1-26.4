@@ -5,10 +5,10 @@ Subject: [PATCH] Only touch tridents that we are ticking
 
 
 diff --git a/src/main/java/net/minecraft/world/entity/projectile/ThrownTrident.java b/src/main/java/net/minecraft/world/entity/projectile/ThrownTrident.java
-index f7dd785bdb0dbd0706b367b48235215ff1a0e08f..adffeccf29a694533619e4598fe9fa48036d0222 100644
+index bebaa347ddcc9f54f888fa1bc20a77c6a64c90e3..bc62dd71718554bac8717a3cd1962131b0f36092 100644
 --- a/src/main/java/net/minecraft/world/entity/projectile/ThrownTrident.java
 +++ b/src/main/java/net/minecraft/world/entity/projectile/ThrownTrident.java
-@@ -25,6 +25,7 @@ import net.minecraft.world.phys.Vec3;
+@@ -26,6 +26,7 @@ import net.minecraft.world.phys.Vec3;
  // CraftBukkit start
  import org.bukkit.event.entity.EntityRemoveEvent;
  // CraftBukkit end
@@ -16,7 +16,7 @@ index f7dd785bdb0dbd0706b367b48235215ff1a0e08f..adffeccf29a694533619e4598fe9fa48
  
  public class ThrownTrident extends AbstractArrow {
  
-@@ -202,6 +203,7 @@ public class ThrownTrident extends AbstractArrow {
+@@ -204,6 +205,7 @@ public class ThrownTrident extends AbstractArrow {
  
      @Override
      public void playerTouch(Player player) {

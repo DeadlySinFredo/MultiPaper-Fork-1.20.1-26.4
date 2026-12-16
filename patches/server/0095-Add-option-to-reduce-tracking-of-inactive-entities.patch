@@ -5,7 +5,7 @@ Subject: [PATCH] Add option to reduce tracking of inactive entities
 
 
 diff --git a/src/main/java/co/aikar/timings/WorldTimingsHandler.java b/src/main/java/co/aikar/timings/WorldTimingsHandler.java
-index 22687667ec69a954261e55e59261286ac1b8b8cd..80d8292a8c197acb1bbba066e5f0b0fce368bcf3 100644
+index 2f0d9b953802dee821cfde82d22b0567cce8ee91..5ee624c71033e75d8e62abfb60c11e1bcdaa0e7e 100644
 --- a/src/main/java/co/aikar/timings/WorldTimingsHandler.java
 +++ b/src/main/java/co/aikar/timings/WorldTimingsHandler.java
 @@ -36,6 +36,7 @@ public class WorldTimingsHandler {
@@ -16,7 +16,7 @@ index 22687667ec69a954261e55e59261286ac1b8b8cd..80d8292a8c197acb1bbba066e5f0b0fc
      public final Timing doTick;
      public final Timing tickEntities;
      public final Timing chunks;
-@@ -110,6 +111,7 @@ public class WorldTimingsHandler {
+@@ -100,6 +101,7 @@ public class WorldTimingsHandler {
  
          tracker1 = Timings.ofSafe(name + "tracker stage 1");
          tracker2 = Timings.ofSafe(name + "tracker stage 2");
@@ -25,29 +25,19 @@ index 22687667ec69a954261e55e59261286ac1b8b8cd..80d8292a8c197acb1bbba066e5f0b0fc
          tickEntities = Timings.ofSafe(name + "tickEntities");
  
 diff --git a/src/main/java/net/minecraft/server/level/ChunkMap.java b/src/main/java/net/minecraft/server/level/ChunkMap.java
-index 169a313273f0731b987312e7ae9653f1933d845d..3dcd7ca58530b83e26b5396e4afe6df199ef8be8 100644
+index 854dc250f9ac9ba01bd60d04a63ba7bfb60689ea..33a6a5189a24f0a9e84f662a8f0a39edc8294520 100644
 --- a/src/main/java/net/minecraft/server/level/ChunkMap.java
 +++ b/src/main/java/net/minecraft/server/level/ChunkMap.java
-@@ -1163,6 +1163,8 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+@@ -923,6 +923,7 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
  
-     // Paper start - optimised tracker
-     private final void processTrackQueue() {
+     // Paper start - optimise entity tracker
+     private void newTrackerTick() {
 +        if (this.level.inactiveTracker.tick()) return; // MultiPaper - inactive tracker
-+
-         //this.level.timings.tracker1.startTiming(); // Purpur
-         try {
-             for (TrackedEntity tracker : this.entityMap.values()) {
-@@ -1342,7 +1344,7 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
-         // Paper start - use distance map to optimise tracker
-         com.destroystokyo.paper.util.misc.PooledLinkedHashSets.PooledObjectLinkedOpenHashSet<ServerPlayer> lastTrackerCandidates;
- 
--        final void updatePlayers(com.destroystokyo.paper.util.misc.PooledLinkedHashSets.PooledObjectLinkedOpenHashSet<ServerPlayer> newTrackerCandidates) {
-+        public final void updatePlayers(com.destroystokyo.paper.util.misc.PooledLinkedHashSets.PooledObjectLinkedOpenHashSet<ServerPlayer> newTrackerCandidates) { // MultiPaper
-             com.destroystokyo.paper.util.misc.PooledLinkedHashSets.PooledObjectLinkedOpenHashSet<ServerPlayer> oldTrackerCandidates = this.lastTrackerCandidates;
-             this.lastTrackerCandidates = newTrackerCandidates;
+         final ca.spottedleaf.moonrise.common.misc.NearbyPlayers nearbyPlayers = ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getNearbyPlayers();
+         final ca.spottedleaf.moonrise.patches.chunk_system.level.entity.server.ServerEntityLookup entityLookup = (ca.spottedleaf.moonrise.patches.chunk_system.level.entity.server.ServerEntityLookup)((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getEntityLookup();;
  
 diff --git a/src/main/java/net/minecraft/server/level/ServerEntity.java b/src/main/java/net/minecraft/server/level/ServerEntity.java
-index 5b10d83c13c6ea10f518e5f13fcd7ee0acbcbe4b..5ecf1b655b576846d9f95e31c178d2f7e8efc801 100644
+index c4bd7a20a0bc170acc53c4fbe822bb2ef21abee2..8806b6c6a7ffd5526c5c108caebd2c39c5dfdc42 100644
 --- a/src/main/java/net/minecraft/server/level/ServerEntity.java
 +++ b/src/main/java/net/minecraft/server/level/ServerEntity.java
 @@ -62,7 +62,7 @@ public class ServerEntity {
@@ -67,7 +57,7 @@ index 5b10d83c13c6ea10f518e5f13fcd7ee0acbcbe4b..5ecf1b655b576846d9f95e31c178d2f7
      // CraftBukkit start
      public final Set<ServerPlayerConnection> trackedPlayers; // Purpur - private -> public
  
-@@ -159,7 +160,7 @@ public class ServerEntity {
+@@ -163,7 +164,7 @@ public class ServerEntity {
              }
          }
  
@@ -77,10 +67,10 @@ index 5b10d83c13c6ea10f518e5f13fcd7ee0acbcbe4b..5ecf1b655b576846d9f95e31c178d2f7
              int j;
  
 diff --git a/src/main/java/net/minecraft/server/level/ServerLevel.java b/src/main/java/net/minecraft/server/level/ServerLevel.java
-index 563456bb2186bf664f5d303185fd234486d406ad..cd624b824190caf0e23d57a887ea24d3736a5c56 100644
+index 3bd287b126cb82ecc76fc78dbafbf6623da6016e..e69056395a3409cb35fad8a15d9c15fe65092054 100644
 --- a/src/main/java/net/minecraft/server/level/ServerLevel.java
 +++ b/src/main/java/net/minecraft/server/level/ServerLevel.java
-@@ -188,6 +188,7 @@ import org.bukkit.event.world.TimeSkipEvent;
+@@ -189,6 +189,7 @@ import org.bukkit.event.world.TimeSkipEvent;
  import puregero.multipaper.MultiPaper;
  import puregero.multipaper.MultiPaperChunkHandler;
  import puregero.multipaper.MultiPaperEntitiesHandler;
@@ -88,7 +78,7 @@ index 563456bb2186bf664f5d303185fd234486d406ad..cd624b824190caf0e23d57a887ea24d3
  import puregero.multipaper.externalserverprotocol.SpawnUpdatePacket;
  import puregero.multipaper.externalserverprotocol.TimeUpdatePacket;
  
-@@ -222,6 +223,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -223,6 +224,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ca.spottedleaf.
      private final ObjectLinkedOpenHashSet<BlockEventData> blockEvents;
      private final List<BlockEventData> blockEventsToReschedule;
      private boolean handlingTick;
@@ -96,7 +86,7 @@ index 563456bb2186bf664f5d303185fd234486d406ad..cd624b824190caf0e23d57a887ea24d3
      private final List<CustomSpawner> customSpawners;
      @Nullable
      private EndDragonFight dragonFight;
-@@ -1490,6 +1492,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1338,6 +1340,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ca.spottedleaf.
          //gameprofilerfiller.incrementCounter("tickNonPassenger"); // Purpur
          if (isActive) { // Paper - EAR 2
              TimingHistory.activatedEntityTicks++;
@@ -104,7 +94,7 @@ index 563456bb2186bf664f5d303185fd234486d406ad..cd624b824190caf0e23d57a887ea24d3
          entity.tick();
          entity.postTick(); // CraftBukkit
          } else { entity.inactiveTick(); } // Paper - EAR 2
-@@ -1530,6 +1533,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1378,6 +1381,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ca.spottedleaf.
                  //gameprofilerfiller.incrementCounter("tickPassenger"); // Purpur
                  // Paper start - EAR 2
                  if (isActive) {
@@ -113,10 +103,10 @@ index 563456bb2186bf664f5d303185fd234486d406ad..cd624b824190caf0e23d57a887ea24d3
                  passenger.postTick(); // CraftBukkit
                  } else {
 diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
-index 0ebea349e29f19f1c6b77eb6f3aa53e224a58626..12ff8cf9e632a6e319f02da52cbc75046b579b3c 100644
+index 830a90e5a5ce03310a430c2d91a6eea3ab30ceec..06108a1458a9e06ee330923ec52d348c35787781 100644
 --- a/src/main/java/net/minecraft/world/entity/Entity.java
 +++ b/src/main/java/net/minecraft/world/entity/Entity.java
-@@ -347,6 +347,7 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+@@ -356,6 +356,7 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
      public float maxUpStep; // Purpur
      public boolean noPhysics;
      public final RandomSource random;

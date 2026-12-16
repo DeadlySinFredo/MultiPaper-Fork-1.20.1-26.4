@@ -4,41 +4,40 @@ Date: Thu, 2 Dec 2021 09:17:26 +1000
 Subject: [PATCH] Dont load or send chunk for external players
 
 
-diff --git a/src/main/java/io/papermc/paper/chunk/system/RegionizedPlayerChunkLoader.java b/src/main/java/io/papermc/paper/chunk/system/RegionizedPlayerChunkLoader.java
-index 149cfb0587299f72fcfddf395fb71b70438986c1..fede16eddfe1ce55af81d68a6a1d36c79c5a6462 100644
---- a/src/main/java/io/papermc/paper/chunk/system/RegionizedPlayerChunkLoader.java
-+++ b/src/main/java/io/papermc/paper/chunk/system/RegionizedPlayerChunkLoader.java
-@@ -32,6 +32,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+index a608f57ebca98eda88ad749d0aad021678be54f9..e6ddb1733682b125da1fb9727eed3a95e3464838 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+@@ -35,6 +35,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
+ import net.minecraft.world.level.chunk.LevelChunk;
+ import net.minecraft.world.level.chunk.status.ChunkStatus;
  import net.minecraft.world.level.levelgen.BelowZeroRetrogen;
- import org.bukkit.craftbukkit.entity.CraftPlayer;
- import org.bukkit.entity.Player;
 +import puregero.multipaper.MultiPaper;
-+
  import java.lang.invoke.VarHandle;
  import java.util.ArrayDeque;
- import java.util.Arrays;
-@@ -204,7 +206,7 @@ public class RegionizedPlayerChunkLoader {
+ import java.util.concurrent.TimeUnit;
+@@ -181,7 +182,7 @@ public final class RegionizedPlayerChunkLoader {
  
      public void addPlayer(final ServerPlayer player) {
          TickThread.ensureTickThread(player, "Cannot add player to player chunk loader async");
--        if (!player.isRealPlayer) {
-+        if (MultiPaper.isExternalPlayer(player) || !player.isRealPlayer) { // MultiPaper
+-        if (!((ChunkSystemServerPlayer)player).moonrise$isRealPlayer()) {
++        if (MultiPaper.isExternalPlayer(player) || !((ChunkSystemServerPlayer)player).moonrise$isRealPlayer()) { // MultiPaper
              return;
          }
  
 diff --git a/src/main/java/net/minecraft/server/level/ChunkMap.java b/src/main/java/net/minecraft/server/level/ChunkMap.java
-index 345f143b0eeb77acb96e4bc716f3b23782ac782f..3025e749576e4442b7b8d60e14ed4c316e880313 100644
+index 1883abec14e05f8eb2e865446b4d81091b1aa5e0..947fee54b9c55203e7bf09f59d15b65ca060877f 100644
 --- a/src/main/java/net/minecraft/server/level/ChunkMap.java
 +++ b/src/main/java/net/minecraft/server/level/ChunkMap.java
-@@ -109,6 +109,7 @@ import org.slf4j.Logger;
+@@ -107,6 +107,7 @@ import org.slf4j.Logger;
  // CraftBukkit start
  import org.bukkit.craftbukkit.generator.CustomChunkGenerator;
  // CraftBukkit end
 +import puregero.multipaper.MultiPaper;
  
- public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider {
+ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider, GeneratingChunkMap {
  
-@@ -999,7 +1000,7 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+@@ -754,7 +755,7 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
      }
  
      private boolean skipPlayer(ServerPlayer player) {
@@ -47,7 +46,7 @@ index 345f143b0eeb77acb96e4bc716f3b23782ac782f..3025e749576e4442b7b8d60e14ed4c31
      }
  
      void updatePlayerStatus(ServerPlayer player, boolean added) {
-@@ -1417,7 +1418,7 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
+@@ -1239,7 +1240,7 @@ public class ChunkMap extends ChunkStorage implements ChunkHolder.PlayerProvider
  
          public void updatePlayer(ServerPlayer player) {
              org.spigotmc.AsyncCatcher.catchOp("player tracker update"); // Spigot

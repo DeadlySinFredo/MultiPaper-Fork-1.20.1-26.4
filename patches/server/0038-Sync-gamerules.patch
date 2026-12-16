@@ -33,7 +33,7 @@ index 89e327bc3a45879fe68887c7aadb077f31a770eb..081442af8c3790b5610e566c3ad213f3
              // Paper end - Add WorldGameRuleChangeEvent
          }
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index d0048221cd7c8c0c349a11b1ac27085ef14adb5c..e2923306f90bec20c96e3695cb3ef2ae5b0cd87c 100644
+index 40ec81d78a30f29de0d49c0fdd7fe3e35013c43b..69a9ae0bd7ec1a7be2d5e352e7c26045ada78e16 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 @@ -148,6 +148,7 @@ import org.bukkit.util.Vector;
@@ -44,7 +44,7 @@ index d0048221cd7c8c0c349a11b1ac27085ef14adb5c..e2923306f90bec20c96e3695cb3ef2ae
  import puregero.multipaper.externalserverprotocol.TimeUpdatePacket;
  
  public class CraftWorld extends CraftRegionAccessor implements World {
-@@ -2125,6 +2126,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -2087,6 +2088,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
          GameRule<?> gameRule = GameRule.getByName(rule);
          io.papermc.paper.event.world.WorldGameRuleChangeEvent event = new io.papermc.paper.event.world.WorldGameRuleChangeEvent(this, null, gameRule, value);
          if (!event.callEvent()) return false;
@@ -52,7 +52,7 @@ index d0048221cd7c8c0c349a11b1ac27085ef14adb5c..e2923306f90bec20c96e3695cb3ef2ae
          // Paper end - Add WorldGameRuleChangeEvent
          GameRules.Value<?> handle = this.getHandle().getGameRules().getRule(CraftWorld.getGameRulesNMS().get(rule));
          handle.deserialize(event.getValue()); // Paper - Add WorldGameRuleChangeEvent
-@@ -2166,6 +2168,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -2128,6 +2130,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
          // Paper start - Add WorldGameRuleChangeEvent
          io.papermc.paper.event.world.WorldGameRuleChangeEvent event = new io.papermc.paper.event.world.WorldGameRuleChangeEvent(this, null, rule, String.valueOf(newValue));
          if (!event.callEvent()) return false;

@@ -5,10 +5,10 @@ Subject: [PATCH] Allow for only ip forwarding with no uuid
 
 
 diff --git a/src/main/java/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java
-index 43c272e64f675938abf05abf7842cd659ddf797a..0dffed2341b6b98994b955d7b761ae93aebc5d5d 100644
+index 13ebac0cf2f0f7ba0bace77e4cdb04d33c6dc489..95c76af71fbab67d8958dc4d2b4cdb33b5769e9d 100644
 --- a/src/main/java/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java
 +++ b/src/main/java/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java
-@@ -179,12 +179,13 @@ public class ServerHandshakePacketListenerImpl implements ServerHandshakePacketL
+@@ -180,12 +180,13 @@ public class ServerHandshakePacketListenerImpl implements ServerHandshakePacketL
              String[] split = packet.hostName().split("\00");
              if (!handledByEvent && proxyLogicEnabled) { // Paper
                  // if (org.spigotmc.SpigotConfig.bungee) { // Paper - comment out, we check above!

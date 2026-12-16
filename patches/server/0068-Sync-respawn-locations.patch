@@ -5,10 +5,10 @@ Subject: [PATCH] Sync respawn locations
 
 
 diff --git a/src/main/java/net/minecraft/server/level/ServerPlayer.java b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-index 0a0b7bfb1eae44e9b3a5a6106222d84cd32c4ffa..4eb7ef7ed4474489f417bc4e42ef48c9f2b63e41 100644
+index 52d0896d2fd8321025e6c2298715ed03d5b2ff11..099c3c0d19555ade7540ed69476956bf3bf8c922 100644
 --- a/src/main/java/net/minecraft/server/level/ServerPlayer.java
 +++ b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-@@ -248,11 +248,11 @@ public class ServerPlayer extends Player {
+@@ -252,11 +252,11 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
      private Vec3 enteredLavaOnVehiclePosition;
      private SectionPos lastSectionPos;
      private ChunkTrackingView chunkTrackingView;
@@ -24,7 +24,7 @@ index 0a0b7bfb1eae44e9b3a5a6106222d84cd32c4ffa..4eb7ef7ed4474489f417bc4e42ef48c9
      private final TextFilter textFilter;
      private boolean textFilteringEnabled;
      private boolean allowsListing;
-@@ -2677,6 +2677,8 @@ public class ServerPlayer extends Player {
+@@ -2711,6 +2711,8 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
              this.respawnForced = false;
          }
  
