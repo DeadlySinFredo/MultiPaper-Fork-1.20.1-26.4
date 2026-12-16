@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Xymb <xymb@endcrystal.me>
+Date: Sun, 29 Jan 2023 16:33:09 +0100
+Subject: [PATCH] Fix Ikea V1 dupe
+
+
+diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
+index 84e479e7e1b8bc8ee3ba50949d7fec7581adeb9d..7dfe0898686bf2a47775db5ced96c84b6cc7d0aa 100644
+--- a/src/main/java/net/minecraft/world/entity/Entity.java
++++ b/src/main/java/net/minecraft/world/entity/Entity.java
+@@ -3340,6 +3340,11 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+                     return entity1 != entity;
+                 }).collect(ImmutableList.toImmutableList());
+             }
++            // MultiPaper start
++            if (entity instanceof ServerPlayer player) {
++                player.closeContainer();
++            }
++            // MultiPaper end
+ 
+             entity.boardingCooldown = 60;
+             this.gameEvent(GameEvent.ENTITY_DISMOUNT, entity);

@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureGero <puregero@gmail.com>
+Date: Wed, 22 Dec 2021 23:10:18 +1000
+Subject: [PATCH] Don't suck from external minecarts and boats
+
+
+diff --git a/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+index 475ebac32b75da5f0621bd4bd4de9e3cbd0f8c6a..65711634187c8b9092a38f96397abcaf952a0835 100644
+--- a/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java
++++ b/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+@@ -45,6 +45,7 @@ import org.bukkit.event.inventory.InventoryPickupItemEvent;
+ import org.bukkit.inventory.Inventory;
+ import puregero.multipaper.MultiPaper;
+ import puregero.multipaper.MultiPaperContainerHandler;
++import puregero.multipaper.MultiPaperEntityInteractHandler;
+ import puregero.multipaper.externalserverprotocol.PullItemFromContainerPacket;
+ // CraftBukkit end
+ 
+@@ -565,7 +566,12 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+         BlockState iblockdata = world.getBlockState(blockposition);
+         Container iinventory = HopperBlockEntity.getSourceContainer(world, hopper, blockposition, iblockdata);
+ 
+-        if (iinventory != null) {
++        // MultiPaper start - don't suck from external minecarts and boats
++        if (iinventory != null
++                && !(iinventory instanceof Entity entity && MultiPaperEntityInteractHandler.getOwner(entity) != null)
++                && !(iinventory instanceof CompoundContainer compoundContainer && !MultiPaper.isChunkLocal(world.getChunkIfLoaded(MultiPaperContainerHandler.getPrimaryChest(compoundContainer).getBlockPos())))
++                && !(iinventory instanceof BlockEntity blockEntity && !MultiPaper.isChunkLocal(world.getChunkIfLoaded(blockEntity.getBlockPos())))) {
++        // MultiPaper end
+             Direction enumdirection = Direction.DOWN;
+             skipPullModeEventFire = skipHopperEvents; // Paper - Perf: Optimize Hoppers
+             int[] aint = HopperBlockEntity.getSlots(iinventory, enumdirection);

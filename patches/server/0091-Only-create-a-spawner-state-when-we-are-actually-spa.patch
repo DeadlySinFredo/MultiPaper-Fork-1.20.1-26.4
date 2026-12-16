@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureGero <puregero@gmail.com>
+Date: Fri, 14 Jan 2022 20:27:48 +1000
+Subject: [PATCH] Only create a spawner state when we are actually spawning
+ mobs
+
+
+diff --git a/src/main/java/net/minecraft/server/level/ServerChunkCache.java b/src/main/java/net/minecraft/server/level/ServerChunkCache.java
+index 925d0fa70d3c9d5dababb5ce3efaf441da79c7bd..44051ea959cd644d1afb16bbab93b22e0b82b9df 100644
+--- a/src/main/java/net/minecraft/server/level/ServerChunkCache.java
++++ b/src/main/java/net/minecraft/server/level/ServerChunkCache.java
+@@ -690,6 +690,20 @@ public class ServerChunkCache extends ChunkSource {
+         }
+     }
+ 
++    // MultiPaper start
++    private boolean shouldSpawnCreaturesThisTick() {
++        LevelData worlddata = level.getLevelData();
++
++        for (long ticksPerSpawnCategery : level.ticksPerSpawnCategory.values()) {
++            if (ticksPerSpawnCategery != 0L && worlddata.getGameTime() % ticksPerSpawnCategery == 0L) {
++                return true;
++            }
++        }
++
++        return false;
++    }
++    // MultiPaper end
++
+     private void getFullChunk(long pos, Consumer<LevelChunk> chunkConsumer) {
+         ChunkHolder playerchunk = this.getVisibleChunkIfPresent(pos);
+ 

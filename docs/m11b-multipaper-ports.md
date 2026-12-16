@@ -52,7 +52,7 @@ Für die Tests wird kein Image geladen: `debian:12` liegt vor, das JDK des Hosts
 
 | Linie | Patches | Server-Build | Master-Build | Start | Zwei Server, eine Welt |
 |---|---|---|---|---|---|
-| 1.20.6 | offen | offen | offen | offen | offen |
+| 1.20.6 | ja (143 Server, 9 API) | ja | ja | ja | ja |
 | 1.21.1 | offen | offen | offen | offen | offen |
 | 1.21.4 | offen | offen | offen | offen | offen |
 | 1.21.11 | offen | offen | offen | offen | offen |
@@ -60,3 +60,32 @@ Für die Tests wird kein Image geladen: `debian:12` liegt vor, das JDK des Hosts
 | 26.2 | offen | offen | offen | offen | offen |
 | 26.3 | offen | offen | offen | offen | offen |
 | 26.4 | offen | offen | offen | offen | offen |
+
+## 1.20.6: Ergebnis
+
+Basis Purpur `ver/1.20.6` (0d6766e2), paperweight 1.7.1, Gradle 8.7, Java 21. Die 150 Server-Commits aus 1.20.1 wurden per Cherry-Pick mit 3-Wege-Merge übernommen, danach ein Commit „Update MultiPaper to 1.20.6“ für die API-Wechsel.
+
+Was dafür geändert wurde:
+
+- Pakete zwischen Servern: `ConnectionProtocol` kennt keine Paket-IDs mehr. `MultiPaperPacketCodec` kodiert Play-Pakete über `GameProtocols` mit Registry-Zugriff.
+- Items: Daten-Komponenten statt NBT. `MultiPaper.saveItem`/`loadItem` nutzen den Registry-Zugriff; leere Stacks werden nicht geschrieben. Vergleiche über `isSameItemSameComponents`, Haltbarkeit über die `DAMAGE`-Komponente.
+- Peer-Verbindung: Seit 1.20.5 hört `Connection` nach dem Handshake auf zu lesen (`autoRead=false`). MultiPaper schaltet es wieder ein und entfernt den Frame-Splitter erst nach dem Aufbau der eigenen Pipeline, damit bereits gelesene Bytes nicht verloren gehen. Der Handshake nutzt `HandshakeProtocols` und `ClientIntent.STATUS`.
+- Records statt Getter: `ClientInformation`, Scores (`ClientboundResetScorePacket` neu behandelt), Attribut-Snapshots, `DisplaySlot`.
+- Schaden: `CraftEventFactory.entityDamage/blockDamage` gibt es nicht mehr. Block und Verursacher reisen über `DamageSource.directBlock`/`customEventDamager`.
+- Eigene Befehle (`/servers`, `/mpmap` …) werden nach Purpurs Befehlen registriert, nicht im Konstruktor der Befehlsliste (der Plugin-Manager fehlte dort noch).
+- `scheduleTick`-Hook überspringt `WorldGenRegion` (warf außerhalb der Region und brach die Weltgenerierung ab). Purpur 1.20.6 hat keinen Profiler mehr; die Aufrufe im Chunk-Handler sind auskommentiert.
+- Master und Messaging-Protokoll bauen mit `release 17`, weil shadow 8.1.1 keine Java-21-Klassen liest.
+
+Weggelassen, weil in 1.20.6 überholt: „Fix decompile issues“, „Paper config changes“ (`keepSpawnLoaded` ist jetzt die Gamerule `spawnChunkRadius`), Pferderüstungs-Sound, die Umgehung der Item-Bereinigung (Paper bereinigt nur noch auf Wunsch), Pufferfish-DAB, zwei temporäre Debug-Logs, die Enchantment-Sortierung (NBT-Liste gibt es nicht mehr), der Tag-Parser-Backport (in Paper enthalten).
+
+Offen: die Performance-Änderung „Only create a spawner state when we are actually spawning mobs“ ist nicht portiert (Upstream-Logik bleibt); `RegionFileIOThread.doesRegionFileExist` gibt es nicht mehr, die Abkürzung für vorhandene Region-Dateien ist ungeprüft. `WorldUUID` loggt beim ersten Start eine `EOFException`, weil der Master noch keine `uid.dat` hat (so auch in 1.20.1, harmlos).
+
+Test (2026-12-16, lokal, Container `mpc-test-*` auf `debian:12`, Temurin 23 vom Host nur lesend, nicht privilegiert): Master und zwei Server starten; beide verbinden sich direkt miteinander; `/servers` zeigt beide; ein Block, den s1 setzt, ist auf s2 sichtbar und umgekehrt; Region-Dateien liegen beim Master. Skripte: `tools/m11b-test/cluster.sh <testordner>`, danach `tools/m11b-test/sync-test.sh`. Der Testordner braucht `master/master.jar` und `s1`, `s2` mit `server.jar` (Bundler-Jar), `eula.txt`, `server.properties` (RCON an, Passwort `mpctest`) und `multipaper.yml` (`master-connection.master-address: mpc-test-master:35353`, `my-name`).
+
+Gebaute Jars (lokal, nicht im Repo), Ordner `../MultiPaperCloud-m11b-work/dist/1.20.6/`:
+
+| Jar | SHA-256 |
+|---|---|
+| `multipaper-paperclip-1.20.6-R0.1-SNAPSHOT-mojmap.jar` (Verteil-Jar) | `321179f9f6267f0629d3b84df937e9586d43c67d5865fc00b9d3846b643ac77d` |
+| `multipaper-bundler-1.20.6-R0.1-SNAPSHOT-mojmap.jar` (Testlauf ohne Download) | `a651911aa9804ad56cfa6b80a0e43046f17ce02fdfa132739f7fb9d1cf62845f` |
+| `multipaper-master-2.12.3-all.jar` | `be26746ed526c1b26fbfd9c4e1f723438445695c91b851347cb3860f1d1bb61d` |

@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureGero <puregero@gmail.com>
+Date: Sun, 27 Feb 2022 11:24:14 +1000
+Subject: [PATCH] Update external player spam counters
+
+
+diff --git a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+index a23d667e23e1b0eb189233f08b9d918a13d3b7b1..101d68377fe660d20271fbb266ac081adfab0742 100644
+--- a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
++++ b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+@@ -406,20 +406,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+         }
+ 
+         this.keepConnectionAlive();
+-        // CraftBukkit start
+-        for (int spam; (spam = this.chatSpamTickCount.get()) > 0 && !this.chatSpamTickCount.compareAndSet(spam, spam - 1); ) ;
+-        if (tabSpamLimiter.get() > 0) tabSpamLimiter.getAndDecrement(); // Paper - configurable tab spam limits
+-        if (recipeSpamPackets.get() > 0) recipeSpamPackets.getAndDecrement(); // Paper - auto recipe limit
+-        /* Use thread-safe field access instead
+-        if (this.chatSpamTickCount > 0) {
+-            --this.chatSpamTickCount;
+-        }
+-        */
+-        // CraftBukkit end
+-
+-        if (this.dropSpamTickCount > 0) {
+-            --this.dropSpamTickCount;
+-        }
++        reduceSpamCounters(); // MultiPaper - moved to reduceSpamCounters()
+ 
+         if (this.player.getLastActionTime() > 0L && this.server.getPlayerIdleTimeout() > 0 && Util.getMillis() - this.player.getLastActionTime() > (long) this.server.getPlayerIdleTimeout() * 1000L * 60L && !this.player.wonGame) { // Paper - Prevent AFK kick while watching end credits
+             // Purpur start
+@@ -462,6 +449,25 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+         this.lastGoodZ = this.player.getZ();
+     }
+ 
++    // MultiPaper start
++    public void reduceSpamCounters() {
++        // CraftBukkit start
++        for (int spam; (spam = this.chatSpamTickCount.get()) > 0 && !this.chatSpamTickCount.compareAndSet(spam, spam - 1); ) ;
++        if (tabSpamLimiter.get() > 0) tabSpamLimiter.getAndDecrement(); // Paper - split to seperate variable
++        if (recipeSpamPackets.get() > 0) recipeSpamPackets.getAndDecrement(); // Paper
++        /* Use thread-safe field access instead
++        if (this.chatSpamTickCount > 0) {
++            --this.chatSpamTickCount;
++        }
++        */
++        // CraftBukkit end
++
++        if (this.dropSpamTickCount > 0) {
++            --this.dropSpamTickCount;
++        }
++    }
++    // MultiPaper end
++
+     @Override
+     public boolean isAcceptingMessages() {
+         return this.connection.isConnected() && !this.waitingForSwitchToConfig;
+diff --git a/src/main/java/puregero/multipaper/MultiPaper.java b/src/main/java/puregero/multipaper/MultiPaper.java
+index 0029d92d4ae21e796c90f8d12638abdbd065ee8f..cfab64033a676290e9ddf230d9c5be29253ea0af 100644
+--- a/src/main/java/puregero/multipaper/MultiPaper.java
++++ b/src/main/java/puregero/multipaper/MultiPaper.java
+@@ -98,6 +98,8 @@ public class MultiPaper {
+             }
+ 
+             player.syncExperience();
++
++            player.connection.reduceSpamCounters();
+         }
+ 
+         for (ExternalServer server : getConnection().getServersMap().values()) {
