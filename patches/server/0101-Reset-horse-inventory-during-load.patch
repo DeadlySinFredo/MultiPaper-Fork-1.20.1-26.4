@@ -5,10 +5,10 @@ Subject: [PATCH] Reset horse inventory during load
 
 
 diff --git a/src/main/java/net/minecraft/world/entity/animal/horse/AbstractHorse.java b/src/main/java/net/minecraft/world/entity/animal/horse/AbstractHorse.java
-index 59829fb7342696d29aa709d392f89bf263257fd3..cf9469ce6b31cb83d08be5983bd3a8b7a2eb3519 100644
+index 4eec1fe4e5996817c26c4f7e701e97fd5d8dcf60..07f9cc5dc69da7dce8971941d8c52b587106e09e 100644
 --- a/src/main/java/net/minecraft/world/entity/animal/horse/AbstractHorse.java
 +++ b/src/main/java/net/minecraft/world/entity/animal/horse/AbstractHorse.java
-@@ -994,6 +994,7 @@ public abstract class AbstractHorse extends Animal implements ContainerListener,
+@@ -995,6 +995,7 @@ public abstract class AbstractHorse extends Animal implements ContainerListener,
      @Override
      public void readAdditionalSaveData(CompoundTag nbt) {
          super.readAdditionalSaveData(nbt);

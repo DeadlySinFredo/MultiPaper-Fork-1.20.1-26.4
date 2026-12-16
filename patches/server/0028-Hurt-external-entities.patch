@@ -5,11 +5,11 @@ Subject: [PATCH] Hurt external entities
 
 
 diff --git a/src/main/java/net/minecraft/world/damagesource/DamageSource.java b/src/main/java/net/minecraft/world/damagesource/DamageSource.java
-index 1ce1235cbbf23fe975c85a0f713280b433459951..169d48f361e92e1d2de11bc997ea9f1ed9964e00 100644
+index 4a96d914f8aa6f0c5f13fc85369a311f25835ac2..c34e3db6feba1d08bef8b6b2c7904f1f4b57e0c9 100644
 --- a/src/main/java/net/minecraft/world/damagesource/DamageSource.java
 +++ b/src/main/java/net/minecraft/world/damagesource/DamageSource.java
 @@ -157,7 +157,7 @@ public class DamageSource {
-         return this.causingEntity != this.directEntity;
+         return this.causingEntity == this.directEntity;
      }
  
 -    public DamageSource(Holder<DamageType> type, @Nullable Entity source, @Nullable Entity attacker, @Nullable Vec3 position) {
@@ -18,7 +18,7 @@ index 1ce1235cbbf23fe975c85a0f713280b433459951..169d48f361e92e1d2de11bc997ea9f1e
          this.causingEntity = attacker;
          this.directEntity = source;
 diff --git a/src/main/java/net/minecraft/world/damagesource/DamageSources.java b/src/main/java/net/minecraft/world/damagesource/DamageSources.java
-index b1fb94380b7d6bd2a3be31a4e8fe95367e948fe2..49aeee2df9e337716d868781101afc41f4207049 100644
+index d143bba490bfb677361ab82c44f0f31a4a2a43d6..ac9a17693d05c1ea846cfffc4c2fdcea44414237 100644
 --- a/src/main/java/net/minecraft/world/damagesource/DamageSources.java
 +++ b/src/main/java/net/minecraft/world/damagesource/DamageSources.java
 @@ -1,6 +1,8 @@
@@ -30,7 +30,7 @@ index b1fb94380b7d6bd2a3be31a4e8fe95367e948fe2..49aeee2df9e337716d868781101afc41
  import net.minecraft.core.Registry;
  import net.minecraft.core.RegistryAccess;
  import net.minecraft.core.registries.Registries;
-@@ -109,6 +111,11 @@ public class DamageSources {
+@@ -111,6 +113,11 @@ public class DamageSources {
          return this.stonecutter;
      }
      // Purpur end
@@ -43,10 +43,10 @@ index b1fb94380b7d6bd2a3be31a4e8fe95367e948fe2..49aeee2df9e337716d868781101afc41
      public DamageSource inFire() {
          return this.inFire;
 diff --git a/src/main/java/net/minecraft/world/entity/LivingEntity.java b/src/main/java/net/minecraft/world/entity/LivingEntity.java
-index 7bc5c3fcd4f42637e83c2c08b0f2dad18a6740da..d31812c964dbaa12d61c15013a7f96755ec3a2c0 100644
+index 7823e18f1d5b4e4bfedb5d4acc1f8399bd97137e..cd128e5b81036b2bc41a95ab8b98364ccb904606 100644
 --- a/src/main/java/net/minecraft/world/entity/LivingEntity.java
 +++ b/src/main/java/net/minecraft/world/entity/LivingEntity.java
-@@ -148,8 +148,11 @@ import org.bukkit.event.entity.EntityRemoveEvent;
+@@ -155,8 +155,11 @@ import org.bukkit.event.entity.EntityRemoveEvent;
  import org.bukkit.event.entity.EntityResurrectEvent;
  import org.bukkit.event.entity.EntityTeleportEvent;
  import org.bukkit.event.player.PlayerItemConsumeEvent;
@@ -57,8 +57,8 @@ index 7bc5c3fcd4f42637e83c2c08b0f2dad18a6740da..d31812c964dbaa12d61c15013a7f9675
 +import puregero.multipaper.externalserverprotocol.HurtEntityPacket;
  // CraftBukkit end
  
- import co.aikar.timings.MinecraftTimings; // Paper
-@@ -1470,6 +1473,15 @@ public abstract class LivingEntity extends Entity implements Attackable {
+ 
+@@ -1460,6 +1463,15 @@ public abstract class LivingEntity extends Entity implements Attackable {
  
      @Override
      public boolean hurt(DamageSource source, float amount) {

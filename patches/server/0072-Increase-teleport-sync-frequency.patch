@@ -5,15 +5,16 @@ Subject: [PATCH] Increase teleport sync frequency
 
 
 diff --git a/src/main/java/net/minecraft/server/level/ServerEntity.java b/src/main/java/net/minecraft/server/level/ServerEntity.java
-index 376ad40d5505308ff44e23315252fecc5d26e9eb..5b10d83c13c6ea10f518e5f13fcd7ee0acbcbe4b 100644
+index e758765e45d9e7de724be568620eca90fabc55de..c4bd7a20a0bc170acc53c4fbe822bb2ef21abee2 100644
 --- a/src/main/java/net/minecraft/server/level/ServerEntity.java
 +++ b/src/main/java/net/minecraft/server/level/ServerEntity.java
-@@ -201,7 +201,7 @@ public class ServerEntity {
-                     long i1 = this.positionCodec.encodeZ(vec3d);
-                     boolean flag6 = k < -32768L || k > 32767L || l < -32768L || l > 32767L || i1 < -32768L || i1 > 32767L;
+@@ -203,7 +203,8 @@ public class ServerEntity {
+                 long i1 = this.positionCodec.encodeZ(vec3d);
+                 boolean flag6 = k < -32768L || k > 32767L || l < -32768L || l > 32767L || i1 < -32768L || i1 > 32767L;
  
--                    if (!this.forceStateResync && !flag6 && this.teleportDelay <= 400 && !this.wasRiding && this.wasOnGround == this.entity.onGround()&& !(io.papermc.paper.configuration.GlobalConfiguration.get().collisions.sendFullPosForHardCollidingEntities && this.entity.hardCollides())) { // Paper - send full pos for hard colliding entities to prevent collision problems due to desync
-+                    if (!this.forceStateResync && !flag6 && ((this.entity instanceof ServerPlayer && this.teleportDelay <= 60) || this.teleportDelay <= 400) && !this.wasRiding && this.wasOnGround == this.entity.onGround()&& !(io.papermc.paper.configuration.GlobalConfiguration.get().collisions.sendFullPosForHardCollidingEntities && this.entity.hardCollides())) { // Paper - send full pos for hard colliding entities to prevent collision problems due to desync // MultiPaper - Increase teleport sync frequency for players
-                         if ((!flag2 || !flag3) && !(this.entity instanceof AbstractArrow)) {
-                             if (flag2) {
-                                 packet1 = new ClientboundMoveEntityPacket.Pos(this.entity.getId(), (short) ((int) k), (short) ((int) l), (short) ((int) i1), this.entity.onGround());
+-                if (!this.forceStateResync && !flag6 && this.teleportDelay <= 400 && !this.wasRiding && this.wasOnGround == this.entity.onGround()) { // Paper - fix desync when a player is added to the tracker
++                if (!this.forceStateResync && !flag6 && ((this.entity instanceof ServerPlayer && this.teleportDelay <= 60) || this.teleportDelay <= 400) && // MultiPaper - increase teleport sync frequency
++                     !this.wasRiding && this.wasOnGround == this.entity.onGround()) { // Paper - fix desync when a player is added to the tracker
+                     if (flag2 || flag3 || this.entity instanceof AbstractArrow) { // Pufferfish
+                     if ((!flag2 || !flag3) && !(this.entity instanceof AbstractArrow)) {
+                         if (flag2) {

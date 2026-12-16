@@ -5,10 +5,10 @@ Subject: [PATCH] Send crit animations as the entity being critted
 
 
 diff --git a/src/main/java/net/minecraft/server/level/ServerPlayer.java b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-index 4eb7ef7ed4474489f417bc4e42ef48c9f2b63e41..bbfc3ce700009a06944b0445fe7f19c8b0f2afc3 100644
+index 099c3c0d19555ade7540ed69476956bf3bf8c922..667e96f225e8cada070a9440ea52446b6e740935 100644
 --- a/src/main/java/net/minecraft/server/level/ServerPlayer.java
 +++ b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-@@ -2221,12 +2221,12 @@ public class ServerPlayer extends Player {
+@@ -2260,12 +2260,12 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
  
      @Override
      public void crit(Entity target) {

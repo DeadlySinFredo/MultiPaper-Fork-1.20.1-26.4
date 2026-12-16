@@ -5,10 +5,10 @@ Subject: [PATCH] Send server port to the master server
 
 
 diff --git a/src/main/java/net/minecraft/server/dedicated/DedicatedServer.java b/src/main/java/net/minecraft/server/dedicated/DedicatedServer.java
-index bd57b74af195c38641406efc933782ed203a323f..4e58ba60d6c86ef490f947fb8c4552c2ff3dc19b 100644
+index 00cae5b73fbe93013f9b88d708ed2399ffe7cc8d..ba0e71655c0703f9d05bba2cf35d9e1f3a0afdd6 100644
 --- a/src/main/java/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/src/main/java/net/minecraft/server/dedicated/DedicatedServer.java
-@@ -276,6 +276,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
+@@ -285,6 +285,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
              this.setPort(dedicatedserverproperties.serverPort);
          }
          bindAddress = new java.net.InetSocketAddress(inetaddress, this.getPort());

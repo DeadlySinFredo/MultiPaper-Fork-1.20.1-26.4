@@ -5,7 +5,7 @@ Subject: [PATCH] Allow teleporting of external entities
 
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-index e5af50e1908c4505811ec54bdea4bc91596a278b..6922e5385e0f050151361a2e2b7828210d7cf69f 100644
+index 4aed801dde6ab7a753ebf3d12f7d3c62d711e402..b8060b7600792a5284012d9191cb55b81bbb23ba 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 @@ -8,6 +8,7 @@ import com.google.common.collect.Lists;
@@ -16,7 +16,7 @@ index e5af50e1908c4505811ec54bdea4bc91596a278b..6922e5385e0f050151361a2e2b782821
  import net.minecraft.nbt.CompoundTag;
  import net.minecraft.nbt.Tag;
  import net.minecraft.network.chat.Component;
-@@ -56,6 +57,7 @@ import org.bukkit.util.BoundingBox;
+@@ -58,6 +59,7 @@ import org.bukkit.util.BoundingBox;
  import org.bukkit.util.NumberConversions;
  import org.bukkit.util.Vector;
  import puregero.multipaper.MultiPaper;
@@ -24,7 +24,7 @@ index e5af50e1908c4505811ec54bdea4bc91596a278b..6922e5385e0f050151361a2e2b782821
  
  import net.md_5.bungee.api.chat.BaseComponent; // Spigot
  
-@@ -298,6 +300,12 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
+@@ -299,6 +301,12 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
              return true;
          }
  

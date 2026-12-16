@@ -5,10 +5,10 @@ Subject: [PATCH] Open certain block menus on the player's local server
 
 
 diff --git a/src/main/java/net/minecraft/world/level/block/state/BlockBehaviour.java b/src/main/java/net/minecraft/world/level/block/state/BlockBehaviour.java
-index 031fc626d2075cbe0941fecc188406712ab9953f..80de400fa214c600bedc7c0e4bb3e6fb556988f6 100644
+index 40f15a30b1a0dd2040e75045f32f33082e70aaeb..f19912d40dad4f34d32c1f1bf7f71dc53aedf8da 100644
 --- a/src/main/java/net/minecraft/world/level/block/state/BlockBehaviour.java
 +++ b/src/main/java/net/minecraft/world/level/block/state/BlockBehaviour.java
-@@ -15,6 +15,8 @@ import java.util.function.Predicate;
+@@ -14,6 +14,8 @@ import java.util.function.Predicate;
  import java.util.function.ToIntFunction;
  import java.util.stream.Stream;
  import javax.annotation.Nullable;
@@ -17,7 +17,7 @@ index 031fc626d2075cbe0941fecc188406712ab9953f..80de400fa214c600bedc7c0e4bb3e6fb
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.Direction;
  import net.minecraft.core.Holder;
-@@ -29,6 +31,8 @@ import net.minecraft.tags.FluidTags;
+@@ -28,6 +30,8 @@ import net.minecraft.tags.FluidTags;
  import net.minecraft.tags.TagKey;
  import net.minecraft.util.Mth;
  import net.minecraft.util.RandomSource;
@@ -63,7 +63,7 @@ index 031fc626d2075cbe0941fecc188406712ab9953f..80de400fa214c600bedc7c0e4bb3e6fb
  
  public abstract class BlockBehaviour implements FeatureElement {
  
-@@ -1233,6 +1253,37 @@ public abstract class BlockBehaviour implements FeatureElement {
+@@ -1244,6 +1264,37 @@ public abstract class BlockBehaviour implements FeatureElement {
          }
  
          public InteractionResult useWithoutItem(Level world, Player player, BlockHitResult hit) {

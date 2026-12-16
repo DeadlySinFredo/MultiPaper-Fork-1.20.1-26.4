@@ -6,11 +6,11 @@ Subject: [PATCH] Only create a spawner state when we are actually spawning
 
 
 diff --git a/src/main/java/net/minecraft/server/level/ServerChunkCache.java b/src/main/java/net/minecraft/server/level/ServerChunkCache.java
-index 925d0fa70d3c9d5dababb5ce3efaf441da79c7bd..44051ea959cd644d1afb16bbab93b22e0b82b9df 100644
+index a6302b595da00f6499207596a31c0929bfbcf50c..b377890c9f3e93371ece8d8705eb1defdbb36710 100644
 --- a/src/main/java/net/minecraft/server/level/ServerChunkCache.java
 +++ b/src/main/java/net/minecraft/server/level/ServerChunkCache.java
-@@ -690,6 +690,20 @@ public class ServerChunkCache extends ChunkSource {
-         }
+@@ -620,6 +620,20 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+         // Pufferfish end
      }
  
 +    // MultiPaper start
@@ -28,5 +28,5 @@ index 925d0fa70d3c9d5dababb5ce3efaf441da79c7bd..44051ea959cd644d1afb16bbab93b22e
 +    // MultiPaper end
 +
      private void getFullChunk(long pos, Consumer<LevelChunk> chunkConsumer) {
-         ChunkHolder playerchunk = this.getVisibleChunkIfPresent(pos);
- 
+         // Paper start - rewrite chunk system
+         final LevelChunk fullChunk = this.getChunkNow(ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(pos), ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(pos));

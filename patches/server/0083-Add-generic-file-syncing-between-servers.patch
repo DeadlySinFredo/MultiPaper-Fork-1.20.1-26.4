@@ -5,19 +5,19 @@ Subject: [PATCH] Add generic file syncing between servers
 
 
 diff --git a/build.gradle.kts b/build.gradle.kts
-index 17f977d1887476c7725f5098f49fe498d4043fb7..d5df2a5e9d6747bbccbe481c16a9bd8463a7e3b9 100644
+index ce9c9dbebdbfd7e3aec779e2f2e6d18d74d4e3e5..b88670a617bc5fbf13f500eef0375c9ca655ee15 100644
 --- a/build.gradle.kts
 +++ b/build.gradle.kts
-@@ -53,6 +53,7 @@ dependencies {
+@@ -60,6 +60,7 @@ dependencies {
      implementation("org.mozilla:rhino-engine:1.7.14") // Purpur
      implementation("dev.omega24:upnp4j:1.0") // Purpur
  
 +    implementation("io.methvin:directory-watcher:0.15.0") // MultiPaper
      testImplementation("io.github.classgraph:classgraph:4.8.47") // Paper - mob goal test
      testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
-     testImplementation("org.hamcrest:hamcrest:2.2")
+     testImplementation("org.junit.platform:junit-platform-suite-engine:1.10.0")
 diff --git a/src/main/java/net/minecraft/server/Main.java b/src/main/java/net/minecraft/server/Main.java
-index 62814a202decac090f4d6d5a41612817312a5e4e..8ef5070aae0fab49b1a4b54b11067205826ae21b 100644
+index a60dd40ef18e0e84a2ff79f5974ff0f0535b6610..070fba2978cb82afeebae6c060a7696e1a69ef6a 100644
 --- a/src/main/java/net/minecraft/server/Main.java
 +++ b/src/main/java/net/minecraft/server/Main.java
 @@ -72,6 +72,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
@@ -28,7 +28,7 @@ index 62814a202decac090f4d6d5a41612817312a5e4e..8ef5070aae0fab49b1a4b54b11067205
  
  public class Main {
  
-@@ -131,6 +132,8 @@ public class Main {
+@@ -132,6 +133,8 @@ public class Main {
              MultiPaperConfigurationLoader.init((File) optionset.valueOf("multipaper-settings")); // MultiPaper
              System.setProperty("multipaper.master-connection.my-name", MultiPaperConfiguration.get().masterConnection.myName); // MultiPaper - remember this property even after config reloads
              MultiPaper.getConnection(); // MultiPaper - start connection
@@ -38,26 +38,26 @@ index 62814a202decac090f4d6d5a41612817312a5e4e..8ef5070aae0fab49b1a4b54b11067205
              io.papermc.paper.plugin.PluginInitializerManager.load(optionset); // Paper
              Bootstrap.bootStrap();
 diff --git a/src/main/java/net/minecraft/server/MinecraftServer.java b/src/main/java/net/minecraft/server/MinecraftServer.java
-index 604b2f7426a72f32b46d7e7e318fe669ee99172f..e2f42ba4ac7bd5e54e8df53a7c9575b567e8f1e5 100644
+index e86612b1868b6f41b9c0b57ecd57b864ba34f9d3..3d9cbb3c6d4546867eabe4b5648863ae5af76b06 100644
 --- a/src/main/java/net/minecraft/server/MinecraftServer.java
 +++ b/src/main/java/net/minecraft/server/MinecraftServer.java
-@@ -194,6 +194,7 @@ import org.bukkit.event.server.ServerLoadEvent;
+@@ -200,6 +200,7 @@ import org.bukkit.event.server.ServerLoadEvent;
  import co.aikar.timings.MinecraftTimings; // Paper
  import puregero.multipaper.MultiPaper;
  import puregero.multipaper.MultiPaperExternalBlocksHandler;
 +import puregero.multipaper.MultiPaperFileSyncer;
  import puregero.multipaper.externalserverprotocol.DifficultyUpdatePacket;
  
- public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements ServerInfo, CommandSource, AutoCloseable {
-@@ -1055,6 +1056,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
-         io.papermc.paper.chunk.system.io.RegionFileIOThread.close(true); // Paper - rewrite chunk system
+ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements ServerInfo, ChunkIOErrorReporter, CommandSource, AutoCloseable, ca.spottedleaf.moonrise.patches.chunk_system.server.ChunkSystemMinecraftServer { // Paper - rewrite chunk system
+@@ -1140,6 +1141,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+         // Paper start - move final shutdown items here
          LOGGER.info("Flushing MultiPaper Master connection"); // MultiPaper
          MultiPaper.flushMasterConnectionAsync().join(); // MultiPaper
 +        LOGGER.info("Closing MultiPaper File Syncer"); // MultiPaper
 +        MultiPaperFileSyncer.onStop().join(); // MultiPaper
-         // Paper start - move final shutdown items here
-         LOGGER.info("Closing Thread Pool");
-         Util.shutdownExecutors(); // Paper
+         Util.shutdownExecutors();
+         try {
+             net.minecrell.terminalconsole.TerminalConsoleAppender.close(); // Paper - Use TerminalConsoleAppender
 diff --git a/src/main/java/puregero/multipaper/MultiPaperConnection.java b/src/main/java/puregero/multipaper/MultiPaperConnection.java
 index e56fc8e2e157879bb52c2f43c5876c66df3fc856..617098f160c0460509e5b109c25f4b5bb3faa0aa 100644
 --- a/src/main/java/puregero/multipaper/MultiPaperConnection.java

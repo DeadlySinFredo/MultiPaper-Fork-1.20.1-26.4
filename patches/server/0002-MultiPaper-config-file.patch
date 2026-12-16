@@ -5,7 +5,7 @@ Subject: [PATCH] MultiPaper config file
 
 
 diff --git a/src/main/java/net/minecraft/server/Main.java b/src/main/java/net/minecraft/server/Main.java
-index 0f7d6da8685716604f0749d4f5b60730a44cde73..fb1ab93105365ce51744d07b10dfe9d7116d89af 100644
+index aad2cdf4c2237caf2c99695d0cbb01f56c0074e2..d73741ab0a6296f12954086462c6a9809d54529d 100644
 --- a/src/main/java/net/minecraft/server/Main.java
 +++ b/src/main/java/net/minecraft/server/Main.java
 @@ -69,6 +69,9 @@ import net.minecraft.SharedConstants;
@@ -18,7 +18,7 @@ index 0f7d6da8685716604f0749d4f5b60730a44cde73..fb1ab93105365ce51744d07b10dfe9d7
  public class Main {
  
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -124,6 +127,8 @@ public class Main {
+@@ -125,6 +128,8 @@ public class Main {
              org.purpurmc.purpur.PurpurConfig.clampEnchantLevels = purpurConfiguration.getBoolean("settings.enchantment.clamp-levels");
              org.purpurmc.purpur.PurpurConfig.registerMinecraftDebugCommands = purpurConfiguration.getBoolean("settings.register-minecraft-debug-commands");
              // Purpur end - load config files early
@@ -28,10 +28,10 @@ index 0f7d6da8685716604f0749d4f5b60730a44cde73..fb1ab93105365ce51744d07b10dfe9d7
              io.papermc.paper.plugin.PluginInitializerManager.load(optionset); // Paper
              Bootstrap.bootStrap();
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 07a04dcbd48430102268f8f44e9bce437214a00f..5a39cd5e84794764ec7a4a2e85074b183d80cada 100644
+index 8854e3adca98214697fdfa7f1296e2d66b5afa48..f4aa1a113505b8476b92db989af3a520fa330fc6 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -260,6 +260,7 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
+@@ -261,6 +261,7 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
  import org.yaml.snakeyaml.error.MarkedYAMLException;
  
  import net.md_5.bungee.api.chat.BaseComponent; // Spigot
@@ -39,7 +39,7 @@ index 07a04dcbd48430102268f8f44e9bce437214a00f..5a39cd5e84794764ec7a4a2e85074b18
  
  import javax.annotation.Nullable; // Paper
  import javax.annotation.Nonnull; // Paper
-@@ -599,6 +600,7 @@ public final class CraftServer implements Server {
+@@ -614,6 +615,7 @@ public final class CraftServer implements Server {
              this.commandMap.registerServerAliases();
              DefaultPermissions.registerCorePermissions();
              CraftDefaultPermissions.registerCorePermissions();
@@ -48,11 +48,11 @@ index 07a04dcbd48430102268f8f44e9bce437214a00f..5a39cd5e84794764ec7a4a2e85074b18
              this.helpMap.initializeCommands();
              this.syncCommands();
 diff --git a/src/main/java/org/bukkit/craftbukkit/Main.java b/src/main/java/org/bukkit/craftbukkit/Main.java
-index e2b79f8eacd34d2d20f8be34b402820723e37ae3..74450e878c0139524661dca7ff18cbcd7651b023 100644
+index 068aa459b4d1dfbbbd80dc0ae5c43b8202474477..a73da051071d4e2cba44fed1ef0c8d664a9db42d 100644
 --- a/src/main/java/org/bukkit/craftbukkit/Main.java
 +++ b/src/main/java/org/bukkit/craftbukkit/Main.java
-@@ -184,6 +184,14 @@ public class Main {
-                     .describedAs("Yml file");
+@@ -190,6 +190,14 @@ public class Main {
+                         .describedAs("Yml file");
                  // Purpur end
  
 +                // MultiPaper start

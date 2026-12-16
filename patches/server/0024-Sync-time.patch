@@ -5,10 +5,10 @@ Subject: [PATCH] Sync time
 
 
 diff --git a/src/main/java/net/minecraft/server/MinecraftServer.java b/src/main/java/net/minecraft/server/MinecraftServer.java
-index f5b5ac514aca87dfa262c70da350122ae3729d0f..695fd2f2038b38a4da1282eb563d2198cb04aada 100644
+index 5ad929c3bfa06b6e1fbbe0928a5ef40ddbb977d1..5d3051f185238155617955283e655c4f4427a556 100644
 --- a/src/main/java/net/minecraft/server/MinecraftServer.java
 +++ b/src/main/java/net/minecraft/server/MinecraftServer.java
-@@ -1792,6 +1792,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1828,6 +1828,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              long worldTime = level.getGameTime();
              final ClientboundSetTimePacket worldPacket = new ClientboundSetTimePacket(worldTime, dayTime, doDaylight);
              for (Player entityhuman : level.players()) {
@@ -46,10 +46,10 @@ index 44fcd43a466fb47d31ab05e44bafbef3c4cae63f..19097d0ddbb3cf4c9ad6f990d0f1bf47
              // CraftBukkit end
          }
 diff --git a/src/main/java/net/minecraft/server/level/ServerLevel.java b/src/main/java/net/minecraft/server/level/ServerLevel.java
-index a3334353fdfb4501ad360e1433a923fdb0cb1d76..2061b48ff31c9d5ab70450433fefceb414990246 100644
+index ae5e2c06a90065342673f087c5e373cb4e9a9e22..4a2d98b405507508cadbdc96e3b536cb6b398a58 100644
 --- a/src/main/java/net/minecraft/server/level/ServerLevel.java
 +++ b/src/main/java/net/minecraft/server/level/ServerLevel.java
-@@ -182,7 +182,9 @@ import org.bukkit.event.server.MapInitializeEvent;
+@@ -183,7 +183,9 @@ import org.bukkit.event.server.MapInitializeEvent;
  import org.bukkit.event.weather.LightningStrikeEvent;
  import org.bukkit.event.world.TimeSkipEvent;
  // CraftBukkit end
@@ -57,9 +57,9 @@ index a3334353fdfb4501ad360e1433a923fdb0cb1d76..2061b48ff31c9d5ab70450433fefceb4
  import puregero.multipaper.MultiPaperChunkHandler;
 +import puregero.multipaper.externalserverprotocol.TimeUpdatePacket;
  
- public class ServerLevel extends Level implements WorldGenLevel {
+ public class ServerLevel extends Level implements WorldGenLevel, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevelReader { // Paper - rewrite chunk system
  
-@@ -856,6 +858,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -671,6 +673,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ca.spottedleaf.
                  this.getCraftServer().getPluginManager().callEvent(event);
                  if (!event.isCancelled()) {
                      this.setDayTime(this.getDayTime() + event.getSkipAmount());
@@ -68,7 +68,7 @@ index a3334353fdfb4501ad360e1433a923fdb0cb1d76..2061b48ff31c9d5ab70450433fefceb4
              }
  
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index 523a6afd7f1dcb0b4ddf5ede0415487c104296bc..4b7e4e86c39780196ec7921f35c0757bd02e9a0b 100644
+index 0921894dbc0d81b943827ecda6e6befdbfd715f5..f164f21982177bfb0f99c1a852fc602c303335c7 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 @@ -147,6 +147,8 @@ import org.bukkit.util.StructureSearchResult;
@@ -80,7 +80,7 @@ index 523a6afd7f1dcb0b4ddf5ede0415487c104296bc..4b7e4e86c39780196ec7921f35c0757b
  
  public class CraftWorld extends CraftRegionAccessor implements World {
      public static final int CUSTOM_DIMENSION_OFFSET = 10;
-@@ -939,6 +941,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -899,6 +901,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
          }
  
          this.world.setDayTime(this.world.getDayTime() + event.getSkipAmount());

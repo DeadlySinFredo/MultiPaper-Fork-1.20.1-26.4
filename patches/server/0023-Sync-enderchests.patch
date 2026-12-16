@@ -5,10 +5,10 @@ Subject: [PATCH] Sync enderchests
 
 
 diff --git a/src/main/java/net/minecraft/server/level/ServerPlayer.java b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-index fd8fa816f46f35cfacac74404f90de01df6b7f56..f3f2d01b81ff45404f68882e0d3aade8b43e7f19 100644
+index 576ade565fd01fba491bb0df8d4c6b4220098867..b289960ea28f6680abb8618cffac52a4607b3aaf 100644
 --- a/src/main/java/net/minecraft/server/level/ServerPlayer.java
 +++ b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-@@ -459,6 +459,7 @@ public class ServerPlayer extends Player {
+@@ -445,6 +445,7 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
          this.adventure$displayName = net.kyori.adventure.text.Component.text(this.getScoreboardName()); // Paper
          this.bukkitPickUpLoot = true;
          this.maxHealthCache = this.getMaxHealth();

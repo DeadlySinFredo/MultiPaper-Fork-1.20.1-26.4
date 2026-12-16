@@ -6,18 +6,18 @@ Subject: [PATCH] Take control of external chunks to ensure a redstone
 
 
 diff --git a/src/main/java/net/minecraft/server/MinecraftServer.java b/src/main/java/net/minecraft/server/MinecraftServer.java
-index 695fd2f2038b38a4da1282eb563d2198cb04aada..57d0f98b05e872bb0fcc187adc3abe260013a70a 100644
+index 5d3051f185238155617955283e655c4f4427a556..92306a59b82b632c5c43f98fe9f8d7f772662dff 100644
 --- a/src/main/java/net/minecraft/server/MinecraftServer.java
 +++ b/src/main/java/net/minecraft/server/MinecraftServer.java
-@@ -193,6 +193,7 @@ import org.bukkit.event.server.ServerLoadEvent;
+@@ -199,6 +199,7 @@ import org.bukkit.event.server.ServerLoadEvent;
  
  import co.aikar.timings.MinecraftTimings; // Paper
  import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.MultiPaperExternalBlocksHandler;
  
- public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements ServerInfo, CommandSource, AutoCloseable {
+ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements ServerInfo, ChunkIOErrorReporter, CommandSource, AutoCloseable, ca.spottedleaf.moonrise.patches.chunk_system.server.ChunkSystemMinecraftServer { // Paper - rewrite chunk system
  
-@@ -1807,6 +1808,9 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1843,6 +1844,9 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          //MinecraftTimings.timeUpdateTimer.stopTiming(); // Spigot // Paper // Purpur
  
          this.isIteratingOverLevels = true; // Paper - Throw exception on world create while being ticked
@@ -65,10 +65,10 @@ index 54d13eebc9b01e9d77f51011b7de95b80bc21669..4c6657f5421dc3199e0fabf1992251c1
      }
  
 diff --git a/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java b/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
-index e79324998d4455c99391404d981f309140da74ee..a40d573052406429d42ba26cfe75926f00c1ce31 100644
+index 148f17068df9d6ec97b288fd5bd6c0d027ebe089..7f389a0ccc2d948934c6dd43234ec20e44a03068 100644
 --- a/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
-@@ -458,7 +458,13 @@ public class LevelChunk extends ChunkAccess {
+@@ -412,7 +412,13 @@ public class LevelChunk extends ChunkAccess implements ca.spottedleaf.moonrise.p
                  boolean flag3 = iblockdata1.hasBlockEntity();
  
                  if (!this.level.isClientSide && !this.level.isBlockPlaceCancelled) { // Paper - prevent calling cleanup logic when undoing a block place upon a cancelled BlockPlaceEvent

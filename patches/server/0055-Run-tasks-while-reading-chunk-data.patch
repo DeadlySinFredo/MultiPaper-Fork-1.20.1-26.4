@@ -4,19 +4,19 @@ Date: Sun, 13 Feb 2022 14:02:25 +1000
 Subject: [PATCH] Run tasks while reading chunk data
 
 
-diff --git a/src/main/java/io/papermc/paper/chunk/system/io/RegionFileIOThread.java b/src/main/java/io/papermc/paper/chunk/system/io/RegionFileIOThread.java
-index 2096e57c025858519e7c46788993b9aac1ec60e8..8ac72cbed21e3efd234900c2e3f8049e8b949d83 100644
---- a/src/main/java/io/papermc/paper/chunk/system/io/RegionFileIOThread.java
-+++ b/src/main/java/io/papermc/paper/chunk/system/io/RegionFileIOThread.java
-@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/io/RegionFileIOThread.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/io/RegionFileIOThread.java
+index 3218cbf84f54daf06e84442d5eb1a36d8da6b215..fd740b046c5855a07337980db6cc2f72403b69e1 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/io/RegionFileIOThread.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/io/RegionFileIOThread.java
+@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
  import net.minecraft.world.level.ChunkPos;
  import net.minecraft.world.level.chunk.storage.RegionFile;
  import net.minecraft.world.level.chunk.storage.RegionFileStorage;
 +import org.bukkit.Bukkit;
  import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
  import java.io.IOException;
- import java.lang.invoke.VarHandle;
-@@ -902,6 +903,11 @@ public final class RegionFileIOThread extends PrioritisedQueueExecutorThread {
+@@ -911,6 +912,11 @@ public final class RegionFileIOThread extends PrioritisedQueueExecutorThread {
          }, true, priority);
  
          try {
@@ -28,33 +28,24 @@ index 2096e57c025858519e7c46788993b9aac1ec60e8..8ac72cbed21e3efd234900c2e3f8049e
              return ret.join();
          } catch (final CompletionException ex) {
              throw new IOException(ex);
-diff --git a/src/main/java/io/papermc/paper/chunk/system/scheduling/ChunkHolderManager.java b/src/main/java/io/papermc/paper/chunk/system/scheduling/ChunkHolderManager.java
-index e4f697681721b83172a26852ee30ec3e10dcd68a..fea8dd2ee0b6ba39a9f8a867dbee4e42ef22aae4 100644
---- a/src/main/java/io/papermc/paper/chunk/system/scheduling/ChunkHolderManager.java
-+++ b/src/main/java/io/papermc/paper/chunk/system/scheduling/ChunkHolderManager.java
-@@ -35,6 +35,7 @@ import net.minecraft.server.level.TicketType;
- import net.minecraft.util.SortedArraySet;
- import net.minecraft.util.Unit;
- import net.minecraft.world.level.ChunkPos;
-+import org.bukkit.Bukkit;
- import org.bukkit.plugin.Plugin;
- import org.slf4j.Logger;
- import java.io.IOException;
-@@ -996,7 +997,11 @@ public final class ChunkHolderManager {
-         }
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
+index ad5f741ccde8ab18558dfc69e38bb16b50d1e667..f3c4bb9b4f38e2441354557b59c06b1243f3404c 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
+@@ -985,6 +985,11 @@ public final class ChunkHolderManager {
+             loadTask.schedule();
  
-         // Note: no need to busy wait on the chunk queue, poi load will complete off-main
--
-+        // MultiPaper start - don't block the main thread
-+        if (!isCompleted.get() && Bukkit.isPrimaryThread()) {
-+            world.chunkSource.mainThreadProcessor.managedBlock(isCompleted::get);
-+        }
-+        // MultiPaper end
-         boolean interrupted = false;
-         while (!isCompleted.get()) {
-             interrupted |= Thread.interrupted();
+             // Note: no need to busy wait on the chunk queue, poi load will complete off-main
++            // MultiPaper start - don't block the main thread
++            if (!isCompleted.get() && org.bukkit.Bukkit.isPrimaryThread()) {
++                world.getChunkSource().mainThreadProcessor.managedBlock(isCompleted::get);
++            }
++            // MultiPaper end
+ 
+             boolean interrupted = false;
+             while (!isCompleted.get()) {
 diff --git a/src/main/java/net/minecraft/server/level/ChunkMap.java b/src/main/java/net/minecraft/server/level/ChunkMap.java
-index dc6e28d3ade7dcd97607b3776e9da741b4da04c4..169a313273f0731b987312e7ae9653f1933d845d 100644
+index db0a0490fbd5c458460cc1ebe50d9222fe7f96e5..854dc250f9ac9ba01bd60d04a63ba7bfb60689ea 100644
 --- a/src/main/java/net/minecraft/server/level/ChunkMap.java
 +++ b/src/main/java/net/minecraft/server/level/ChunkMap.java
 @@ -1,6 +1,7 @@

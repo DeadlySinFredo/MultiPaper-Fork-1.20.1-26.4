@@ -4,24 +4,28 @@ Date: Tue, 8 Mar 2022 00:37:35 +1000
 Subject: [PATCH] Only drop leads on the local server
 
 
+diff --git a/src/main/java/net/minecraft/world/entity/Leashable.java b/src/main/java/net/minecraft/world/entity/Leashable.java
+index bd6d587cedfe0e345536d7ebb6b7ca204f073efe..15bad25d2cfc41439fa8a742cfc9eccc32c49e4e 100644
+--- a/src/main/java/net/minecraft/world/entity/Leashable.java
++++ b/src/main/java/net/minecraft/world/entity/Leashable.java
+@@ -144,7 +144,7 @@ public interface Leashable {
+ 
+         if (leashable_a != null && leashable_a.leashHolder != null) {
+             ((Leashable) entity).setLeashData((Leashable.LeashData) null);
+-            if (!entity.level().isClientSide && dropItem) {
++            if (!entity.level().isClientSide && dropItem && puregero.multipaper.MultiPaper.isChunkLocal(entity.level().getChunkIfLoaded(entity.blockPosition()))) { // MultiPaper - only drop leads on the local server
+                 entity.forceDrops = true; // CraftBukkit
+                 entity.spawnAtLocation((ItemLike) Items.LEAD);
+                 entity.forceDrops = false; // CraftBukkit
 diff --git a/src/main/java/net/minecraft/world/entity/Mob.java b/src/main/java/net/minecraft/world/entity/Mob.java
-index 6bea7e9aac6d7269dbee525a197cfe826387f3de..7ec1b27b9e3a9ec8e8f6fd7bc5f51bd2baf08b54 100644
+index 4b4bdaf8c43e15ba953c160a003a719aaf730318..74049c3409f35fc84503f24ffa1678acf61c35a8 100644
 --- a/src/main/java/net/minecraft/world/entity/Mob.java
 +++ b/src/main/java/net/minecraft/world/entity/Mob.java
-@@ -99,6 +99,7 @@ import org.bukkit.event.entity.EntityTargetEvent;
+@@ -96,6 +96,7 @@ import org.bukkit.event.entity.EntityTargetEvent;
  import org.bukkit.event.entity.EntityTransformEvent;
  import org.bukkit.event.entity.EntityUnleashEvent;
  import org.bukkit.event.entity.EntityUnleashEvent.UnleashReason;
 +import puregero.multipaper.MultiPaper;
  // CraftBukkit end
  
- public abstract class Mob extends LivingEntity implements EquipmentUser, Targeting {
-@@ -1679,7 +1680,7 @@ public abstract class Mob extends LivingEntity implements EquipmentUser, Targeti
-             this.leashHolder = null;
-             this.delayedLeashInfo = null;
-             this.clearRestriction();
--            if (!this.level().isClientSide && dropItem) {
-+            if (!this.level().isClientSide && dropItem && MultiPaper.isChunkLocal(this.level().getChunkIfLoaded(blockPosition))) { // MultiPaper - only drop leads on the local server
-                 this.forceDrops = true; // CraftBukkit
-                 this.spawnAtLocation((ItemLike) Items.LEAD);
-                 this.forceDrops = false; // CraftBukkit
+ public abstract class Mob extends LivingEntity implements EquipmentUser, Leashable, Targeting {

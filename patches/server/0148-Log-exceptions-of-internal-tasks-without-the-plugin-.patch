@@ -1,0 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 23:58:13 +0100
+Subject: [PATCH] Log exceptions of internal tasks without the plugin logger
+
+
+diff --git a/src/main/java/org/bukkit/craftbukkit/scheduler/CraftScheduler.java b/src/main/java/org/bukkit/craftbukkit/scheduler/CraftScheduler.java
+index cbd64a5a29548c7ac8897876984bcc9ea6310d85..2c84258c5c2ddb40a25afb7fdba1848304ed813f 100644
+--- a/src/main/java/org/bukkit/craftbukkit/scheduler/CraftScheduler.java
++++ b/src/main/java/org/bukkit/craftbukkit/scheduler/CraftScheduler.java
+@@ -487,7 +487,7 @@ public class CraftScheduler implements BukkitScheduler {
+                         "Task #%s for %s generated an exception",
+                         task.getTaskId(),
+                         task.getOwner().getDescription().getFullName());
+-                    task.getOwner().getLogger().log(
++                    (task.getOwner() == MULTIPAPER_INTERNAL_PLUGIN ? java.util.logging.Logger.getLogger("MultiPaper") : task.getOwner().getLogger()).log( // MultiPaper - the internal plugin has no logger
+                             Level.WARNING,
+                         logMessage,
+                             throwable);

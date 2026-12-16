@@ -5,10 +5,10 @@ Subject: [PATCH] Sync player cameras
 
 
 diff --git a/src/main/java/net/minecraft/server/level/ServerPlayer.java b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-index baa1cc365351320c23e3a4cc34ceb55336048b0c..0a0b7bfb1eae44e9b3a5a6106222d84cd32c4ffa 100644
+index fec7889e3ad48f686b8bee0af96faa860149638a..52d0896d2fd8321025e6c2298715ed03d5b2ff11 100644
 --- a/src/main/java/net/minecraft/server/level/ServerPlayer.java
 +++ b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-@@ -2523,6 +2523,8 @@ public class ServerPlayer extends Player {
+@@ -2567,6 +2567,8 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
  
              this.connection.send(new ClientboundSetCameraPacket(this.camera));
              this.connection.resetPosition();

@@ -5,7 +5,7 @@ Subject: [PATCH] Sync permissions
 
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
-index 9faf5267c0fc4fb2e7a1743de2cd8eabbb75fe94..10a60fe2490695f887768c5349ede320760a1e0e 100644
+index 002c78156a2819f7f695f71c79ddbb62bd209aa6..766408c756c724ac18b842c3b48a95aebec1457f 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
 @@ -72,7 +72,7 @@ import puregero.multipaper.externalserverprotocol.PlayerFoodUpdatePacket;
@@ -17,7 +17,7 @@ index 9faf5267c0fc4fb2e7a1743de2cd8eabbb75fe94..10a60fe2490695f887768c5349ede320
      private boolean op;
      private GameMode mode;
  
-@@ -231,12 +231,12 @@ public class CraftHumanEntity extends CraftLivingEntity implements HumanEntity {
+@@ -239,12 +239,12 @@ public class CraftHumanEntity extends CraftLivingEntity implements HumanEntity {
  
      @Override
      public boolean hasPermission(String name) {

@@ -5,10 +5,10 @@ Subject: [PATCH] Add sendTickTime
 
 
 diff --git a/src/main/java/net/minecraft/server/MinecraftServer.java b/src/main/java/net/minecraft/server/MinecraftServer.java
-index c01c7bcb4d2aa3cc3346ecd9f60a4651964aa964..1bbb18ce38c01455db12e7fa6064e6f28520402c 100644
+index 7e663ebfe853d363d757a12da833f1a5dfc670de..b9c2aafab8730ed949b851abe37a821776b1fb14 100644
 --- a/src/main/java/net/minecraft/server/MinecraftServer.java
 +++ b/src/main/java/net/minecraft/server/MinecraftServer.java
-@@ -1657,6 +1657,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1693,6 +1693,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          this.tickTimes10s.add(this.tickCount, j);
          this.tickTimes60s.add(this.tickCount, j);
          // Paper end - Add tick times API and /mspt command

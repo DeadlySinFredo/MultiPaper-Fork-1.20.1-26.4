@@ -5,14 +5,14 @@ Subject: [PATCH] Reset mustNotSave on chunk load
 
 
 diff --git a/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java b/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
-index 0c7a37fcfac785e43c02e6857a6b32cd89980006..ded2ea7dedf027a68330ccb941115d263d860e49 100644
+index 7a3324bdd0309f8e99eceed01c46a06b51ee445b..316828e894c7ba8416a4101fbb9d62da9a08a603 100644
 --- a/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/src/main/java/net/minecraft/world/level/chunk/LevelChunk.java
-@@ -787,6 +787,7 @@ public class LevelChunk extends ChunkAccess {
+@@ -681,6 +681,7 @@ public class LevelChunk extends ChunkAccess implements ca.spottedleaf.moonrise.p
      // CraftBukkit start
      public void loadCallback() {
          if (this.loadedTicketLevel) { LOGGER.error("Double calling chunk load!", new Throwable()); } // Paper
 +        this.mustNotSave = false; // MultiPaper - Reset mustNotSave on chunk load
-         // Paper - rewrite chunk system - move into separate callback
+         // Paper start
          this.loadedTicketLevel = true;
-         // Paper - rewrite chunk system - move into separate callback
+         // Paper end

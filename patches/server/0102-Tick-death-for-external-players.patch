@@ -5,10 +5,10 @@ Subject: [PATCH] Tick death for external players
 
 
 diff --git a/src/main/java/net/minecraft/world/entity/LivingEntity.java b/src/main/java/net/minecraft/world/entity/LivingEntity.java
-index 44925bde69b7d239c3af005a1a253b6ca531ae22..49350ecf86eb9a2d270694dadc5e0d1f490188f1 100644
+index ef08c8880555a5f1e1cad1e41f56521437390bbc..df9ac16ab91e25e3bf3852aae3d40633904fb667 100644
 --- a/src/main/java/net/minecraft/world/entity/LivingEntity.java
 +++ b/src/main/java/net/minecraft/world/entity/LivingEntity.java
-@@ -660,6 +660,14 @@ public abstract class LivingEntity extends Entity implements Attackable {
+@@ -620,6 +620,14 @@ public abstract class LivingEntity extends Entity implements Attackable {
          return true;
      }
  
