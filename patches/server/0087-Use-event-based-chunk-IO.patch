@@ -4,27 +4,26 @@ Date: Mon, 2 Oct 2023 15:53:14 +0900
 Subject: [PATCH] Use event-based chunk IO
 
 
-diff --git a/src/main/java/io/papermc/paper/chunk/system/io/RegionFileIOThread.java b/src/main/java/io/papermc/paper/chunk/system/io/RegionFileIOThread.java
-index 8ac72cbed21e3efd234900c2e3f8049e8b949d83..a3bfcf07b652355753d6167a81ab7715f43b90bb 100644
---- a/src/main/java/io/papermc/paper/chunk/system/io/RegionFileIOThread.java
-+++ b/src/main/java/io/papermc/paper/chunk/system/io/RegionFileIOThread.java
-@@ -17,6 +17,9 @@ import net.minecraft.world.level.chunk.storage.RegionFile;
- import net.minecraft.world.level.chunk.storage.RegionFileStorage;
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/io/RegionFileIOThread.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/io/RegionFileIOThread.java
+index fd740b046c5855a07337980db6cc2f72403b69e1..5c7405bfd7972bd70b1943f1f2fc2655ac1fe963 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/io/RegionFileIOThread.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/io/RegionFileIOThread.java
+@@ -20,6 +20,8 @@ import net.minecraft.world.level.chunk.storage.RegionFileStorage;
  import org.bukkit.Bukkit;
  import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
 +import puregero.multipaper.MultiPaperIO;
 +import puregero.multipaper.config.MultiPaperConfiguration;
-+
  import java.io.IOException;
  import java.lang.invoke.VarHandle;
  import java.util.concurrent.CompletableFuture;
-@@ -809,6 +812,11 @@ public final class RegionFileIOThread extends PrioritisedQueueExecutorThread {
+@@ -821,6 +823,11 @@ public final class RegionFileIOThread extends PrioritisedQueueExecutorThread {
      public static Cancellable loadDataAsync(final ServerLevel world, final int chunkX, final int chunkZ,
                                              final RegionFileType type, final BiConsumer<CompoundTag, Throwable> onComplete,
-                                             final boolean intendingToBlock, final PrioritisedExecutor.Priority priority) {
+                                             final boolean intendingToBlock, final Priority priority) {
 +        // MultiPaper start - event based io
-+        if (MultiPaperConfiguration.get().optimizations.useEventBasedIo) {
-+            return MultiPaperIO.loadDataAsync(world, chunkX, chunkZ, type, onComplete, intendingToBlock, priority);
++        if (puregero.multipaper.config.MultiPaperConfiguration.get().optimizations.useEventBasedIo) {
++            return puregero.multipaper.MultiPaperIO.loadDataAsync(world, chunkX, chunkZ, type, onComplete, intendingToBlock, priority);
 +        }
 +        // MultiPaper end
          final RegionFileIOThread thread = RegionFileIOThread.selectThread(world, chunkX, chunkZ, type);

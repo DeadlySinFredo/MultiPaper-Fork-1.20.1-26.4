@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 23:35:44 +0100
+Subject: [PATCH] Fix opening a player's inventory (moved from the API,
+ InventoryView is an interface)
+
+
+diff --git a/src/main/java/org/bukkit/craftbukkit/inventory/CraftAbstractInventoryView.java b/src/main/java/org/bukkit/craftbukkit/inventory/CraftAbstractInventoryView.java
+index 71d3a5e5dc5630007cf46f4be3d39da4145dd431..ddd531956a58d687ffd020516321e936ec91aefd 100644
+--- a/src/main/java/org/bukkit/craftbukkit/inventory/CraftAbstractInventoryView.java
++++ b/src/main/java/org/bukkit/craftbukkit/inventory/CraftAbstractInventoryView.java
+@@ -64,6 +64,12 @@ public abstract class CraftAbstractInventoryView implements InventoryView {
+             return rawSlot;
+         }
+ 
++        // MultiPaper start - Fix opening a player's inventory
++        if (this.getType() == org.bukkit.event.inventory.InventoryType.PLAYER) {
++            numInTop = numInTop / 9 * 9;
++        }
++        // MultiPaper end
++
+         // Move down the slot index by the top size
+         int slot = rawSlot - numInTop;
+ 

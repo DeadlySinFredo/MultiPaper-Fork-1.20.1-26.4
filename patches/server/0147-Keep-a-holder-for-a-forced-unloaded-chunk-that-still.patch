@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 23:54:36 +0100
+Subject: [PATCH] Keep a holder for a forced unloaded chunk that still has a
+ ticket level, wait while it is used for generation
+
+
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+index 9433f370c1d7c59afd1d06cc649ee11a1f14e130..23b0c1c5b05ae43a88f806614900a5c546e24512 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+@@ -757,6 +757,7 @@ public final class RegionizedPlayerChunkLoader {
+                 final int chunkX = CoordinateUtils.getChunkX(chunkKey);
+                 final int chunkZ = CoordinateUtils.getChunkZ(chunkKey);
+                 final ChunkAccess chunk = ((ChunkSystemLevel)this.world).moonrise$getAnyChunkIfLoaded(chunkX, chunkZ);
++                if (chunk == null) break; // MultiPaper - the chunk is being reloaded with the data of another server, try again next tick
+                 if (chunk.getPersistedStatus() != ChunkStatus.FULL) {
+                     // only rate limit actual generations
+                     if ((ratedGensThisTick + 1L) > maxGensThisTick) {
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
+index f3c4bb9b4f38e2441354557b59c06b1243f3404c..711155173c4fe20861348b9d99b593f9e7b0b4bd 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
+@@ -1305,6 +1305,8 @@ public final class ChunkHolderManager {
+         }
+ 
+         NewChunkHolder.UnloadState state;
++        final List<ChunkProgressionTask> scheduledTasks = new ArrayList<>(); // MultiPaper - recreate a holder that still has a ticket level
++        final List<NewChunkHolder> changedFullStatus = new ArrayList<>(); // MultiPaper - recreate a holder that still has a ticket level
+ 
+         final ReentrantAreaLock.Node ticketLock = this.ticketLockArea.lock(chunkHolder.chunkX, chunkHolder.chunkZ);
+         try {
+@@ -1314,7 +1316,8 @@ public final class ChunkHolderManager {
+                 if (state == null) {
+                     // can unload immediately
+                     this.removeChunkHolder(chunkHolder);
+-                    return;
++                    this.recreateTicketedHolder(chunkHolder, scheduledTasks, changedFullStatus); // MultiPaper
++                    state = null;
+                 }
+             } finally {
+                 this.taskScheduler.schedulingLockArea.unlock(schedulingLock);
+@@ -1323,6 +1326,11 @@ public final class ChunkHolderManager {
+             this.ticketLockArea.unlock(ticketLock);
+         }
+ 
++        if (state == null) { // MultiPaper - unloaded immediately
++            this.scheduleRecreated(scheduledTasks, changedFullStatus);
++            return;
++        }
++
+         final Boolean before = this.blockTicketUpdates();
+         try {
+             chunkHolder.unloadStage2(state, true);
+@@ -1336,6 +1344,7 @@ public final class ChunkHolderManager {
+             try {
+                 if (chunkHolder.unloadStage3()) {
+                     this.removeChunkHolder(chunkHolder);
++                    this.recreateTicketedHolder(chunkHolder, scheduledTasks, changedFullStatus); // MultiPaper
+                 } else {
+                     // add cooldown so the next unload check is not immediately next tick
+                     this.addTicketAtLevel(TicketType.UNLOAD_COOLDOWN, chunkHolder.chunkX, chunkHolder.chunkZ, MAX_TICKET_LEVEL, Unit.INSTANCE);
+@@ -1346,6 +1355,34 @@ public final class ChunkHolderManager {
+         } finally {
+             this.ticketLockArea.unlock(ticketLock2);
+         }
++        this.scheduleRecreated(scheduledTasks, changedFullStatus); // MultiPaper
++    }
++
++    // the chunk system expects a holder for every chunk with a ticket level (neighbours of generating chunks, player loaded chunks),
++    // so a forced unload puts a fresh holder in place that loads the chunk again
++    private void recreateTicketedHolder(final NewChunkHolder removed, final List<ChunkProgressionTask> scheduledTasks, final List<NewChunkHolder> changedFullStatus) {
++        final int ticketLevel = removed.getCurrentTicketLevel();
++        if (ticketLevel > MAX_TICKET_LEVEL) {
++            return;
++        }
++        final long key = CoordinateUtils.getChunkKey(removed.chunkX, removed.chunkZ);
++        final NewChunkHolder holder = this.createChunkHolder(key);
++        this.chunkHolders.put(key, holder);
++        holder.updateTicketLevel(ticketLevel);
++        final List<ChunkProgressionTask> prev = CURRENT_TICKET_UPDATE_SCHEDULING.get();
++        CURRENT_TICKET_UPDATE_SCHEDULING.set(scheduledTasks);
++        try {
++            holder.processTicketLevelUpdate(scheduledTasks, changedFullStatus);
++        } finally {
++            CURRENT_TICKET_UPDATE_SCHEDULING.set(prev);
++        }
++    }
++
++    private void scheduleRecreated(final List<ChunkProgressionTask> scheduledTasks, final List<NewChunkHolder> changedFullStatus) {
++        this.addChangedStatuses(changedFullStatus);
++        for (int i = 0, len = scheduledTasks.size(); i < len; ++i) {
++            scheduledTasks.get(i).schedule();
++        }
+     }
+     // MultiPaper end
+ 
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
+index f312a6a5f0915b7524ebb427c3e7fc2fe2ca1569..5f7b5f4d94d943fc4fb8358af8a57b404a5c4c85 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
+@@ -723,6 +723,12 @@ public final class NewChunkHolder {
+ 
+     // must hold scheduling lock
+     // returns string reason for why chunk should remain loaded, null otherwise
++    // MultiPaper start - is this chunk generating, or read by a generating neighbour?
++    public boolean isUsedForGeneration() {
++        return this.totalNeighboursUsingThisChunk != 0 || !this.neighboursWaitingForUs.isEmpty() || this.generationTask != null || this.requestedGenStatus != null;
++    }
++    // MultiPaper end
++
+     public final String isSafeToUnload() {
+         // is ticket level below threshold?
+         if (this.oldTicketLevel <= ChunkHolderManager.MAX_TICKET_LEVEL) {
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
+index f2e701b0af45f38585410cb50618eecf3c9e5030..17f73c84506a86a685d9fe0b38bd8dd9655d20b9 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
+@@ -122,7 +122,7 @@ public class SendChunkPacket extends ExternalServerPacket {
+             if (holder != null) {
+                 // MultiPaper start - since 1.21 world generation reads neighbour chunks from their holders while it runs,
+                 // unloading a neighbour of a generating chunk crashes the chunk system: wait until generation nearby is done
+-                if (isNeighbourOfGeneration(level, cx, cz)) {
++                if (holder.isUsedForGeneration() || isNeighbourOfGeneration(level, cx, cz)) {
+                     io.papermc.paper.util.MCUtil.scheduleTask(1, () -> forceChunkUnsafeUnloadNow(world, cx, cz), "MultiPaper - unload a chunk after nearby generation");
+                     return;
+                 }

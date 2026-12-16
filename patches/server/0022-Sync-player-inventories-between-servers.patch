@@ -5,10 +5,10 @@ Subject: [PATCH] Sync player inventories between servers
 
 
 diff --git a/src/main/java/net/minecraft/server/level/ServerPlayer.java b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-index 90977d0ce1c79c8561610ecd3902dab2a83b0e84..fd8fa816f46f35cfacac74404f90de01df6b7f56 100644
+index 4e8ddb679ec22e76512a0c3caf9928e932b4ad17..576ade565fd01fba491bb0df8d4c6b4220098867 100644
 --- a/src/main/java/net/minecraft/server/level/ServerPlayer.java
 +++ b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-@@ -195,8 +195,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
+@@ -199,8 +199,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
  import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
  import org.bukkit.event.player.PlayerToggleSneakEvent;
  import org.bukkit.inventory.MainHand;
@@ -18,7 +18,7 @@ index 90977d0ce1c79c8561610ecd3902dab2a83b0e84..fd8fa816f46f35cfacac74404f90de01
  import puregero.multipaper.externalserverprotocol.PlayerChangeDimensionPacket;
  import puregero.multipaper.externalserverprotocol.PlayerChangeGamemodePacket;
  import puregero.multipaper.externalserverprotocol.PlayerCreatePacket;
-@@ -273,6 +272,7 @@ public class ServerPlayer extends Player {
+@@ -278,6 +277,7 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
      @Nullable
      public final Object object;
      private int containerCounter;
@@ -27,7 +27,7 @@ index 90977d0ce1c79c8561610ecd3902dab2a83b0e84..fd8fa816f46f35cfacac74404f90de01
      public int containerUpdateDelay; // Paper - Configurable container update tick rate // MultiPaper - make public
      public long loginTime; // Paper - Replace OfflinePlayer#getLastPlayed
 diff --git a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27ae64f2d4 100644
+index e87cf354ae136dfa0e6217bbdba39f4e49a25267..9849fa9c3ff18ec7aa58451fe689f7e80eed0603 100644
 --- a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -251,6 +251,8 @@ import org.bukkit.inventory.SmithingInventory;
@@ -39,15 +39,15 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
  import puregero.multipaper.externalserverprotocol.PlayerRemovePacket;
  // CraftBukkit end
  
-@@ -754,6 +756,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -757,6 +759,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
      @Override
      public void handleAcceptTeleportPacket(ServerboundAcceptTeleportationPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
 +        MultiPaperInventoryHandler.handleAcceptTeleport(this.player, packet); // MultiPaper
          if (packet.getId() == this.awaitingTeleport) {
              if (this.awaitingPositionFromClient == null) {
-                 this.disconnect(Component.translatable("multiplayer.disconnect.invalid_player_movement"), org.bukkit.event.player.PlayerKickEvent.Cause.INVALID_PLAYER_MOVEMENT); // Paper - kick event cause
-@@ -789,6 +792,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+                 ServerGamePacketListenerImpl.LOGGER.warn("Disconnected on accept teleport packet. Was not expecting position data from client at this time"); // Purpur
+@@ -792,6 +795,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
      public void handleRecipeBookChangeSettingsPacket(ServerboundRecipeBookChangeSettingsPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
          CraftEventFactory.callRecipeBookSettingsEvent(this.player, packet.getBookType(), packet.isOpen(), packet.isFiltering()); // CraftBukkit
@@ -55,7 +55,7 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
          this.player.getRecipeBook().setBookSetting(packet.getBookType(), packet.isOpen(), packet.isFiltering());
      }
  
-@@ -1026,6 +1030,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -1029,6 +1033,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
      @Override
      public void handleRenameItem(ServerboundRenameItemPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
@@ -63,7 +63,7 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
          AbstractContainerMenu container = this.player.containerMenu;
  
          if (container instanceof AnvilMenu containeranvil) {
-@@ -1042,6 +1047,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -1045,6 +1050,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
      @Override
      public void handleSetBeaconPacket(ServerboundSetBeaconPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
@@ -71,7 +71,7 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
          AbstractContainerMenu container = this.player.containerMenu;
  
          if (container instanceof BeaconMenu containerbeacon) {
-@@ -1157,6 +1163,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -1160,6 +1166,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
      @Override
      public void handleSelectTrade(ServerboundSelectTradePacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
@@ -79,7 +79,7 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
          int i = packet.getItem();
          AbstractContainerMenu container = this.player.containerMenu;
  
-@@ -1981,6 +1988,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -1991,6 +1998,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
  
      @Override
      public void handleUseItemOn(ServerboundUseItemOnPacket packet) {
@@ -87,7 +87,7 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
          if (this.player.isImmobile()) return; // CraftBukkit
          if (!this.checkLimit(packet.timestamp)) return; // Spigot - check limit
-@@ -2045,6 +2053,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -2055,6 +2063,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
          if (this.player.isImmobile()) return; // CraftBukkit
          if (!this.checkLimit(packet.timestamp)) return; // Spigot - check limit
@@ -95,7 +95,7 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
          this.ackBlockChangesUpTo(packet.getSequence());
          ServerLevel worldserver = this.player.serverLevel();
          InteractionHand enumhand = packet.getHand();
-@@ -2211,6 +2220,8 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -2226,6 +2235,8 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
  
              this.player.getInventory().selected = packet.getSlot();
              this.player.resetLastActionTime();
@@ -103,8 +103,8 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
 +            else this.player.detectEquipmentUpdates(); // MultiPaper
          } else {
              ServerGamePacketListenerImpl.LOGGER.warn("{} tried to set an invalid carried item", this.player.getName().getString());
-             this.disconnect("Invalid hotbar selection (Hacking?)", org.bukkit.event.player.PlayerKickEvent.Cause.ILLEGAL_ACTION); // CraftBukkit // Paper - kick event cause
-@@ -3012,6 +3023,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+             this.disconnect(Component.literal("Invalid hotbar selection (Hacking?)"), org.bukkit.event.player.PlayerKickEvent.Cause.ILLEGAL_ACTION); // CraftBukkit // Paper - kick event cause
+@@ -3039,6 +3050,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
      public void handleContainerClose(ServerboundContainerClosePacket packet, org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
          // Paper end - Inventory close reason
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
@@ -112,7 +112,7 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
  
          if (this.player.isImmobile()) return; // CraftBukkit
          CraftEventFactory.handleInventoryCloseEvent(this.player, reason); // CraftBukkit // Paper
-@@ -3022,6 +3034,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -3049,6 +3061,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
      @Override
      public void handleContainerClick(ServerboundContainerClickPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
@@ -120,7 +120,7 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
          if (this.player.isImmobile()) return; // CraftBukkit
          this.player.resetLastActionTime();
          if (this.player.containerMenu.containerId == packet.getContainerId() && this.player.containerMenu.stillValid(this.player)) { // CraftBukkit
-@@ -3361,6 +3374,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -3407,6 +3420,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
          }
          // Paper end - auto recipe limit
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
@@ -128,7 +128,7 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
          this.player.resetLastActionTime();
          if (!this.player.isSpectator() && this.player.containerMenu.containerId == packet.getContainerId() && this.player.containerMenu instanceof RecipeBookMenu) {
              if (!this.player.containerMenu.stillValid(this.player)) {
-@@ -3409,6 +3423,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -3455,6 +3469,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
      @Override
      public void handleContainerButtonClick(ServerboundContainerButtonClickPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
@@ -137,7 +137,7 @@ index e3625f98ca99c8cfed32e56f7fe23f7fa85e9089..e31501b32d90e37d935a9290e56abe27
          this.player.resetLastActionTime();
          if (this.player.containerMenu.containerId == packet.containerId() && !this.player.isSpectator()) {
 diff --git a/src/main/java/net/minecraft/stats/RecipeBook.java b/src/main/java/net/minecraft/stats/RecipeBook.java
-index abe66bf8316c52efd96390b6a7fef71989f434aa..79a4da5347c9f727c31e0db899fea0facc5fc5b4 100644
+index 5b7fa88a150d68908c385b9279f29cdc89556a90..a9ab075fc2b42fbd9b204b1b604a5f5dde0df54c 100644
 --- a/src/main/java/net/minecraft/stats/RecipeBook.java
 +++ b/src/main/java/net/minecraft/stats/RecipeBook.java
 @@ -32,6 +32,7 @@ public class RecipeBook {
@@ -149,34 +149,18 @@ index abe66bf8316c52efd96390b6a7fef71989f434aa..79a4da5347c9f727c31e0db899fea0fa
      }
  
 diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
-index 7c8a3a6af8d5fdbb2341fe4012686bfc4f79a312..d48ba226bb2c93830c95887f7b33ef71333ee1b3 100644
+index 7aadcaa1785c6560eb1ce2f1179225facca47d84..2a50a93582ca4853dbc17ead8b6e3c8df60b4b61 100644
 --- a/src/main/java/net/minecraft/world/entity/Entity.java
 +++ b/src/main/java/net/minecraft/world/entity/Entity.java
-@@ -94,14 +94,7 @@ import net.minecraft.world.level.Explosion;
- import net.minecraft.world.level.GameRules;
- import net.minecraft.world.level.ItemLike;
- import net.minecraft.world.level.Level;
--import net.minecraft.world.level.block.Block;
--import net.minecraft.world.level.block.Blocks;
--import net.minecraft.world.level.block.FenceGateBlock;
--import net.minecraft.world.level.block.HoneyBlock;
--import net.minecraft.world.level.block.Mirror;
--import net.minecraft.world.level.block.RenderShape;
--import net.minecraft.world.level.block.Rotation;
--import net.minecraft.world.level.block.SoundType;
-+import net.minecraft.world.level.block.*;
- import net.minecraft.world.level.block.state.BlockState;
- import net.minecraft.world.level.block.state.properties.BlockStateProperties;
- import net.minecraft.world.level.border.WorldBorder;
-@@ -160,6 +153,7 @@ import org.bukkit.event.entity.EntityPoseChangeEvent;
- import org.bukkit.event.entity.EntityRemoveEvent;
+@@ -165,6 +165,7 @@ import org.bukkit.event.entity.EntityUnleashEvent;
+ import org.bukkit.event.entity.EntityUnleashEvent.UnleashReason;
  import org.bukkit.event.player.PlayerTeleportEvent;
  import org.bukkit.plugin.PluginManager;
 +import puregero.multipaper.MultiPaper;
  // CraftBukkit end
  
- public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess, CommandSource, ScoreHolder {
-@@ -1711,7 +1705,17 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess, CommandSource, ScoreHolder, ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity, ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerEntity { // Paper - rewrite chunk system // Paper - optimise entity tracker
+@@ -1706,7 +1707,17 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
                          }
  
                          blockposition_mutableblockposition.set(i, j, k);
@@ -196,7 +180,7 @@ index 7c8a3a6af8d5fdbb2341fe4012686bfc4f79a312..d48ba226bb2c93830c95887f7b33ef71
                          try {
                              iblockdata.entityInside(this.level(), blockposition_mutableblockposition, this);
 diff --git a/src/main/java/net/minecraft/world/entity/player/Inventory.java b/src/main/java/net/minecraft/world/entity/player/Inventory.java
-index ca7fbe4f8c1e1d2fb90095aa35be4dda3029c23e..144688d91d30d211250f26d2247158a2d05341c9 100644
+index abf231e6099cda766d73e67f31234e9f4cbc9545..d85ff68fea777efb94da3f6022354f08f57aabe0 100644
 --- a/src/main/java/net/minecraft/world/entity/player/Inventory.java
 +++ b/src/main/java/net/minecraft/world/entity/player/Inventory.java
 @@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
@@ -257,10 +241,10 @@ index ca7fbe4f8c1e1d2fb90095aa35be4dda3029c23e..144688d91d30d211250f26d2247158a2
      }
  
 diff --git a/src/main/java/net/minecraft/world/item/ItemStack.java b/src/main/java/net/minecraft/world/item/ItemStack.java
-index dc6c07b3cce53da0247fa8e2a7dc70d02a55ade4..2b83035ebf4d38e01ff828bd0018bea0b5392861 100644
+index 9d9af312037c96c7773a456e37e6425f7004e73a..d8e346ff245784064398e082ae99428d264cdb2b 100644
 --- a/src/main/java/net/minecraft/world/item/ItemStack.java
 +++ b/src/main/java/net/minecraft/world/item/ItemStack.java
-@@ -121,6 +121,7 @@ import org.bukkit.entity.Player;
+@@ -118,6 +118,7 @@ import org.bukkit.entity.Player;
  import org.bukkit.event.block.BlockFertilizeEvent;
  import org.bukkit.event.player.PlayerItemDamageEvent;
  import org.bukkit.event.world.StructureGrowEvent;
@@ -268,7 +252,7 @@ index dc6c07b3cce53da0247fa8e2a7dc70d02a55ade4..2b83035ebf4d38e01ff828bd0018bea0
  // CraftBukkit end
  
  public final class ItemStack implements DataComponentHolder {
-@@ -231,6 +232,18 @@ public final class ItemStack implements DataComponentHolder {
+@@ -228,6 +229,18 @@ public final class ItemStack implements DataComponentHolder {
      private PatchedDataComponentMap components;
      @Nullable
      private Entity entityRepresentation;
@@ -287,7 +271,7 @@ index dc6c07b3cce53da0247fa8e2a7dc70d02a55ade4..2b83035ebf4d38e01ff828bd0018bea0
  
      private static DataResult<ItemStack> validateStrict(ItemStack stack) {
          DataResult<Unit> dataresult = ItemStack.validateComponents(stack.getComponents());
-@@ -965,12 +978,15 @@ public final class ItemStack implements DataComponentHolder {
+@@ -985,12 +998,15 @@ public final class ItemStack implements DataComponentHolder {
      // CraftBukkit start
      public void restorePatch(DataComponentPatch datacomponentpatch) {
          this.components.restorePatch(datacomponentpatch);
@@ -304,7 +288,7 @@ index dc6c07b3cce53da0247fa8e2a7dc70d02a55ade4..2b83035ebf4d38e01ff828bd0018bea0
      }
  
      @Nullable
-@@ -987,7 +1003,9 @@ public final class ItemStack implements DataComponentHolder {
+@@ -1007,7 +1023,9 @@ public final class ItemStack implements DataComponentHolder {
  
      @Nullable
      public <T> T remove(DataComponentType<? extends T> type) {
@@ -315,7 +299,7 @@ index dc6c07b3cce53da0247fa8e2a7dc70d02a55ade4..2b83035ebf4d38e01ff828bd0018bea0
      }
  
      public void applyComponentsAndValidate(DataComponentPatch changes) {
-@@ -1002,6 +1020,7 @@ public final class ItemStack implements DataComponentHolder {
+@@ -1022,6 +1040,7 @@ public final class ItemStack implements DataComponentHolder {
          } else {
              this.getItem().verifyComponentsAfterLoad(this);
          }
@@ -323,7 +307,7 @@ index dc6c07b3cce53da0247fa8e2a7dc70d02a55ade4..2b83035ebf4d38e01ff828bd0018bea0
      }
  
      // Paper start - (this is just a good no conflict location)
-@@ -1026,11 +1045,13 @@ public final class ItemStack implements DataComponentHolder {
+@@ -1046,11 +1065,13 @@ public final class ItemStack implements DataComponentHolder {
      public void applyComponents(DataComponentPatch changes) {
          this.components.applyPatch(changes);
          this.getItem().verifyComponentsAfterLoad(this);
@@ -337,7 +321,7 @@ index dc6c07b3cce53da0247fa8e2a7dc70d02a55ade4..2b83035ebf4d38e01ff828bd0018bea0
      }
  
      public Component getHoverName() {
-@@ -1340,6 +1361,8 @@ public final class ItemStack implements DataComponentHolder {
+@@ -1369,6 +1390,8 @@ public final class ItemStack implements DataComponentHolder {
  
      public void setCount(int count) {
          this.count = count;

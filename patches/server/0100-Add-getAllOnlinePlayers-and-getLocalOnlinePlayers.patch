@@ -5,7 +5,7 @@ Subject: [PATCH] Add getAllOnlinePlayers and getLocalOnlinePlayers
 
 
 diff --git a/src/main/java/net/minecraft/server/players/PlayerList.java b/src/main/java/net/minecraft/server/players/PlayerList.java
-index f0dab626163d322d4b443827230c29e59d02fdd6..11a00052c1b57f1e170d5c96f1696c02b742d1ec 100644
+index 02f6cf1572e3280e52c9e80c95a38c3e619af433..d94d1604b7775205de1f27be4c47ccaa7e5705dc 100644
 --- a/src/main/java/net/minecraft/server/players/PlayerList.java
 +++ b/src/main/java/net/minecraft/server/players/PlayerList.java
 @@ -143,6 +143,7 @@ public abstract class PlayerList {
@@ -24,7 +24,7 @@ index f0dab626163d322d4b443827230c29e59d02fdd6..11a00052c1b57f1e170d5c96f1696c02
          this.playersByName.put(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT), player); // Spigot
          this.playersByUUID.put(player.getUUID(), player);
          // this.broadcastAll(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(entityplayer))); // CraftBukkit - replaced with loop below
-@@ -683,6 +685,7 @@ public abstract class PlayerList {
+@@ -677,6 +679,7 @@ public abstract class PlayerList {
          entityplayer.retireScheduler(); // Paper - Folia schedulers
          entityplayer.getAdvancements().stopListening();
          this.players.remove(entityplayer);
@@ -32,27 +32,27 @@ index f0dab626163d322d4b443827230c29e59d02fdd6..11a00052c1b57f1e170d5c96f1696c02
          this.playersByName.remove(entityplayer.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
          this.server.getCustomBossEvents().onPlayerDisconnect(entityplayer);
          UUID uuid = entityplayer.getUUID();
-@@ -860,6 +863,7 @@ public abstract class PlayerList {
+@@ -848,6 +851,7 @@ public abstract class PlayerList {
          // MultiPaper end
          entityplayer.stopRiding(); // CraftBukkit
          this.players.remove(entityplayer);
 +        if (!(entityplayer instanceof ExternalPlayer)) this.localPlayers.remove(entityplayer); // MultiPaper
          this.playersByName.remove(entityplayer.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
-         entityplayer.serverLevel().removePlayerImmediately(entityplayer, Entity.RemovalReason.DISCARDED);
-         BlockPos blockposition = entityplayer.getRespawnPosition();
-@@ -996,6 +1000,7 @@ public abstract class PlayerList {
+         entityplayer.serverLevel().removePlayerImmediately(entityplayer, entity_removalreason);
+         /* CraftBukkit start
+@@ -934,6 +938,7 @@ public abstract class PlayerList {
          if (!entityplayer.connection.isDisconnected()) {
-             worldserver1.addRespawnedPlayer(entityplayer1);
+             worldserver.addRespawnedPlayer(entityplayer1);
              this.players.add(entityplayer1);
 +            if (!(entityplayer1 instanceof ExternalPlayer)) this.localPlayers.add(entityplayer1); // MultiPaper
              this.playersByName.put(entityplayer1.getScoreboardName().toLowerCase(java.util.Locale.ROOT), entityplayer1); // Spigot
              this.playersByUUID.put(entityplayer1.getUUID(), entityplayer1);
          }
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 00b1ac77b9a1cc715d8a64a02af3c50c41946e7a..52b244470c1429fb0300a19090d9380b59852001 100644
+index a9c0dea588789af22c7a737f6725df7ea6060030..62fa2cc95f698cb5e95a62da6a336ccabb39ce80 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -297,6 +297,7 @@ public final class CraftServer implements Server {
+@@ -298,6 +298,7 @@ public final class CraftServer implements Server {
      private final Object2IntOpenHashMap<SpawnCategory> spawnCategoryLimit = new Object2IntOpenHashMap<>();
      private final CraftMultiPaperNotificationManager multipaperNotificationManager = new CraftMultiPaperNotificationManager(); // MultiPaper
      private File container;
@@ -60,7 +60,7 @@ index 00b1ac77b9a1cc715d8a64a02af3c50c41946e7a..52b244470c1429fb0300a19090d9380b
      private WarningState warningState = WarningState.DEFAULT;
      public ApiVersion minimumAPI;
      public CraftScoreboardManager scoreboardManager;
-@@ -308,6 +309,7 @@ public final class CraftServer implements Server {
+@@ -310,6 +311,7 @@ public final class CraftServer implements Server {
      private boolean overrideAllCommandBlockCommands = false;
      public boolean ignoreVanillaPermissions = false;
      private final List<CraftPlayer> playerView;
@@ -68,7 +68,7 @@ index 00b1ac77b9a1cc715d8a64a02af3c50c41946e7a..52b244470c1429fb0300a19090d9380b
      public int reloadCount;
      public Set<String> activeCompatibilities = Collections.emptySet();
      private final io.papermc.paper.datapack.PaperDatapackManager datapackManager; // Paper
-@@ -402,6 +404,14 @@ public final class CraftServer implements Server {
+@@ -405,6 +407,14 @@ public final class CraftServer implements Server {
                  return player.getBukkitEntity();
              }
          }));
@@ -83,7 +83,7 @@ index 00b1ac77b9a1cc715d8a64a02af3c50c41946e7a..52b244470c1429fb0300a19090d9380b
          this.serverVersion = io.papermc.paper.ServerBuildInfo.buildInfo().asString(io.papermc.paper.ServerBuildInfo.StringRepresentation.VERSION_SIMPLE); // Paper - improve version
          this.structureManager = new CraftStructureManager(console.getStructureManager(), console.registryAccess());
          this.dataPackManager = new CraftDataPackManager(this.getServer().getPackRepository());
-@@ -687,10 +697,28 @@ public final class CraftServer implements Server {
+@@ -702,10 +712,28 @@ public final class CraftServer implements Server {
      }
      // Paper end
  
@@ -112,7 +112,7 @@ index 00b1ac77b9a1cc715d8a64a02af3c50c41946e7a..52b244470c1429fb0300a19090d9380b
  
      @Override
      @Deprecated
-@@ -705,7 +733,7 @@ public final class CraftServer implements Server {
+@@ -720,7 +748,7 @@ public final class CraftServer implements Server {
  
          String lowerName = name.toLowerCase(Locale.ROOT);
          int delta = Integer.MAX_VALUE;
@@ -121,7 +121,7 @@ index 00b1ac77b9a1cc715d8a64a02af3c50c41946e7a..52b244470c1429fb0300a19090d9380b
              if (player.getName().toLowerCase(Locale.ROOT).startsWith(lowerName)) {
                  int curDelta = Math.abs(player.getName().length() - lowerName.length());
                  if (curDelta < delta) {
-@@ -753,7 +781,7 @@ public final class CraftServer implements Server {
+@@ -768,7 +796,7 @@ public final class CraftServer implements Server {
  
          List<Player> matchedPlayers = new ArrayList<>();
  
@@ -130,7 +130,7 @@ index 00b1ac77b9a1cc715d8a64a02af3c50c41946e7a..52b244470c1429fb0300a19090d9380b
              String iterPlayerName = iterPlayer.getName();
  
              if (partialName.equalsIgnoreCase(iterPlayerName)) {
-@@ -2447,7 +2475,7 @@ public final class CraftServer implements Server {
+@@ -2466,7 +2494,7 @@ public final class CraftServer implements Server {
              }
          }
  
@@ -139,7 +139,7 @@ index 00b1ac77b9a1cc715d8a64a02af3c50c41946e7a..52b244470c1429fb0300a19090d9380b
  
          return players.toArray(new OfflinePlayer[players.size()]);
      }
-@@ -2631,6 +2659,8 @@ public final class CraftServer implements Server {
+@@ -2655,6 +2683,8 @@ public final class CraftServer implements Server {
              return ImmutableList.of();
          }
  
@@ -148,7 +148,7 @@ index 00b1ac77b9a1cc715d8a64a02af3c50c41946e7a..52b244470c1429fb0300a19090d9380b
          List<String> offers;
          Player player = (Player) sender;
          if (message.startsWith("/") || forceCommand) {
-@@ -2642,6 +2672,8 @@ public final class CraftServer implements Server {
+@@ -2666,6 +2696,8 @@ public final class CraftServer implements Server {
          TabCompleteEvent tabEvent = new TabCompleteEvent(player, message, offers, message.startsWith("/") || forceCommand, pos != null ? io.papermc.paper.util.MCUtil.toLocation(((CraftWorld) player.getWorld()).getHandle(), BlockPos.containing(pos)) : null); // Paper - AsyncTabCompleteEvent
          this.getPluginManager().callEvent(tabEvent);
  
@@ -157,7 +157,7 @@ index 00b1ac77b9a1cc715d8a64a02af3c50c41946e7a..52b244470c1429fb0300a19090d9380b
          return tabEvent.isCancelled() ? Collections.EMPTY_LIST : tabEvent.getCompletions();
      }
  
-@@ -2676,7 +2708,7 @@ public final class CraftServer implements Server {
+@@ -2700,7 +2732,7 @@ public final class CraftServer implements Server {
          List<String> completions = new ArrayList<String>();
          PlayerChatTabCompleteEvent event = new PlayerChatTabCompleteEvent(player, message, completions);
          String token = event.getLastToken();
@@ -166,7 +166,7 @@ index 00b1ac77b9a1cc715d8a64a02af3c50c41946e7a..52b244470c1429fb0300a19090d9380b
              if (player.canSee(p) && StringUtil.startsWithIgnoreCase(p.getName(), token)) {
                  completions.add(p.getName());
              }
-@@ -3173,14 +3205,14 @@ public final class CraftServer implements Server {
+@@ -3110,14 +3142,14 @@ public final class CraftServer implements Server {
  
          @Override
          public void broadcast(BaseComponent component) {

@@ -5,10 +5,10 @@ Subject: [PATCH] Subscribe to worlds
 
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 5a39cd5e84794764ec7a4a2e85074b183d80cada..3270084cca70e477b89549bf6dc94c0ac289f66c 100644
+index f4aa1a113505b8476b92db989af3a520fa330fc6..73976e57e30b41a1c336203c2f62e0d06ca9816f 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -260,6 +260,8 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
+@@ -261,6 +261,8 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
  import org.yaml.snakeyaml.error.MarkedYAMLException;
  
  import net.md_5.bungee.api.chat.BaseComponent; // Spigot
@@ -17,7 +17,7 @@ index 5a39cd5e84794764ec7a4a2e85074b183d80cada..3270084cca70e477b89549bf6dc94c0a
  import puregero.multipaper.permissions.MultiPaperPermissions;
  
  import javax.annotation.Nullable; // Paper
-@@ -1527,6 +1529,7 @@ public final class CraftServer implements Server {
+@@ -1546,6 +1548,7 @@ public final class CraftServer implements Server {
              return;
          }
          this.worlds.put(world.getName().toLowerCase(Locale.ROOT), world);

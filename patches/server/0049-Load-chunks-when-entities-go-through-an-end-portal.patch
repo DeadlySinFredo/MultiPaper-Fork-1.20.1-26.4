@@ -5,18 +5,18 @@ Subject: [PATCH] Load chunks when entities go through an end portal
 
 
 diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
-index 856812abf4fafbf52dd29b27e983e6982e95ea35..0ebea349e29f19f1c6b77eb6f3aa53e224a58626 100644
+index 666d8188d826e57e074b1961a2a693c7b28eec67..830a90e5a5ce03310a430c2d91a6eea3ab30ceec 100644
 --- a/src/main/java/net/minecraft/world/entity/Entity.java
 +++ b/src/main/java/net/minecraft/world/entity/Entity.java
-@@ -3932,6 +3932,11 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
-                 Entity entity = this.getType().create(worldserver);
+@@ -3974,6 +3974,11 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+                 Entity entity2 = worldserver1.dimension() == worldserver.dimension() ? this : this.getType().create(worldserver1);
  
-                 if (entity != null) {
+                 if (entity2 != null) {
 +                    // MultiPaper start - Load chunk fully for portals
-+                    BlockPos pos = new BlockPos((int) position.x, (int) position.y, (int) position.z);
-+                    worldserver.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(pos), 1, pos);
-+                    worldserver.getChunkAt(pos);
++                    BlockPos multipaperPortalPos = BlockPos.containing(teleportTarget.pos());
++                    worldserver1.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(multipaperPortalPos), 1, multipaperPortalPos);
++                    worldserver1.getChunkAt(multipaperPortalPos);
 +                    // MultiPaper end - Load chunk fully for portals
-                     entity.restoreFrom(this);
-                     entity.moveTo(position.x, position.y, position.z, yaw, pitch); // Paper - EntityPortalExitEvent
-                     entity.setDeltaMovement(velocity); // Paper - EntityPortalExitEvent
+                     if (this != entity2) {
+                         // Paper start - Fix item duplication and teleport issues
+                         if (this instanceof Leashable leashable) {

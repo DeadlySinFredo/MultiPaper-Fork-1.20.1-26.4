@@ -5,7 +5,7 @@ Subject: [PATCH] Add MultiPaper API
 
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftChunk.java b/src/main/java/org/bukkit/craftbukkit/CraftChunk.java
-index 92f1ea81b5e90529905d9c508aca18c31443ff6a..7819084408fb9ec4d7b30caae430e1d905a80437 100644
+index 45e262308aebafa377a2353661acdd122933b99e..5c96ff5f7d0cc38a1a1f56a9ab47fca5bc1ccfb1 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftChunk.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftChunk.java
 @@ -51,6 +51,7 @@ import org.bukkit.generator.structure.GeneratedStructure;
@@ -16,7 +16,7 @@ index 92f1ea81b5e90529905d9c508aca18c31443ff6a..7819084408fb9ec4d7b30caae430e1d9
  
  public class CraftChunk implements Chunk {
      private final ServerLevel worldServer;
-@@ -211,6 +212,20 @@ public class CraftChunk implements Chunk {
+@@ -213,6 +214,20 @@ public class CraftChunk implements Chunk {
          return this.getWorld().unloadChunk(this.getX(), this.getZ(), save);
      }
  
@@ -38,10 +38,10 @@ index 92f1ea81b5e90529905d9c508aca18c31443ff6a..7819084408fb9ec4d7b30caae430e1d9
      public boolean isForceLoaded() {
          return this.getWorld().isChunkForceLoaded(this.getX(), this.getZ());
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 3270084cca70e477b89549bf6dc94c0ac289f66c..e55c82a6a2ab64360c89405e49d4f51b2ee557da 100644
+index 73976e57e30b41a1c336203c2f62e0d06ca9816f..baed3460c61fd3c73c74f529a26c012f88fc3f32 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -254,13 +254,16 @@ import org.bukkit.scoreboard.Criteria;
+@@ -255,13 +255,16 @@ import org.bukkit.scoreboard.Criteria;
  import org.bukkit.structure.StructureManager;
  import org.bukkit.util.StringUtil;
  import org.bukkit.util.permissions.DefaultPermissions;
@@ -58,7 +58,7 @@ index 3270084cca70e477b89549bf6dc94c0ac289f66c..e55c82a6a2ab64360c89405e49d4f51b
  import puregero.multipaper.externalserverprotocol.SubscribeToWorldPacket;
  import puregero.multipaper.permissions.MultiPaperPermissions;
  
-@@ -292,6 +295,7 @@ public final class CraftServer implements Server {
+@@ -293,6 +296,7 @@ public final class CraftServer implements Server {
      private final PlayerMetadataStore playerMetadata = new PlayerMetadataStore();
      private final WorldMetadataStore worldMetadata = new WorldMetadataStore();
      private final Object2IntOpenHashMap<SpawnCategory> spawnCategoryLimit = new Object2IntOpenHashMap<>();
@@ -66,7 +66,7 @@ index 3270084cca70e477b89549bf6dc94c0ac289f66c..e55c82a6a2ab64360c89405e49d4f51b
      private File container;
      private WarningState warningState = WarningState.DEFAULT;
      public ApiVersion minimumAPI;
-@@ -960,6 +964,18 @@ public final class CraftServer implements Server {
+@@ -975,6 +979,18 @@ public final class CraftServer implements Server {
          return this.servicesManager;
      }
  
@@ -86,10 +86,10 @@ index 3270084cca70e477b89549bf6dc94c0ac289f66c..e55c82a6a2ab64360c89405e49d4f51b
      public List<World> getWorlds() {
          return new ArrayList<World>(this.worlds.values());
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index 4b7e4e86c39780196ec7921f35c0757bd02e9a0b..d0048221cd7c8c0c349a11b1ac27085ef14adb5c 100644
+index f164f21982177bfb0f99c1a852fc602c303335c7..40ec81d78a30f29de0d49c0fdd7fe3e35013c43b 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-@@ -589,6 +589,20 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -576,6 +576,20 @@ public class CraftWorld extends CraftRegionAccessor implements World {
          return this.isChunkLoaded(x, z);
      }
  
@@ -144,10 +144,10 @@ index ac11f18690434922179b61ffcc3036dea025b0cb..2b289fbf6ca58a5ea1e4511c533f4fa0
      public boolean isEmpty() {
          return this.getNMS().isAir();
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-index 0ed18542fd8e2a992dc56a5f421eaa840e0af193..e5af50e1908c4505811ec54bdea4bc91596a278b 100644
+index 770606c4462d85d116f6d0bf91192dc49f438d0f..4aed801dde6ab7a753ebf3d12f7d3c62d711e402 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-@@ -55,6 +55,7 @@ import org.bukkit.plugin.Plugin;
+@@ -57,6 +57,7 @@ import org.bukkit.plugin.Plugin;
  import org.bukkit.util.BoundingBox;
  import org.bukkit.util.NumberConversions;
  import org.bukkit.util.Vector;
@@ -155,7 +155,7 @@ index 0ed18542fd8e2a992dc56a5f421eaa840e0af193..e5af50e1908c4505811ec54bdea4bc91
  
  import net.md_5.bungee.api.chat.BaseComponent; // Spigot
  
-@@ -334,6 +335,20 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
+@@ -335,6 +336,20 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
          return this.entity.getId();
      }
  
@@ -177,10 +177,10 @@ index 0ed18542fd8e2a992dc56a5f421eaa840e0af193..e5af50e1908c4505811ec54bdea4bc91
      public int getFireTicks() {
          return this.entity.getRemainingFireTicks();
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index 400dd87faeaf52fff58cf9f529266161b2e0750f..5c842d6963d705e836b20d72de6a304e5b79130a 100644
+index bb41d66a689599b25dad91b770892a65f5ddbc86..ebd43ecf032c95f4430768dc7bc20b43b175109d 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-@@ -190,13 +190,18 @@ import org.bukkit.scoreboard.Scoreboard;
+@@ -192,13 +192,18 @@ import org.bukkit.scoreboard.Scoreboard;
  import org.jetbrains.annotations.NotNull;
  
  import net.md_5.bungee.api.chat.BaseComponent; // Spigot
@@ -199,7 +199,7 @@ index 400dd87faeaf52fff58cf9f529266161b2e0750f..5c842d6963d705e836b20d72de6a304e
      private final ConversationTracker conversationTracker = new ConversationTracker();
      private final Set<String> channels = new HashSet<String>();
      private final Map<UUID, Set<WeakReference<Plugin>>> invertedVisibilityEntities = new HashMap<>();
-@@ -363,6 +368,16 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -367,6 +372,16 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          if (getHandle().connection == null) return null;
          return getHandle().connection.connection.virtualHost;
      }
@@ -216,7 +216,7 @@ index 400dd87faeaf52fff58cf9f529266161b2e0750f..5c842d6963d705e836b20d72de6a304e
      // Paper end
  
      @Override
-@@ -1594,6 +1609,60 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -1610,6 +1625,60 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          }
      }
  
@@ -277,7 +277,7 @@ index 400dd87faeaf52fff58cf9f529266161b2e0750f..5c842d6963d705e836b20d72de6a304e
      @Override
      public Location getBedLocation() {
          Preconditions.checkState(this.isSleeping(), "Not sleeping");
-@@ -2370,6 +2439,13 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2391,6 +2460,13 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
                  handle.keepLevel = data.getBoolean("keepLevel");
              }
          }
@@ -291,7 +291,7 @@ index 400dd87faeaf52fff58cf9f529266161b2e0750f..5c842d6963d705e836b20d72de6a304e
      }
  
      public void setExtraData(CompoundTag nbttagcompound) {
-@@ -2399,6 +2475,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2420,6 +2496,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          paper.putLong("LastLogin", handle.loginTime);
          paper.putLong("LastSeen", System.currentTimeMillis());
          // Paper end

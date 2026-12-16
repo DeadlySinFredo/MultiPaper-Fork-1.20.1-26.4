@@ -18,7 +18,7 @@ index 82db269d5fcb304cc3e38c14adced776303ad633..6c74645f6ee61144d95d223bcc92d5fd
                  metrics.addCustomChart(new Metrics.SimplePie("purpur_version", () -> (org.bukkit.craftbukkit.Main.class.getPackage().getImplementationVersion() != null) ? org.bukkit.craftbukkit.Main.class.getPackage().getImplementationVersion() : "unknown")); // Purpur
                  metrics.addCustomChart(new Metrics.SimplePie("multipaper_version", () -> (CraftServer.class.getPackage().getImplementationVersion() != null) ? CraftServer.class.getPackage().getImplementationVersion() : "unknown")); // MultiPaper
 diff --git a/src/main/java/net/minecraft/network/Connection.java b/src/main/java/net/minecraft/network/Connection.java
-index 3b66ecc4f110d0f2dc0ef6c560801296d7e0be64..0972291b2c70da6debd87bac740406a6e25dcf9b 100644
+index 56e47c5709c765943407d2065b25bd512d1f9388..947ec76121ba02099f67c403628d1ba33d65aaf4 100644
 --- a/src/main/java/net/minecraft/network/Connection.java
 +++ b/src/main/java/net/minecraft/network/Connection.java
 @@ -67,6 +67,8 @@ import org.slf4j.Logger;
@@ -30,7 +30,7 @@ index 3b66ecc4f110d0f2dc0ef6c560801296d7e0be64..0972291b2c70da6debd87bac740406a6
  public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
  
      private static final float AVERAGE_PACKETS_SMOOTHING = 0.75F;
-@@ -681,6 +683,9 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
+@@ -693,6 +695,9 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
          this.preparing = false;
          this.clearPacketQueue(); // Paper - Optimize network
          // Spigot End
@@ -38,10 +38,10 @@ index 3b66ecc4f110d0f2dc0ef6c560801296d7e0be64..0972291b2c70da6debd87bac740406a6
 +            MultiPaper.sendPlayerDisconnect(getPlayer()); // MultiPaper
 +        }
          if (this.channel == null) {
-             this.delayedDisconnect = disconnectReason;
+             this.delayedDisconnect = disconnectionInfo;
          }
 diff --git a/src/main/java/net/minecraft/network/FriendlyByteBuf.java b/src/main/java/net/minecraft/network/FriendlyByteBuf.java
-index aafeb9c61ddba6a8671f0238eda47b227619f1af..20cbec64788240f1310307f274d4b6f27b02de38 100644
+index 0cd6a50837efce87ca052a0e1e24db2b75761196..abc681e51a110c0598ed719bc56026df2c60ed6a 100644
 --- a/src/main/java/net/minecraft/network/FriendlyByteBuf.java
 +++ b/src/main/java/net/minecraft/network/FriendlyByteBuf.java
 @@ -80,6 +80,7 @@ public class FriendlyByteBuf extends ByteBuf {
@@ -68,10 +68,10 @@ index aafeb9c61ddba6a8671f0238eda47b227619f1af..20cbec64788240f1310307f274d4b6f2
  
      @Nullable
 diff --git a/src/main/java/net/minecraft/server/MinecraftServer.java b/src/main/java/net/minecraft/server/MinecraftServer.java
-index 1bbb18ce38c01455db12e7fa6064e6f28520402c..91cb04b2c5b14bae68dbea3d8b62b495f70e60d2 100644
+index b9c2aafab8730ed949b851abe37a821776b1fb14..c193035beb4fe8501e83a3a0636364bff82b2107 100644
 --- a/src/main/java/net/minecraft/server/MinecraftServer.java
 +++ b/src/main/java/net/minecraft/server/MinecraftServer.java
-@@ -1610,6 +1610,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1646,6 +1646,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              this.status = this.buildServerStatus();
          }
  
@@ -81,7 +81,7 @@ index 1bbb18ce38c01455db12e7fa6064e6f28520402c..91cb04b2c5b14bae68dbea3d8b62b495
          // Paper start - Incremental chunk and player saving
          int playerSaveInterval = io.papermc.paper.configuration.GlobalConfiguration.get().playerAutoSave.rate;
 diff --git a/src/main/java/net/minecraft/server/level/ServerEntity.java b/src/main/java/net/minecraft/server/level/ServerEntity.java
-index 6542c67e753245cd131de872c28862f83e7ff2f3..be0ff864f77768122dcf8588787fd00540f0fdeb 100644
+index dfd09004063a8d8d93357633c8d23b6acff67b73..12f6dc52ed4f091055561a0e49b2d39c95653c82 100644
 --- a/src/main/java/net/minecraft/server/level/ServerEntity.java
 +++ b/src/main/java/net/minecraft/server/level/ServerEntity.java
 @@ -50,6 +50,7 @@ import net.minecraft.server.network.ServerPlayerConnection;
@@ -92,7 +92,7 @@ index 6542c67e753245cd131de872c28862f83e7ff2f3..be0ff864f77768122dcf8588787fd005
  // CraftBukkit end
  
  public class ServerEntity {
-@@ -412,7 +413,7 @@ public class ServerEntity {
+@@ -435,7 +436,7 @@ public class ServerEntity {
  
      private void broadcastAndSend(Packet<?> packet) {
          this.broadcast.accept(packet);
@@ -102,7 +102,7 @@ index 6542c67e753245cd131de872c28862f83e7ff2f3..be0ff864f77768122dcf8588787fd005
          }
  
 diff --git a/src/main/java/net/minecraft/server/level/ServerPlayer.java b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-index 4a29e90ff2a0fe9c5be094400d79ab89e61c437d..90977d0ce1c79c8561610ecd3902dab2a83b0e84 100644
+index 4f72ce384f4c0dbae98effa89aed5c3bb802e635..4e8ddb679ec22e76512a0c3caf9928e932b4ad17 100644
 --- a/src/main/java/net/minecraft/server/level/ServerPlayer.java
 +++ b/src/main/java/net/minecraft/server/level/ServerPlayer.java
 @@ -8,6 +8,7 @@ import com.mojang.serialization.DataResult;
@@ -113,7 +113,7 @@ index 4a29e90ff2a0fe9c5be094400d79ab89e61c437d..90977d0ce1c79c8561610ecd3902dab2
  import java.util.Collection;
  import java.util.Iterator;
  import java.util.List;
-@@ -194,6 +195,12 @@ import org.bukkit.event.player.PlayerTeleportEvent;
+@@ -198,6 +199,12 @@ import org.bukkit.event.player.PlayerTeleportEvent;
  import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
  import org.bukkit.event.player.PlayerToggleSneakEvent;
  import org.bukkit.inventory.MainHand;
@@ -125,17 +125,17 @@ index 4a29e90ff2a0fe9c5be094400d79ab89e61c437d..90977d0ce1c79c8561610ecd3902dab2
 +import puregero.multipaper.externalserverprotocol.PlayerRemovePacket;
  // CraftBukkit end
  
- public class ServerPlayer extends Player {
-@@ -257,6 +264,8 @@ public class ServerPlayer extends Player {
-     public WardenSpawnTracker wardenSpawnTracker;
+ public class ServerPlayer extends net.minecraft.world.entity.player.Player implements ca.spottedleaf.moonrise.patches.chunk_system.player.ChunkSystemServerPlayer { // Paper - rewrite chunk system
+@@ -262,6 +269,8 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
      @Nullable
      private BlockPos raidOmenPosition;
+     private Vec3 lastKnownClientMovement;
 +    public boolean hasRegisteredOnMaster = false; // MultiPaper
 +    public boolean didMultiPaperJoin = false; // MultiPaper
      public final ContainerSynchronizer containerSynchronizer;
      private final ContainerListener containerListener;
      @Nullable
-@@ -265,7 +274,7 @@ public class ServerPlayer extends Player {
+@@ -270,7 +279,7 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
      public final Object object;
      private int containerCounter;
      public boolean wonGame;
@@ -144,35 +144,35 @@ index 4a29e90ff2a0fe9c5be094400d79ab89e61c437d..90977d0ce1c79c8561610ecd3902dab2
      public long loginTime; // Paper - Replace OfflinePlayer#getLastPlayed
      public int patrolSpawnDelay; // Paper - Pillager patrol spawn settings and per player options
      // Paper start - cancellable death event
-@@ -1392,6 +1401,26 @@ public class ServerPlayer extends Player {
-             }
-             // Paper end - Reset shield blocking on dimension change
- 
-+            // MultiPaper start
-+            ServerLevel destination = worldserver;
-+            List<ExternalServerConnection> serversToCreatePlayerOn = new ArrayList<>();
-+            MultiPaper.forEachExternalServer(externalServer -> {
-+                if (externalServer.getConnection() != null && externalServer.getConnection().isOpen()) {
-+                    boolean subscribedToSoruce = externalServer.getConnection().subscribedWorlds.contains(worldserver1.getWorld().getName());
-+                    boolean subscribedToDestination = externalServer.getConnection().subscribedWorlds.contains(destination.getWorld().getName());
+@@ -1456,6 +1465,26 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
+                     this.stopUsingItem();
+                 }
+                 // Paper end - Reset shield blocking on dimension change
 +
-+                    if (subscribedToSoruce && subscribedToDestination) {
-+                        externalServer.getConnection().send(new PlayerChangeDimensionPacket(this, false));
-+                    } else if (subscribedToDestination) {
-+                        serversToCreatePlayerOn.add(externalServer.getConnection());
-+                    } else if (subscribedToSoruce) {
-+                        externalServer.getConnection().send(new PlayerRemovePacket(this));
++                // MultiPaper start
++                ServerLevel destination = worldserver;
++                List<ExternalServerConnection> serversToCreatePlayerOn = new ArrayList<>();
++                MultiPaper.forEachExternalServer(externalServer -> {
++                    if (externalServer.getConnection() != null && externalServer.getConnection().isOpen()) {
++                        boolean subscribedToSoruce = externalServer.getConnection().subscribedWorlds.contains(worldserver1.getWorld().getName());
++                        boolean subscribedToDestination = externalServer.getConnection().subscribedWorlds.contains(destination.getWorld().getName());
++
++                        if (subscribedToSoruce && subscribedToDestination) {
++                            externalServer.getConnection().send(new PlayerChangeDimensionPacket(this, false));
++                        } else if (subscribedToDestination) {
++                            serversToCreatePlayerOn.add(externalServer.getConnection());
++                        } else if (subscribedToSoruce) {
++                            externalServer.getConnection().send(new PlayerRemovePacket(this));
++                        }
 +                    }
-+                }
-+            });
-+            PlayerCreatePacket.sendPlayer(this, serversToCreatePlayerOn.toArray(ExternalServerConnection[]::new));
-+            // MultiPaper end
-+
-             return this;
++                });
++                PlayerCreatePacket.sendPlayer(this, serversToCreatePlayerOn.toArray(ExternalServerConnection[]::new));
++                // MultiPaper end
+                 return this;
+             }
          }
-     }
-@@ -2220,6 +2249,8 @@ public class ServerPlayer extends Player {
-                 this.setCamera(this);
+@@ -2265,6 +2294,8 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
+                 }
              }
  
 +            MultiPaper.broadcastPacketToExternalServers(this, new PlayerChangeGamemodePacket(this)); // MultiPaper
@@ -181,29 +181,38 @@ index 4a29e90ff2a0fe9c5be094400d79ab89e61c437d..90977d0ce1c79c8561610ecd3902dab2
              this.updateEffectVisibility();
              return event; // Paper - Expand PlayerGameModeChangeEvent
 diff --git a/src/main/java/net/minecraft/server/network/ServerCommonPacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
-index dcc3cb2c476831d6093928ce0a14424634b100ec..c3134c2f65b830f83910236543d998f9f751f2a2 100644
+index a9d54c80f682d826ad272731bd6477eed0fd44d5..81f03ed8c9cf40e8b338aa94299c7d498a5a63f6 100644
 --- a/src/main/java/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
 +++ b/src/main/java/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
-@@ -407,7 +407,8 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
+@@ -406,7 +406,8 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
  
-         PlayerKickEvent event = new PlayerKickEvent(this.player.getBukkitEntity(), reason, leaveMessage, cause); // Paper - adventure
+         PlayerKickEvent event = new PlayerKickEvent(this.player.getBukkitEntity(), io.papermc.paper.adventure.PaperAdventure.asAdventure(disconnectionInfo.reason()), leaveMessage, cause); // Paper - adventure & kick event causes
  
 -        if (this.cserver.getServer().isRunning()) {
-+        boolean shouldKick = reason != puregero.multipaper.externalserverprotocol.PlayerRemovePacket.EXTERNAL_DISCONNECT_COMPONENT && !(reason == puregero.multipaper.externalserverprotocol.PlayerRemovePacket.LOGGED_IN_FROM_ANOTHER_LOCATION && this.player instanceof puregero.multipaper.ExternalPlayer); // MultiPaper - don't run kick event for external disconnects
++        boolean shouldKick = this.shouldKick(disconnectionInfo.reason()); // MultiPaper
 +        if (this.cserver.getServer().isRunning() && shouldKick) { // MultiPaper
              this.cserver.getPluginManager().callEvent(event);
          }
  
-@@ -420,6 +421,7 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
-         // CraftBukkit end
+@@ -418,9 +419,16 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
+         this.disconnect0(new DisconnectionDetails(io.papermc.paper.adventure.PaperAdventure.asVanilla(event.reason()), disconnectionInfo.report(), disconnectionInfo.bugReportLink()), event.leaveMessage()); // Paper - Adventure & use kick event leave message
+     }
  
++    // MultiPaper start - don't run kick event or send a kick for external disconnects
++    private boolean shouldKick(Component reason) {
++        return reason != puregero.multipaper.externalserverprotocol.PlayerRemovePacket.EXTERNAL_DISCONNECT_COMPONENT && !(reason == puregero.multipaper.externalserverprotocol.PlayerRemovePacket.LOGGED_IN_FROM_ANOTHER_LOCATION && this.player instanceof puregero.multipaper.ExternalPlayer);
++    }
++    // MultiPaper end
++
+     private void disconnect0(DisconnectionDetails disconnectiondetails, @Nullable net.kyori.adventure.text.Component leaveMessage) { // Paper - use kick event leave message
+         // CraftBukkit end
          this.player.quitReason = org.bukkit.event.player.PlayerQuitEvent.QuitReason.KICKED; // Paper - Add API for quit reason
-+        if (shouldKick) // MultiPaper
-         this.connection.send(new ClientboundDisconnectPacket(ichatbasecomponent), PacketSendListener.thenRun(() -> {
-             this.connection.disconnect(ichatbasecomponent);
++        if (this.shouldKick(disconnectiondetails.reason())) // MultiPaper
+         this.connection.send(new ClientboundDisconnectPacket(disconnectiondetails.reason()), PacketSendListener.thenRun(() -> {
+             this.connection.disconnect(disconnectiondetails);
          }));
 diff --git a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 64f5d5ed295fd4bddb2d27f6fefcdf36c29d3254..53c9e5eaba31404e4c1d717c893bd0d99795133b 100644
+index fd22a6709c7ffd828fbab5b8723f2b723af92f3d..996ec10fa6a91e2e07eb29dbb3747acb816e4324 100644
 --- a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -29,6 +29,8 @@ import java.util.function.Consumer;
@@ -241,7 +250,7 @@ index 64f5d5ed295fd4bddb2d27f6fefcdf36c29d3254..53c9e5eaba31404e4c1d717c893bd0d9
  // CraftBukkit end
  
  public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl implements ServerGamePacketListener, ServerPlayerConnection, TickablePacketListener {
-@@ -2169,7 +2172,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -2184,7 +2187,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
          this.player.disconnect();
          // Paper start - Adventure
          quitMessage = quitMessage == null ? this.server.getPlayerList().remove(this.player) : this.server.getPlayerList().remove(this.player, quitMessage); // Paper - pass in quitMessage to fix kick message not being used
@@ -251,7 +260,7 @@ index 64f5d5ed295fd4bddb2d27f6fefcdf36c29d3254..53c9e5eaba31404e4c1d717c893bd0d9
              // Paper end
          }
 diff --git a/src/main/java/net/minecraft/server/players/PlayerList.java b/src/main/java/net/minecraft/server/players/PlayerList.java
-index b863f6fe65c796a1d3102cc3eddb5d6c5becd3ac..f78c19063bb8a12e71ce55dd85767060969bd669 100644
+index 33b7f0f14c826e9baa8b562a852cd4d46882622c..22aa1e9cce4e5aba7f20943316010873736c8051 100644
 --- a/src/main/java/net/minecraft/server/players/PlayerList.java
 +++ b/src/main/java/net/minecraft/server/players/PlayerList.java
 @@ -13,6 +13,7 @@ import java.net.SocketAddress;
@@ -305,10 +314,10 @@ index b863f6fe65c796a1d3102cc3eddb5d6c5becd3ac..f78c19063bb8a12e71ce55dd85767060
          Optional<CompoundTag> optional = this.load(player); // CraftBukkit - decompile error
          ResourceKey<Level> resourcekey = null; // Paper
          // CraftBukkit start - Better rename detection
-@@ -610,10 +633,10 @@ public abstract class PlayerList {
+@@ -604,10 +627,10 @@ public abstract class PlayerList {
          }
  
-         PlayerQuitEvent playerQuitEvent = new PlayerQuitEvent(entityplayer.getBukkitEntity(), net.kyori.adventure.text.Component.translatable("multiplayer.player.left", net.kyori.adventure.text.format.NamedTextColor.YELLOW, io.papermc.paper.configuration.GlobalConfiguration.get().messages.useDisplayNameInQuitMessage ? entityplayer.getBukkitEntity().displayName() : io.papermc.paper.adventure.PaperAdventure.asAdventure(entityplayer.getDisplayName())), entityplayer.quitReason); // Paper - Adventure & Add API for quit reason
+         PlayerQuitEvent playerQuitEvent = new PlayerQuitEvent(entityplayer.getBukkitEntity(), leaveMessage, entityplayer.quitReason); // Paper - Adventure & Add API for quit reason
 -        this.cserver.getPluginManager().callEvent(playerQuitEvent);
 +        if (MultiPaper.isRealPlayer(entityplayer)) this.cserver.getPluginManager().callEvent(playerQuitEvent); // MultiPaper - don't run for external players
          entityplayer.getBukkitEntity().disconnect(playerQuitEvent.getQuitMessage());
@@ -318,7 +327,7 @@ index b863f6fe65c796a1d3102cc3eddb5d6c5becd3ac..f78c19063bb8a12e71ce55dd85767060
          // CraftBukkit end
  
          // Paper start - Configurable player collision; Remove from collideRule team if needed
-@@ -689,6 +712,9 @@ public abstract class PlayerList {
+@@ -683,6 +706,9 @@ public abstract class PlayerList {
          this.cserver.getScoreboardManager().removePlayer(entityplayer.getBukkitEntity());
          // CraftBukkit end
  
@@ -328,29 +337,28 @@ index b863f6fe65c796a1d3102cc3eddb5d6c5becd3ac..f78c19063bb8a12e71ce55dd85767060
          return playerQuitEvent.quitMessage(); // Paper - Adventure
      }
  
-@@ -820,6 +846,12 @@ public abstract class PlayerList {
+@@ -808,6 +834,12 @@ public abstract class PlayerList {
+     }
  
-     public ServerPlayer respawn(ServerPlayer entityplayer, ServerLevel worldserver, boolean flag, Location location, boolean avoidSuffocation, RespawnReason reason, org.bukkit.event.player.PlayerRespawnEvent.RespawnFlag...respawnFlags) {
-         // Paper end - Expand PlayerRespawnEvent
-+        // Multipaper start
+     public ServerPlayer respawn(ServerPlayer entityplayer, boolean flag, Entity.RemovalReason entity_removalreason, RespawnReason reason, Location location) {
++        // MultiPaper start
 +        if (MultiPaper.isExternalPlayer(entityplayer)) {
-+            ((ExternalPlayer) entityplayer).externalServerConnection.send(new PlayerRespawnPacket(entityplayer, worldserver, flag, location, avoidSuffocation, respawnFlags));
++            ((ExternalPlayer) entityplayer).externalServerConnection.send(new PlayerRespawnPacket(entityplayer, flag, entity_removalreason, reason, location));
 +            return entityplayer;
 +        }
 +        // MultiPaper end
          entityplayer.stopRiding(); // CraftBukkit
          this.players.remove(entityplayer);
          this.playersByName.remove(entityplayer.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
-@@ -1000,6 +1032,26 @@ public abstract class PlayerList {
-         // Paper end - Add PlayerPostRespawnEvent
+@@ -943,6 +975,25 @@ public abstract class PlayerList {
  
          // CraftBukkit end
-+
+ 
 +        // MultiPaper start
 +        List<ExternalServerConnection> serversToCreatePlayerOn = new ArrayList<>();
 +        MultiPaper.forEachExternalServer(externalServer -> {
 +            if (externalServer.getConnection() != null && externalServer.getConnection().isOpen()) {
-+                boolean subscribedToSoruce = externalServer.getConnection().subscribedWorlds.contains(fromWorld.getName());
++                boolean subscribedToSoruce = externalServer.getConnection().subscribedWorlds.contains(fromWorld.getWorld().getName());
 +                boolean subscribedToDestination = externalServer.getConnection().subscribedWorlds.contains(worldserver1.getWorld().getName());
 +
 +                if (subscribedToSoruce && subscribedToDestination) {
@@ -368,7 +376,7 @@ index b863f6fe65c796a1d3102cc3eddb5d6c5becd3ac..f78c19063bb8a12e71ce55dd85767060
          return entityplayer1;
      }
  
-@@ -1016,6 +1068,20 @@ public abstract class PlayerList {
+@@ -979,6 +1030,20 @@ public abstract class PlayerList {
          this.sendPlayerPermissionLevel(player, i, recalculatePermissions); // Paper - avoid recalculating permissions if possible
      }
  
@@ -975,16 +983,17 @@ index 0000000000000000000000000000000000000000..d5853995ed4774799475e5f1c156d581
 +}
 diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerRespawnPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerRespawnPacket.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..731fab04494c154d9bb47de73946ea586622b592
+index 0000000000000000000000000000000000000000..235a4525aef96851143954bf149ee998fd77cbb7
 --- /dev/null
 +++ b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerRespawnPacket.java
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,83 @@
 +package puregero.multipaper.externalserverprotocol;
 +
 +import net.minecraft.network.FriendlyByteBuf;
 +import net.minecraft.server.MinecraftServer;
 +import net.minecraft.server.level.ServerLevel;
 +import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.entity.Entity;
 +import org.bukkit.Bukkit;
 +import org.bukkit.Location;
 +import org.bukkit.craftbukkit.CraftWorld;
@@ -992,76 +1001,72 @@ index 0000000000000000000000000000000000000000..731fab04494c154d9bb47de73946ea58
 +import puregero.multipaper.ExternalServerConnection;
 +import puregero.multipaper.MultiPaper;
 +
++import javax.annotation.Nullable;
 +import java.util.UUID;
 +
++/** Respawns a player on the server that owns it (1.21: the owner works out the respawn position itself). */
 +public class PlayerRespawnPacket extends ExternalServerPacket {
 +
 +    private final UUID uuid;
-+    private final String world;
 +    private final boolean alive;
++    private final Entity.RemovalReason removalReason;
++    private final PlayerRespawnEvent.RespawnReason reason;
++    private final @Nullable String world;
 +    private final double x;
 +    private final double y;
 +    private final double z;
 +    private final float yaw;
 +    private final float pitch;
-+    private final boolean avoidSuffocation;
-+    private final PlayerRespawnEvent.RespawnFlag[] respawnFlags;
 +
-+    public PlayerRespawnPacket(ServerPlayer player, ServerLevel worldserver, boolean alive, Location location, boolean avoidSuffocation, PlayerRespawnEvent.RespawnFlag[] respawnFlags) {
++    public PlayerRespawnPacket(ServerPlayer player, boolean alive, Entity.RemovalReason removalReason, PlayerRespawnEvent.RespawnReason reason, @Nullable Location location) {
 +        this.uuid = player.getUUID();
-+        this.world = worldserver.convertable.getLevelId();
 +        this.alive = alive;
-+        this.x = location.getX();
-+        this.y = location.getY();
-+        this.z = location.getZ();
-+        this.yaw = location.getYaw();
-+        this.pitch = location.getPitch();
-+        this.avoidSuffocation = avoidSuffocation;
-+        this.respawnFlags = respawnFlags;
++        this.removalReason = removalReason;
++        this.reason = reason;
++        ServerLevel level = location == null || location.getWorld() == null ? null : ((CraftWorld) location.getWorld()).getHandle();
++        this.world = level == null ? null : level.convertable.getLevelId();
++        this.x = location == null ? 0 : location.getX();
++        this.y = location == null ? 0 : location.getY();
++        this.z = location == null ? 0 : location.getZ();
++        this.yaw = location == null ? 0 : location.getYaw();
++        this.pitch = location == null ? 0 : location.getPitch();
 +    }
 +
 +    public PlayerRespawnPacket(FriendlyByteBuf in) {
 +        uuid = in.readUUID();
-+        world = in.readUtf();
 +        alive = in.readBoolean();
++        removalReason = Entity.RemovalReason.valueOf(in.readUtf());
++        reason = PlayerRespawnEvent.RespawnReason.valueOf(in.readUtf());
++        world = in.readBoolean() ? in.readUtf() : null;
 +        x = in.readDouble();
 +        y = in.readDouble();
 +        z = in.readDouble();
 +        yaw = in.readFloat();
 +        pitch = in.readFloat();
-+        avoidSuffocation = in.readBoolean();
-+
-+        respawnFlags = new PlayerRespawnEvent.RespawnFlag[in.readInt()];
-+        for (int i = 0; i < respawnFlags.length; i++) {
-+            respawnFlags[i] = PlayerRespawnEvent.RespawnFlag.valueOf(in.readUtf());
-+        }
 +    }
 +
 +    @Override
 +    public void write(FriendlyByteBuf out) {
 +        out.writeUUID(uuid);
-+        out.writeUtf(world);
 +        out.writeBoolean(alive);
++        out.writeUtf(removalReason.name());
++        out.writeUtf(reason.name());
++        out.writeBoolean(world != null);
++        if (world != null) out.writeUtf(world);
 +        out.writeDouble(x);
 +        out.writeDouble(y);
 +        out.writeDouble(z);
 +        out.writeFloat(yaw);
 +        out.writeFloat(pitch);
-+        out.writeBoolean(avoidSuffocation);
-+
-+        out.writeInt(respawnFlags.length);
-+        for (PlayerRespawnEvent.RespawnFlag flag : respawnFlags) {
-+            out.writeUtf(flag.name());
-+        }
 +    }
 +
 +    @Override
 +    public void handle(ExternalServerConnection connection) {
 +        MultiPaper.runSync(() -> {
-+            ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
 +            ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
-+
-+            level.getServer().getPlayerList().respawn(player, level, alive, new Location(level.getWorld(), x, y, z, yaw, pitch), avoidSuffocation, PlayerRespawnEvent.RespawnReason.DEATH, respawnFlags);
++            if (player == null) return;
++            Location location = world == null ? null : new Location(Bukkit.getWorld(world), x, y, z, yaw, pitch);
++            MinecraftServer.getServer().getPlayerList().respawn(player, alive, removalReason, reason, location);
 +        });
 +    }
 +}

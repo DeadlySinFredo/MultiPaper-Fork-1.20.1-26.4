@@ -6,10 +6,10 @@ Subject: [PATCH] Broadcast block change when right-clicking a block to ensure
 
 
 diff --git a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 8f38235397fa16f00a21cb3165990089ed5a47bf..a23d667e23e1b0eb189233f08b9d918a13d3b7b1 100644
+index 73d44bc89747cf095f30fe02acddba072da09aa0..d45c96e1a41e8507473c4398c10e3701ccdd0593 100644
 --- a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -2044,6 +2044,11 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -2054,6 +2054,11 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
  
                      this.player.connection.send(new ClientboundBlockUpdatePacket(worldserver, blockposition));
                      this.player.connection.send(new ClientboundBlockUpdatePacket(worldserver, blockposition.relative(enumdirection)));

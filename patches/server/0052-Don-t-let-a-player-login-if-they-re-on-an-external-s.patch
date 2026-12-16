@@ -5,10 +5,10 @@ Subject: [PATCH] Don't let a player login if they're on an external server
 
 
 diff --git a/src/main/java/net/minecraft/server/players/PlayerList.java b/src/main/java/net/minecraft/server/players/PlayerList.java
-index 53a3bcfed2fe668539da6d1e319b1b79b15dec90..85917637ecf93353c160901d1901618f4ec91c4e 100644
+index 08365876e31b14d6fd0cc49c2a8817f59305c172..5bfaeff30df602c1db6a80e625208c577e06992a 100644
 --- a/src/main/java/net/minecraft/server/players/PlayerList.java
 +++ b/src/main/java/net/minecraft/server/players/PlayerList.java
-@@ -731,6 +731,12 @@ public abstract class PlayerList {
+@@ -725,6 +725,12 @@ public abstract class PlayerList {
          for (int i = 0; i < this.players.size(); ++i) {
              entityplayer = (ServerPlayer) this.players.get(i);
              if (entityplayer.getUUID().equals(uuid) || (io.papermc.paper.configuration.GlobalConfiguration.get().proxies.isProxyOnlineMode() && entityplayer.getGameProfile().getName().equalsIgnoreCase(gameprofile.getName()))) { // Paper - validate usernames

@@ -20,7 +20,7 @@ index 8a0ee9564fc36a2badf1357f7e6c47b5f1500f6c..801533912a8731d3d9c077b3391d43cc
          this.action = type;
          this.usingSecondaryAction = playerSneaking;
 diff --git a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 749c777a5c2fe53004d57f1937f8d554f7dafc6f..3474255a23c55398bd856a59c286896ecb7bae9a 100644
+index 9aec8c4a9f435ab54fc59999676b9c42bf41b73c..e943d67e5ceff61dd52ba591ac07e4cb72466e74 100644
 --- a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -251,6 +251,7 @@ import org.bukkit.inventory.SmithingInventory;
@@ -31,7 +31,7 @@ index 749c777a5c2fe53004d57f1937f8d554f7dafc6f..3474255a23c55398bd856a59c286896e
  import puregero.multipaper.MultiPaperInventoryHandler;
  import puregero.multipaper.MultiPaperPlayerHandler;
  import puregero.multipaper.externalserverprotocol.PlayerActionPacket;
-@@ -2849,6 +2850,8 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+@@ -2876,6 +2877,8 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
          this.player.resetLastActionTime();
          this.player.setShiftKeyDown(packet.isUsingSecondaryAction());
          if (entity != null) {
@@ -41,25 +41,18 @@ index 749c777a5c2fe53004d57f1937f8d554f7dafc6f..3474255a23c55398bd856a59c286896e
                  return;
              }
 diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
-index df2d69e4e087ca60f6bb1d8f4665b7fe8b7257d2..3007e4f39bdec0f0960d9238bb9a1b5334e3e277 100644
+index 342f04a80d37c7b8c330fa9845b3a60c358088b2..3e1ba7dc810b11a730e1e62411be15b552358de9 100644
 --- a/src/main/java/net/minecraft/world/entity/Entity.java
 +++ b/src/main/java/net/minecraft/world/entity/Entity.java
-@@ -6,12 +6,14 @@ import com.google.common.collect.Lists;
- import com.google.common.collect.Sets;
- import com.google.common.collect.UnmodifiableIterator;
- import com.mojang.logging.LogUtils;
-+import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
- import it.unimi.dsi.fastutil.objects.Object2DoubleArrayMap;
- import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
+@@ -16,6 +16,7 @@ import java.util.ArrayList;
  import java.util.Arrays;
- import java.util.Comparator;
  import java.util.HashSet;
  import java.util.Iterator;
 +import java.util.LinkedHashSet;
  import java.util.List;
  import java.util.Locale;
  import java.util.Objects;
-@@ -21,6 +23,7 @@ import java.util.UUID;
+@@ -25,6 +26,7 @@ import java.util.UUID;
  import java.util.concurrent.atomic.AtomicInteger;
  import java.util.function.BiConsumer;
  import java.util.function.Predicate;
@@ -67,16 +60,8 @@ index df2d69e4e087ca60f6bb1d8f4665b7fe8b7257d2..3007e4f39bdec0f0960d9238bb9a1b53
  import java.util.stream.Stream;
  import javax.annotation.Nullable;
  import net.minecraft.BlockUtil;
-@@ -98,6 +101,7 @@ import net.minecraft.world.level.block.*;
- import net.minecraft.world.level.block.state.BlockState;
- import net.minecraft.world.level.block.state.properties.BlockStateProperties;
- import net.minecraft.world.level.border.WorldBorder;
-+import net.minecraft.world.level.chunk.LevelChunk;
- import net.minecraft.world.level.dimension.DimensionType;
- import net.minecraft.world.level.dimension.LevelStem;
- import net.minecraft.world.level.entity.EntityAccess;
-@@ -153,10 +157,14 @@ import org.bukkit.event.entity.EntityPoseChangeEvent;
- import org.bukkit.event.entity.EntityRemoveEvent;
+@@ -165,10 +167,14 @@ import org.bukkit.event.entity.EntityUnleashEvent;
+ import org.bukkit.event.entity.EntityUnleashEvent.UnleashReason;
  import org.bukkit.event.player.PlayerTeleportEvent;
  import org.bukkit.plugin.PluginManager;
 +import puregero.multipaper.ExternalPlayer;
@@ -89,8 +74,8 @@ index df2d69e4e087ca60f6bb1d8f4665b7fe8b7257d2..3007e4f39bdec0f0960d9238bb9a1b53
 +import puregero.multipaper.externalserverprotocol.EntityUpdateWithDependenciesPacket;
  // CraftBukkit end
  
- public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess, CommandSource, ScoreHolder {
-@@ -3067,6 +3075,12 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess, CommandSource, ScoreHolder, ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity, ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerEntity { // Paper - rewrite chunk system // Paper - optimise entity tracker
+@@ -3127,6 +3133,12 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
                  }).forEach((entity2) -> {
                      CriteriaTriggers.START_RIDING_TRIGGER.trigger((ServerPlayer) entity2);
                  });
@@ -103,7 +88,7 @@ index df2d69e4e087ca60f6bb1d8f4665b7fe8b7257d2..3007e4f39bdec0f0960d9238bb9a1b53
                  return true;
              }
          }
-@@ -3099,10 +3113,26 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+@@ -3159,10 +3171,26 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
      public void removeVehicle(boolean suppressCancellation) {
          // Paper end - Force entity dismount during teleportation
          if (this.vehicle != null) {
@@ -131,7 +116,7 @@ index df2d69e4e087ca60f6bb1d8f4665b7fe8b7257d2..3007e4f39bdec0f0960d9238bb9a1b53
  
      }
 diff --git a/src/main/java/net/minecraft/world/entity/player/Player.java b/src/main/java/net/minecraft/world/entity/player/Player.java
-index 38fd2ee0a8e99ef4549ee397bdd38182e5c633fa..c2f7f979fc04304a4c23ce106bc6cb0c5f2c46f2 100644
+index 18413fa5e885d91a6b00e2afc4e08a55897993ce..c44bf876b3e596e00ce8e6f6ca2cebeda6af97b0 100644
 --- a/src/main/java/net/minecraft/world/entity/player/Player.java
 +++ b/src/main/java/net/minecraft/world/entity/player/Player.java
 @@ -126,6 +126,7 @@ import org.bukkit.event.entity.EntityKnockbackEvent;
@@ -142,7 +127,7 @@ index 38fd2ee0a8e99ef4549ee397bdd38182e5c633fa..c2f7f979fc04304a4c23ce106bc6cb0c
  // CraftBukkit end
  
  public abstract class Player extends LivingEntity {
-@@ -670,6 +671,7 @@ public abstract class Player extends LivingEntity {
+@@ -675,6 +676,7 @@ public abstract class Player extends LivingEntity {
      }
  
      private void touch(Entity entity) {

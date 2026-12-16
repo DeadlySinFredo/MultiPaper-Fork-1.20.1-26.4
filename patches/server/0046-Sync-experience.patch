@@ -5,10 +5,10 @@ Subject: [PATCH] Sync experience
 
 
 diff --git a/src/main/java/net/minecraft/server/level/ServerPlayer.java b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-index 5278ad4e9c4e7f28a8949f843f5830af896d75fe..baa1cc365351320c23e3a4cc34ceb55336048b0c 100644
+index ed7571f524313324fe75be95549fcb3a6015ba81..fec7889e3ad48f686b8bee0af96faa860149638a 100644
 --- a/src/main/java/net/minecraft/server/level/ServerPlayer.java
 +++ b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-@@ -196,10 +196,7 @@ import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
+@@ -200,10 +200,7 @@ import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
  import org.bukkit.event.player.PlayerToggleSneakEvent;
  import org.bukkit.inventory.MainHand;
  import puregero.multipaper.*;
@@ -19,8 +19,8 @@ index 5278ad4e9c4e7f28a8949f843f5830af896d75fe..baa1cc365351320c23e3a4cc34ceb553
 +import puregero.multipaper.externalserverprotocol.*;
  // CraftBukkit end
  
- public class ServerPlayer extends Player {
-@@ -755,6 +752,20 @@ public class ServerPlayer extends Player {
+ public class ServerPlayer extends net.minecraft.world.entity.player.Player implements ca.spottedleaf.moonrise.patches.chunk_system.player.ChunkSystemServerPlayer { // Paper - rewrite chunk system
+@@ -745,6 +742,20 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
          this.lastSentExp = -1;
      }
  
@@ -41,7 +41,7 @@ index 5278ad4e9c4e7f28a8949f843f5830af896d75fe..baa1cc365351320c23e3a4cc34ceb553
      public void initMenu(AbstractContainerMenu screenHandler) {
          screenHandler.addSlotListener(this.containerListener);
          screenHandler.setSynchronizer(this.containerSynchronizer);
-@@ -3019,6 +3030,19 @@ public class ServerPlayer extends Player {
+@@ -3093,6 +3104,19 @@ public class ServerPlayer extends net.minecraft.world.entity.player.Player imple
              this.giveExperiencePoints(this.newExp);
          }
          this.keepLevel = false;

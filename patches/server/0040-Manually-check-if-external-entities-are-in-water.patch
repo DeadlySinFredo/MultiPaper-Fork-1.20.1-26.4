@@ -5,10 +5,10 @@ Subject: [PATCH] Manually check if external entities are in water
 
 
 diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
-index 3007e4f39bdec0f0960d9238bb9a1b5334e3e277..856812abf4fafbf52dd29b27e983e6982e95ea35 100644
+index 3e1ba7dc810b11a730e1e62411be15b552358de9..666d8188d826e57e074b1961a2a693c7b28eec67 100644
 --- a/src/main/java/net/minecraft/world/entity/Entity.java
 +++ b/src/main/java/net/minecraft/world/entity/Entity.java
-@@ -1917,6 +1917,82 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+@@ -1925,6 +1925,82 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
      }
  
      public boolean isInWater() {

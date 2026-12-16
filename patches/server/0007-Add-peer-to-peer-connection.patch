@@ -26,10 +26,10 @@ index ead87ad864494358096d59a4dbe2fe2b20e3ae37..82db269d5fcb304cc3e38c14adced776
                  metrics.addCustomChart(new Metrics.DrilldownPie("java_version", () -> {
                      Map<String, Map<String, Integer>> map = new HashMap<>();
 diff --git a/src/main/java/net/minecraft/server/dedicated/DedicatedServer.java b/src/main/java/net/minecraft/server/dedicated/DedicatedServer.java
-index 956df6b435bf04f67f321715cceafd7c1e0165e5..bd57b74af195c38641406efc933782ed203a323f 100644
+index 6e6f4dffceb0032153c5be119303c5809629cfcc..00cae5b73fbe93013f9b88d708ed2399ffe7cc8d 100644
 --- a/src/main/java/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/src/main/java/net/minecraft/server/dedicated/DedicatedServer.java
-@@ -69,6 +69,7 @@ import org.bukkit.craftbukkit.util.TerminalConsoleWriterThread;
+@@ -71,6 +71,7 @@ import org.bukkit.craftbukkit.util.TerminalConsoleWriterThread;
  import org.bukkit.event.server.ServerCommandEvent;
  import org.bukkit.craftbukkit.util.Waitable; // Paper
  import org.bukkit.event.server.RemoteServerCommandEvent;
@@ -37,7 +37,7 @@ index 956df6b435bf04f67f321715cceafd7c1e0165e5..bd57b74af195c38641406efc933782ed
  // CraftBukkit end
  
  public class DedicatedServer extends MinecraftServer implements ServerInterface {
-@@ -315,6 +316,8 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
+@@ -324,6 +325,8 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
          }
          // Purpur end
  
@@ -47,7 +47,7 @@ index 956df6b435bf04f67f321715cceafd7c1e0165e5..bd57b74af195c38641406efc933782ed
          // this.setPlayerList(new DedicatedPlayerList(this, this.registries(), this.playerDataStorage)); // Spigot - moved up
          this.server.loadPlugins();
 diff --git a/src/main/java/net/minecraft/server/network/ServerConnectionListener.java b/src/main/java/net/minecraft/server/network/ServerConnectionListener.java
-index 8aff5129f85ab5729b3da2e465871be62d15bdf2..1aff8c85d5be63f3a54383c17d86e8b3181a57a3 100644
+index 3a9e25b436f366fffe08c3b0c1fce11ed42ee646..278c240e2754b4d7cad368dd841e52e4b914e7a5 100644
 --- a/src/main/java/net/minecraft/server/network/ServerConnectionListener.java
 +++ b/src/main/java/net/minecraft/server/network/ServerConnectionListener.java
 @@ -62,7 +62,7 @@ public class ServerConnectionListener {
@@ -59,7 +59,7 @@ index 8aff5129f85ab5729b3da2e465871be62d15bdf2..1aff8c85d5be63f3a54383c17d86e8b3
      private static final boolean disableFlushConsolidation = Boolean.getBoolean("Paper.disableFlushConsolidate"); // Paper - Optimize network
      private final void addPending() {
          Connection connection;
-@@ -166,7 +166,7 @@ public class ServerConnectionListener {
+@@ -172,7 +172,7 @@ public class ServerConnectionListener {
                      ((Connection) object).setListenerForServerboundHandshake(new ServerHandshakePacketListenerImpl(ServerConnectionListener.this.server, (Connection) object));
                      io.papermc.paper.network.ChannelInitializeListenerHolder.callListeners(channel); // Paper - Add Channel initialization listeners
                  }
@@ -69,10 +69,10 @@ index 8aff5129f85ab5729b3da2e465871be62d15bdf2..1aff8c85d5be63f3a54383c17d86e8b3
      }
  
 diff --git a/src/main/java/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java
-index 45a2683c9489bee6d67a1f3d702c17f2e9dc02e4..43c272e64f675938abf05abf7842cd659ddf797a 100644
+index ddf42645402afefc0f5caebc684b191eef9d6ec2..13ebac0cf2f0f7ba0bace77e4cdb04d33c6dc489 100644
 --- a/src/main/java/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java
 +++ b/src/main/java/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java
-@@ -11,6 +11,8 @@ import net.minecraft.network.protocol.login.LoginProtocols;
+@@ -12,6 +12,8 @@ import net.minecraft.network.protocol.login.LoginProtocols;
  import net.minecraft.network.protocol.status.ServerStatus;
  import net.minecraft.network.protocol.status.StatusProtocols;
  import net.minecraft.server.MinecraftServer;
@@ -81,7 +81,7 @@ index 45a2683c9489bee6d67a1f3d702c17f2e9dc02e4..43c272e64f675938abf05abf7842cd65
  
  // CraftBukkit start
  import java.net.InetAddress;
-@@ -40,6 +42,17 @@ public class ServerHandshakePacketListenerImpl implements ServerHandshakePacketL
+@@ -41,6 +43,17 @@ public class ServerHandshakePacketListenerImpl implements ServerHandshakePacketL
  
      @Override
      public void handleIntention(ClientIntentionPacket packet) {

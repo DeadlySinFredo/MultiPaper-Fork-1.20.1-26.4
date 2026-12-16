@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 23:49:11 +0100
+Subject: [PATCH] Don't unload a chunk while a chunk nearby generates (1.21
+ world gen reads neighbours from their holders)
+
+
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
+index 51c34e49ddc74c6c2fb2be9e8c88d7dc60827020..f2e701b0af45f38585410cb50618eecf3c9e5030 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
+@@ -106,17 +106,41 @@ public class SendChunkPacket extends ExternalServerPacket {
+     }
+ 
+     public static void forceChunkUnsafeUnload(String world, int cx, int cz) {
+-        MultiPaper.runSync(() -> {
+-            ChunkPos pos = new ChunkPos(cx, cz);
+-            CraftWorld craftWorld = ((CraftWorld) Bukkit.getWorld(world));
+-            if (craftWorld != null) {
+-                ServerLevel level = craftWorld.getHandle();
+-                NewChunkHolder holder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(pos.longKey);
+-
+-                if (holder != null) {
+-                    level.moonrise$getChunkTaskScheduler().chunkHolderManager.unloadChunkNowNoSave(holder);
++        MultiPaper.runSync(() -> forceChunkUnsafeUnloadNow(world, cx, cz));
++    }
++
++    // Radius in chunks that a generating chunk reads its neighbours from (world gen dependencies stay below 8)
++    private static final int GENERATION_NEIGHBOUR_RADIUS = 8;
++
++    private static void forceChunkUnsafeUnloadNow(String world, int cx, int cz) {
++        ChunkPos pos = new ChunkPos(cx, cz);
++        CraftWorld craftWorld = ((CraftWorld) Bukkit.getWorld(world));
++        if (craftWorld != null) {
++            ServerLevel level = craftWorld.getHandle();
++            NewChunkHolder holder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(pos.longKey);
++
++            if (holder != null) {
++                // MultiPaper start - since 1.21 world generation reads neighbour chunks from their holders while it runs,
++                // unloading a neighbour of a generating chunk crashes the chunk system: wait until generation nearby is done
++                if (isNeighbourOfGeneration(level, cx, cz)) {
++                    io.papermc.paper.util.MCUtil.scheduleTask(1, () -> forceChunkUnsafeUnloadNow(world, cx, cz), "MultiPaper - unload a chunk after nearby generation");
++                    return;
+                 }
++                // MultiPaper end
++                level.moonrise$getChunkTaskScheduler().chunkHolderManager.unloadChunkNowNoSave(holder);
+             }
+-        });
++        }
++    }
++
++    private static boolean isNeighbourOfGeneration(ServerLevel level, int cx, int cz) {
++        for (int dx = -GENERATION_NEIGHBOUR_RADIUS; dx <= GENERATION_NEIGHBOUR_RADIUS; dx++) {
++            for (int dz = -GENERATION_NEIGHBOUR_RADIUS; dz <= GENERATION_NEIGHBOUR_RADIUS; dz++) {
++                NewChunkHolder neighbour = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(cx + dx, cz + dz);
++                if (neighbour != null && neighbour.hasGenerationTask()) {
++                    return true;
++                }
++            }
++        }
++        return false;
+     }
+ }

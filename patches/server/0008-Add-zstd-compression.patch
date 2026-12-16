@@ -5,7 +5,7 @@ Subject: [PATCH] Add zstd compression
 
 
 diff --git a/build.gradle.kts b/build.gradle.kts
-index d8b8cef50745f3c07362d59a2e7dd5f3435c3f64..17f977d1887476c7725f5098f49fe498d4043fb7 100644
+index 120bf52d8ffc8c4a171151662d4b2b57722df509..ce9c9dbebdbfd7e3aec779e2f2e6d18d74d4e3e5 100644
 --- a/build.gradle.kts
 +++ b/build.gradle.kts
 @@ -47,6 +47,7 @@ dependencies {
@@ -14,8 +14,8 @@ index d8b8cef50745f3c07362d59a2e7dd5f3435c3f64..17f977d1887476c7725f5098f49fe498
      runtimeOnly("org.apache.maven.resolver:maven-resolver-transport-http:1.9.18")
 +    implementation("com.github.luben:zstd-jni:1.5.2-2") // MultiPaper
  
-     implementation("org.mozilla:rhino-runtime:1.7.14") // Purpur
-     implementation("org.mozilla:rhino-engine:1.7.14") // Purpur
+     // Pufferfish start
+     implementation("org.yaml:snakeyaml:1.32")
 diff --git a/src/main/java/puregero/multipaper/ExternalServerConnection.java b/src/main/java/puregero/multipaper/ExternalServerConnection.java
 index c5abd55879ea5e317806e435f7be7b10489ffa12..972ce9b9a6e681c329fdc31165c2dc5c3166be32 100644
 --- a/src/main/java/puregero/multipaper/ExternalServerConnection.java

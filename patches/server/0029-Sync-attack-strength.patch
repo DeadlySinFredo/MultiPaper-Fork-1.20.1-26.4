@@ -5,7 +5,7 @@ Subject: [PATCH] Sync attack strength
 
 
 diff --git a/src/main/java/net/minecraft/world/entity/player/Player.java b/src/main/java/net/minecraft/world/entity/player/Player.java
-index c2f7f979fc04304a4c23ce106bc6cb0c5f2c46f2..626b6dd9b262187c778f057d24bb0569738c95b8 100644
+index c44bf876b3e596e00ce8e6f6ca2cebeda6af97b0..0a250bf1b19922ec8779718f0fc9b9fb1569ccb0 100644
 --- a/src/main/java/net/minecraft/world/entity/player/Player.java
 +++ b/src/main/java/net/minecraft/world/entity/player/Player.java
 @@ -127,6 +127,7 @@ import org.bukkit.event.entity.EntityRemoveEvent;
@@ -16,7 +16,7 @@ index c2f7f979fc04304a4c23ce106bc6cb0c5f2c46f2..626b6dd9b262187c778f057d24bb0569
  // CraftBukkit end
  
  public abstract class Player extends LivingEntity {
-@@ -345,7 +346,18 @@ public abstract class Player extends LivingEntity {
+@@ -347,7 +348,18 @@ public abstract class Player extends LivingEntity {
              this.setPos(d0, this.getY(), d1);
          }
  
@@ -35,7 +35,7 @@ index c2f7f979fc04304a4c23ce106bc6cb0c5f2c46f2..626b6dd9b262187c778f057d24bb0569
          ItemStack itemstack = this.getMainHandItem();
  
          if (!ItemStack.matches(this.lastItemInMainHand, itemstack)) {
-@@ -2301,6 +2313,7 @@ public abstract class Player extends LivingEntity {
+@@ -2315,6 +2327,7 @@ public abstract class Player extends LivingEntity {
      }
  
      public void resetAttackStrengthTicker() {
