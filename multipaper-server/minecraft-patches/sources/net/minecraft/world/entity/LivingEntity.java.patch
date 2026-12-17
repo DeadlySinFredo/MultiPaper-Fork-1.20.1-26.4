@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -152,6 +_,12 @@
+@@ -149,6 +_,12 @@
  import org.bukkit.event.entity.EntityPotionEffectEvent;
  import org.bukkit.event.entity.EntityRegainHealthEvent;
  import org.bukkit.event.entity.EntityResurrectEvent;
@@ -13,7 +13,7 @@
  // CraftBukkit end
  
  public abstract class LivingEntity extends Entity implements Attackable, WaypointTransmitter {
-@@ -594,6 +_,14 @@
+@@ -588,6 +_,14 @@
          return true;
      }
  
@@ -28,47 +28,47 @@
      protected void tickDeath() {
          this.deathTime++;
          if (this.deathTime >= 20 && !this.level().isClientSide() && !this.isRemoved()) {
-@@ -1313,9 +_,13 @@
-     protected void onEffectAdded(MobEffectInstance effectInstance, @Nullable Entity entity) {
+@@ -1310,9 +_,13 @@
+     protected void onEffectAdded(final MobEffectInstance effect, final @Nullable Entity source) {
          if (!this.level().isClientSide()) {
              this.effectsDirty = true;
 +        }
 +        if (!this.level().isClientSide() && !MultiPaper.isExternalPlayer(this)) { // MultiPaper
-             effectInstance.getEffect().value().addAttributeModifiers(this.getAttributes(), effectInstance.getAmplifier());
-             this.sendEffectToPassengers(effectInstance);
+             effect.getEffect().value().addAttributeModifiers(this.getAttributes(), effect.getAmplifier());
+             this.sendEffectToPassengers(effect);
          }
 +
-+        MultiPaperEffectsHandler.onEffectAdd(this, effectInstance); // MultiPaper
++        MultiPaperEffectsHandler.onEffectAdd(this, effect); // MultiPaper
      }
  
-     public void sendEffectToPassengers(MobEffectInstance effectInstance) {
-@@ -1329,7 +_,7 @@
-     protected void onEffectUpdated(MobEffectInstance effectInstance, boolean forced, @Nullable Entity entity) {
+     public void sendEffectToPassengers(final MobEffectInstance effect) {
+@@ -1326,7 +_,7 @@
+     protected void onEffectUpdated(final MobEffectInstance effect, final boolean doRefreshAttributes, final @Nullable Entity source) {
          if (!this.level().isClientSide()) {
              this.effectsDirty = true;
--            if (forced) {
-+            if (forced && !MultiPaper.isExternalPlayer(this)) { // MultiPaper
-                 MobEffect mobEffect = effectInstance.getEffect().value();
+-            if (doRefreshAttributes) {
++            if (doRefreshAttributes && !MultiPaper.isExternalPlayer(this)) { // MultiPaper
+                 MobEffect mobEffect = effect.getEffect().value();
                  mobEffect.removeAttributeModifiers(this.getAttributes());
-                 mobEffect.addAttributeModifiers(this.getAttributes(), effectInstance.getAmplifier());
-@@ -1338,12 +_,15 @@
+                 mobEffect.addAttributeModifiers(this.getAttributes(), effect.getAmplifier());
+@@ -1335,12 +_,15 @@
  
-             this.sendEffectToPassengers(effectInstance);
+             this.sendEffectToPassengers(effect);
          }
 +
-+        MultiPaperEffectsHandler.onEffectAdd(this, effectInstance); // MultiPaper
++        MultiPaperEffectsHandler.onEffectAdd(this, effect); // MultiPaper
      }
  
-     protected void onEffectsRemoved(Collection<MobEffectInstance> effects) {
+     protected void onEffectsRemoved(final Collection<MobEffectInstance> effects) {
          if (!this.level().isClientSide()) {
              this.effectsDirty = true;
 -
 +        }
 +        if (!this.level().isClientSide() && !MultiPaper.isExternalPlayer(this)) { // MultiPaper
-             for (MobEffectInstance mobEffectInstance : effects) {
-                 mobEffectInstance.getEffect().value().removeAttributeModifiers(this.getAttributes());
+             for (MobEffectInstance effect : effects) {
+                 effect.getEffect().value().removeAttributeModifiers(this.getAttributes());
  
-@@ -1356,6 +_,10 @@
+@@ -1353,6 +_,10 @@
  
              this.refreshDirtyAttributes();
          }
@@ -79,26 +79,26 @@
      }
  
      private void refreshDirtyAttributes() {
-@@ -1457,6 +_,13 @@
+@@ -1454,6 +_,13 @@
  
      @Override
-     public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
+     public boolean hurtServer(final ServerLevel level, final DamageSource source, float damage) {
 +        // MultiPaper start
 +        ExternalServerConnection owner = MultiPaperEntityInteractHandler.getOwner(this);
 +        if (owner != null) {
-+            owner.send(new HurtEntityPacket(this, damageSource, amount, damageSource.getDirectEntity() == null ? damageSource.eventEntityDamager() : null, damageSource.eventBlockDamager()));
++            owner.send(new HurtEntityPacket(this, source, damage, source.getDirectEntity() == null ? source.eventEntityDamager() : null, source.eventBlockDamager()));
 +            return false;
 +        }
 +        // MultiPaper end
-         if (this.isInvulnerableTo(level, damageSource)) {
+         if (this.isInvulnerableTo(level, source)) {
              return false;
-         } else if (this.isRemoved() || this.dead || this.getHealth() <= 0.0F) { // CraftBukkit - Don't allow entities that got set to dead/killed elsewhere to get damaged and die
-@@ -3612,7 +_,7 @@
+         }
+@@ -3663,7 +_,7 @@
                  // Paper start - EntityEquipmentChangedEvent, PlayerArmorChangeEvent
-                 final org.bukkit.inventory.ItemStack oldItem = CraftItemStack.asBukkitCopy(itemStack);
-                 final org.bukkit.inventory.ItemStack newItem = CraftItemStack.asBukkitCopy(itemBySlot);
--                if (this instanceof ServerPlayer && equipmentSlot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
-+                if (MultiPaper.isRealPlayer(this) && equipmentSlot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) { // MultiPaper - only run PlayerArmorChangeEvent for local players
-                     new com.destroystokyo.paper.event.player.PlayerArmorChangeEvent((org.bukkit.entity.Player) this.getBukkitEntity(), com.destroystokyo.paper.event.player.PlayerArmorChangeEvent.SlotType.valueOf(equipmentSlot.name()), oldItem, newItem).callEvent();
+                 final org.bukkit.inventory.ItemStack oldItem = CraftItemStack.asBukkitCopy(previous);
+                 final org.bukkit.inventory.ItemStack newItem = CraftItemStack.asBukkitCopy(current);
+-                if (this instanceof ServerPlayer && slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
++                if (MultiPaper.isRealPlayer(this) && slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) { // MultiPaper - only run PlayerArmorChangeEvent for local players
+                     new com.destroystokyo.paper.event.player.PlayerArmorChangeEvent((org.bukkit.entity.Player)this.getBukkitEntity(), com.destroystokyo.paper.event.player.PlayerArmorChangeEvent.SlotType.valueOf(slot.name()), oldItem, newItem).callEvent();
                  }
                  // Paper end - EntityEquipmentChangedEvent, PlayerArmorChangeEvent

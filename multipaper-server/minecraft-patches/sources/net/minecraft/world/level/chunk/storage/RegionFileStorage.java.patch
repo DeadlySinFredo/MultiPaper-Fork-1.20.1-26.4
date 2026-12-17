@@ -8,7 +8,7 @@
  
  public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise.patches.chunk_system.io.ChunkSystemRegionFileStorage { // Paper - rewrite chunk system
      private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger(); // Paper
-@@ -137,6 +_,7 @@
+@@ -135,6 +_,7 @@
      public final ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData moonrise$startWrite(
          final int chunkX, final int chunkZ, final CompoundTag compound
      ) throws IOException {
@@ -16,7 +16,7 @@
          if (compound == null) {
              return new ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData(
                  compound, ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.DELETE,
-@@ -178,6 +_,12 @@
+@@ -176,6 +_,12 @@
          final int chunkX, final int chunkZ, final ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData writeData
      ) throws IOException {
          final ChunkPos pos = new ChunkPos(chunkX, chunkZ);
@@ -32,21 +32,21 @@
 @@ -345,6 +_,7 @@
      // Paper end
  
-     public @Nullable CompoundTag read(ChunkPos chunkPos) throws IOException {
-+        if (true) return MultiPaper.readRegionFileNBT(folder.toFile(), chunkPos); // MultiPaper
+     public @Nullable CompoundTag read(final ChunkPos pos) throws IOException {
++        if (true) return MultiPaper.readRegionFileNBT(folder.toFile(), pos); // MultiPaper
          // CraftBukkit start - SPIGOT-5680: There's no good reason to preemptively create files on read, save that for writing
-         RegionFile regionFile = this.getRegionFile(chunkPos, true);
-         if (regionFile == null) {
-@@ -399,6 +_,12 @@
+         RegionFile region = this.getRegionFile(pos, true);
+         if (region == null) {
+@@ -397,6 +_,12 @@
      }
  
-     public void write(ChunkPos chunkPos, @Nullable CompoundTag chunkData) throws IOException { // Paper - rewrite chunk system - public
+     public void write(final ChunkPos pos, final @Nullable CompoundTag value) throws IOException { // Paper - rewrite chunk system - public
 +        // MultiPaper start
 +        if (true) {
-+            MultiPaper.writeRegionFileNBT(folder.toFile(), chunkPos, chunkData);
++            MultiPaper.writeRegionFileNBT(folder.toFile(), pos, value);
 +            return;
 +        }
 +        // MultiPaper end
          if (!SharedConstants.DEBUG_DONT_SAVE_WORLD) {
-             RegionFile regionFile = this.getRegionFile(chunkPos, chunkData == null); // CraftBukkit // Paper - rewrite chunk system
+             RegionFile region = this.getRegionFile(pos, value == null); // CraftBukkit // Paper - rewrite chunk system
              // Paper start - rewrite chunk system

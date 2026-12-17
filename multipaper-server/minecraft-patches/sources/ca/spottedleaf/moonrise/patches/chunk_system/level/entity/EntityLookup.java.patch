@@ -19,7 +19,7 @@
 +    }
 +
 +    public boolean isChunkLoaded(net.minecraft.world.level.ChunkPos chunkPos) {
-+        return getChunk(chunkPos.x, chunkPos.z) != null;
++        return getChunk(chunkPos.x(), chunkPos.z()) != null;
 +    }
 +    // MultiPaper end
 +

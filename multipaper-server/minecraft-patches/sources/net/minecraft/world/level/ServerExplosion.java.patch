@@ -1,10 +1,10 @@
 --- a/net/minecraft/world/level/ServerExplosion.java
 +++ b/net/minecraft/world/level/ServerExplosion.java
-@@ -542,6 +_,7 @@
+@@ -535,6 +_,7 @@
                          }
                          // CraftBukkit end
-                         entity.push(vec32);
-+                        puregero.multipaper.externalserverprotocol.AddDeltaMovementPacket.broadcast(entity, vec32); // MultiPaper
-                         if (entity.getType().is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && entity instanceof Projectile projectile) {
+                         entity.push(knockback);
++                        puregero.multipaper.externalserverprotocol.AddDeltaMovementPacket.broadcast(entity, knockback); // MultiPaper
+                         if (entity.is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && entity instanceof Projectile projectile) {
                              projectile.setOwner(this.damageSource.getEntity());
                          } else if (entity instanceof Player player && !player.isSpectator() && (!player.isCreative() || !player.getAbilities().flying) && !level.paperConfig().environment.disableExplosionKnockback) { // Paper - Option to disable explosion knockback

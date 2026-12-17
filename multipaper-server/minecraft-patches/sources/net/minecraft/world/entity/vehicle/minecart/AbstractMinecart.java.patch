@@ -8,7 +8,7 @@
  
  public abstract class AbstractMinecart extends VehicleEntity {
      private static final Vec3 LOWERED_PASSENGER_ATTACHMENT = new Vec3(0.0, 0.0, 0.0);
-@@ -335,7 +_,28 @@
+@@ -346,7 +_,28 @@
          }
  
          this.firstTick = false;

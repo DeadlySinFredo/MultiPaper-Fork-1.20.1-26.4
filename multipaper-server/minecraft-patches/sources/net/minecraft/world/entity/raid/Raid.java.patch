@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/raid/Raid.java
 +++ b/net/minecraft/world/entity/raid/Raid.java
-@@ -59,6 +_,9 @@
+@@ -61,6 +_,9 @@
  import net.minecraft.world.level.levelgen.Heightmap;
  import net.minecraft.world.phys.Vec3;
  import org.jspecify.annotations.Nullable;
@@ -10,7 +10,7 @@
  
  public class Raid {
      // Paper start
-@@ -168,6 +_,25 @@
+@@ -172,6 +_,25 @@
          this.persistentDataContainer = persistentDataContainer.orElseGet(() -> new org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer(PDC_TYPE_REGISTRY)); // Paper - add persistent data container
      }
  
@@ -36,31 +36,31 @@
      public boolean isOver() {
          return this.isVictory() || this.isLoss();
      }
-@@ -276,13 +_,14 @@
+@@ -280,13 +_,14 @@
          this.active = false;
          this.raidEvent.removeAllPlayers();
          this.status = Raid.RaidStatus.STOPPED;
 +        RaidUpdatePacket.broadcastUpdate(this);
      }
  
-     public void tick(ServerLevel level) {
+     public void tick(final ServerLevel level) {
          if (!this.isStopped()) {
              if (this.status == Raid.RaidStatus.ONGOING) {
-                 boolean flag = this.active;
+                 boolean oldActive = this.active;
 -                this.active = level.hasChunkAt(this.center);
 +                this.active = MultiPaper.isChunkLocal(level.getChunkIfLoaded(this.center)); // MultiPaper - only tick local raids
                  if (level.getDifficulty() == Difficulty.PEACEFUL) {
                      org.bukkit.craftbukkit.event.CraftEventFactory.callRaidStopEvent(level, this, org.bukkit.event.raid.RaidStopEvent.Reason.PEACE); // CraftBukkit
                      this.stop();
-@@ -589,6 +_,7 @@
+@@ -595,6 +_,7 @@
          this.updateBossbar();
          this.setDirty(level);
-         org.bukkit.craftbukkit.event.CraftEventFactory.callRaidSpawnWaveEvent(level, this, java.util.Objects.requireNonNull(this.getLeader(wave)), this.groupRaiderMap.get(wave)); // CraftBukkit
+         org.bukkit.craftbukkit.event.CraftEventFactory.callRaidSpawnWaveEvent(level, this, java.util.Objects.requireNonNull(this.getLeader(groupNumber)), this.groupRaiderMap.get(groupNumber)); // CraftBukkit
 +        RaidUpdatePacket.broadcastUpdate(this); // MultiPaper - sync raid on new wave
      }
  
-     public void joinRaid(ServerLevel level, int wave, Raider raider, @Nullable BlockPos pos, boolean isRecruited) {
-@@ -646,6 +_,15 @@
+     public void joinRaid(final ServerLevel level, final int groupNumber, final Raider raider, final @Nullable BlockPos pos, final boolean exists) {
+@@ -652,6 +_,15 @@
                  this.setDirty(level);
              }
          }
@@ -75,13 +75,13 @@
 +
      }
  
-     private void setDirty(ServerLevel level) {
-@@ -727,12 +_,13 @@
+     private void setDirty(final ServerLevel level) {
+@@ -741,12 +_,13 @@
          }
  
-         set.add(raider);
--        if (isRecruited) {
-+        if (isRecruited && raider1 == null) { // MultiPaper - don't count health if the raider is already added
+         raiders.add(raider);
+-        if (updateHealth) {
++        if (updateHealth && existingCopy == null) { // MultiPaper - don't count health if the raider is already added
              this.totalHealth = this.totalHealth + raider.getHealth();
          }
  

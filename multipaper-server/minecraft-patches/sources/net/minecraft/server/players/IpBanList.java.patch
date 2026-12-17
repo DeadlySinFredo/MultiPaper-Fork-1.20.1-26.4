@@ -11,19 +11,19 @@
  import java.net.SocketAddress;
  import net.minecraft.server.notifications.NotificationService;
 @@ -50,6 +_,8 @@
-                 this.notificationService.ipBanned(entry);
+                 this.notificationService.ipBanned(infos);
              }
  
-+            BanIpPacket.broadcast(entry.getUser(), entry.created, entry.expires, entry.reason, entry.source); // MultiPaper
++            BanIpPacket.broadcast(infos.getUser(), infos.created, infos.expires, infos.reason, infos.source); // MultiPaper
 +
              return true;
          } else {
              return false;
 @@ -60,6 +_,7 @@
-     public boolean remove(String user) {
-         if (super.remove(user)) {
-             this.notificationService.ipUnbanned(user);
-+            PardonIpPacket.broadcast(user); // MultiPaper
+     public boolean remove(final String ip) {
+         if (super.remove(ip)) {
+             this.notificationService.ipUnbanned(ip);
++            PardonIpPacket.broadcast(ip); // MultiPaper
              return true;
          } else {
              return false;

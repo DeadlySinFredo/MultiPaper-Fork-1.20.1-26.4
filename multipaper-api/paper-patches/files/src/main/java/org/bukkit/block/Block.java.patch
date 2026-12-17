@@ -1,8 +1,8 @@
 --- a/src/main/java/org/bukkit/block/Block.java
 +++ b/src/main/java/org/bukkit/block/Block.java
-@@ -444,6 +_,28 @@
-      */
-     int getBlockPower();
+@@ -449,6 +_,28 @@
+         return this.getBlockPower(BlockFace.SELF);
+     }
  
 +    // MultiPaper start
 +

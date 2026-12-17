@@ -49,7 +49,7 @@ public class SendEntitiesPacket extends ExternalServerPacket {
     }
 
     public SendEntitiesPacket(ServerLevel level, ChunkPos pos, ChunkEntitySlices chunkEntitySlices) {
-        this(level.getWorld().getName(), pos.x, pos.z, getEntities(level, pos, null, chunkEntitySlices));
+        this(level.getWorld().getName(), pos.x(), pos.z(), getEntities(level, pos, null, chunkEntitySlices));
     }
 
     public static CompoundTag getEntities(ServerLevel level, ChunkPos pos, @Nullable Consumer<ServerPlayer> foreachPlayer) {
@@ -58,9 +58,9 @@ public class SendEntitiesPacket extends ExternalServerPacket {
 
     public static CompoundTag getEntities(ServerLevel level, ChunkPos pos, @Nullable Consumer<ServerPlayer> foreachPlayer, @Nullable ChunkEntitySlices chunkEntities) {
         if (chunkEntities == null) {
-            chunkEntities = level.moonrise$getEntityLookup().getChunk(pos.x, pos.z);
+            chunkEntities = level.moonrise$getEntityLookup().getChunk(pos.x(), pos.z());
             if (chunkEntities == null) {
-                new Exception("Entities are not loaded in " + level.levelStorageAccess.getLevelId() + pos + ", sending null entities").printStackTrace();
+                new Exception("Entities are not loaded in " + level.getWorld().getName() + pos + ", sending null entities").printStackTrace();
                 return null;
             }
         }
@@ -80,7 +80,7 @@ public class SendEntitiesPacket extends ExternalServerPacket {
         }
         entitiesRoot.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
         entitiesRoot.put("Entities", entities);
-        entitiesRoot.put("Position", new IntArrayTag(new int[]{pos.x, pos.z}));
+        entitiesRoot.put("Position", new IntArrayTag(new int[]{pos.x(), pos.z()}));
         return entitiesRoot;
     }
 

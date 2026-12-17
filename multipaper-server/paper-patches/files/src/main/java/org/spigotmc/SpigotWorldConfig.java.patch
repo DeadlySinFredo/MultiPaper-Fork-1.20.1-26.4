@@ -1,6 +1,6 @@
 --- a/src/main/java/org/spigotmc/SpigotWorldConfig.java
 +++ b/src/main/java/org/spigotmc/SpigotWorldConfig.java
-@@ -34,11 +_,15 @@
+@@ -47,11 +_,15 @@
      }
  
      public boolean getBoolean(String path, boolean def) {
@@ -16,7 +16,7 @@
          this.config.addDefault("world-settings.default." + path, def);
          return this.config.getDouble("world-settings." + this.worldName + "." + path, this.config.getDouble("world-settings.default." + path));
      }
-@@ -53,6 +_,8 @@
+@@ -66,6 +_,8 @@
      }
  
      public int getInt(String path, int def, boolean setDef) {
@@ -25,7 +25,7 @@
          if (setDef) this.config.addDefault("world-settings.default." + path, def);
          return this.config.getInt("world-settings." + this.worldName + "." + path, this.config.getInt("world-settings.default." + path, def));
          // Paper end
-@@ -64,6 +_,8 @@
+@@ -77,6 +_,8 @@
      }
  
      public String getString(String path, String def) {

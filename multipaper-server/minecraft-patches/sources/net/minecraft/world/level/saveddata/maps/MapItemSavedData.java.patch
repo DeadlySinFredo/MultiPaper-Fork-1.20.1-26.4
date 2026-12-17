@@ -1,25 +1,25 @@
 --- a/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
 +++ b/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
-@@ -278,7 +_,8 @@
+@@ -287,7 +_,8 @@
              this.trackedDecorationCount--;
          }
  
--        if (mapDecoration != null) this.setDecorationsDirty(); // Paper - only mark dirty if a change occurs
-+        if (mapDecoration != null) // MultiPaper - don't set dirty unless it's actually removed something
-+        this.setDecorationsDirty(mapDecoration.type()); // MultiPaper - track the decoration being made dirty // Paper - only mark dirty if a change occurs
+-        if (decoration != null) this.setDecorationsDirty(); // Paper - only mark dirty if a change occurs
++        if (decoration != null) // MultiPaper - don't set dirty unless it's actually removed something
++        this.setDecorationsDirty(decoration.type()); // MultiPaper - track the decoration being made dirty // Paper - only mark dirty if a change occurs
      }
  
-     public static void addTargetDecoration(ItemStack stack, BlockPos pos, String type, Holder<MapDecorationType> mapDecorationType) {
-@@ -316,7 +_,7 @@
+     public static void addTargetDecoration(final ItemStack itemStack, final BlockPos position, final String key, final Holder<MapDecorationType> decorationType) {
+@@ -327,7 +_,7 @@
                      this.trackedDecorationCount++;
                  }
  
 -                this.setDecorationsDirty();
-+                this.setDecorationsDirty(mapDecoration.type()); // MultiPaper - track the decoration being made dirty
++                this.setDecorationsDirty(newDecoration.type()); // MultiPaper - track the decoration being made dirty
              }
          }
      }
-@@ -399,7 +_,9 @@
+@@ -422,7 +_,9 @@
          }
      }
  

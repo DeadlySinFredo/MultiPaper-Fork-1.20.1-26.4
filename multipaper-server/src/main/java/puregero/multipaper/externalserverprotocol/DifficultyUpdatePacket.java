@@ -18,7 +18,7 @@ public class DifficultyUpdatePacket extends ExternalServerPacket {
 
     public DifficultyUpdatePacket(ServerLevel level) {
         this.world = level.getWorld().getName();
-        this.difficulty = level.serverLevelData.getDifficulty().getKey();
+        this.difficulty = level.serverLevelData.getDifficulty().getSerializedName();
     }
 
     public DifficultyUpdatePacket(FriendlyByteBuf in) {

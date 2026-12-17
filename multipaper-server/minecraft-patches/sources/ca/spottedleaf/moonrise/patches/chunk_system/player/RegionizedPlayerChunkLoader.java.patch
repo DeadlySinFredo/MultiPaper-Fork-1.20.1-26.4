@@ -17,7 +17,7 @@
              return;
          }
  
-@@ -764,6 +_,7 @@
+@@ -781,6 +_,7 @@
                  final int chunkX = CoordinateUtils.getChunkX(chunkKey);
                  final int chunkZ = CoordinateUtils.getChunkZ(chunkKey);
                  final ChunkAccess chunk = ((ChunkSystemLevel)this.world).moonrise$getAnyChunkIfLoaded(chunkX, chunkZ);

@@ -1,0 +1,25 @@
+--- a/src/main/java/io/papermc/paper/world/migration/WorldFolderMigration.java
++++ b/src/main/java/io/papermc/paper/world/migration/WorldFolderMigration.java
+@@ -96,8 +_,18 @@
+ 
+     static boolean hasCurrentPaperData(final LevelStorageSource.LevelStorageAccess rootAccess, final ResourceKey<Level> dimensionKey) {
+         final Path targetDataRoot = rootAccess.getDimensionPath(dimensionKey).resolve(LevelResource.DATA.id());
+-        return Files.isRegularFile(WorldMigrationSupport.savedDataPath(targetDataRoot, PaperWorldMetadata.TYPE))
+-            && Files.isRegularFile(WorldMigrationSupport.savedDataPath(targetDataRoot, PaperLevelOverrides.TYPE))
+-            && Files.isRegularFile(WorldMigrationSupport.savedDataPath(targetDataRoot, WorldGenSettings.TYPE));
+-    }
++        return existsOnMaster(WorldMigrationSupport.savedDataPath(targetDataRoot, PaperWorldMetadata.TYPE)) // MultiPaper - saved data lives on the master
++            && existsOnMaster(WorldMigrationSupport.savedDataPath(targetDataRoot, PaperLevelOverrides.TYPE)) // MultiPaper
++            && existsOnMaster(WorldMigrationSupport.savedDataPath(targetDataRoot, WorldGenSettings.TYPE)); // MultiPaper
++    }
++
++    // MultiPaper start
++    private static boolean existsOnMaster(final Path file) {
++        if (Files.isRegularFile(file)) {
++            return true;
++        }
++        final byte[] data = puregero.multipaper.MultiPaper.readData(file.toString());
++        return data != null && data.length > 0;
++    }
++    // MultiPaper end
+ }

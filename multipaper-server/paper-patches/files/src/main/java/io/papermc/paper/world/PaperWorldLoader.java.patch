@@ -1,0 +1,42 @@
+--- a/src/main/java/io/papermc/paper/world/PaperWorldLoader.java
++++ b/src/main/java/io/papermc/paper/world/PaperWorldLoader.java
+@@ -117,7 +_,7 @@
+ 
+         final LoadedWorldData data = new LoadedWorldData(
+             defaultName,
+-            metadata == null ? UUID.randomUUID() : metadata.uuid(),
++            getOrCreateUid(defaultName, metadata), // MultiPaper - the world's uid lives on the master
+             pdc,
+             levelOverrides == null ? PaperLevelOverrides.createFromLiveLevelData((PrimaryLevelData) server.getWorldData()) : levelOverrides
+         );
+@@ -126,6 +_,30 @@
+ 
+         return data;
+     }
++
++    // MultiPaper start - the world's uid lives on the master
++    private static UUID getOrCreateUid(final String worldName, final @Nullable PaperWorldMetadata metadata) {
++        try (java.io.DataInputStream inputStream = puregero.multipaper.MultiPaper.readUid(worldName)) {
++            if (inputStream != null) {
++                return new UUID(inputStream.readLong(), inputStream.readLong());
++            }
++        } catch (final IOException ex) {
++            com.mojang.logging.LogUtils.getClassLogger().warn("Failed to read {}'s uid from the master, using the local or a new random UUID", worldName, ex);
++        }
++
++        final UUID uuid = metadata == null ? UUID.randomUUID() : metadata.uuid();
++        try {
++            final java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
++            final java.io.DataOutputStream outputStream = new java.io.DataOutputStream(bytes);
++            outputStream.writeLong(uuid.getMostSignificantBits());
++            outputStream.writeLong(uuid.getLeastSignificantBits());
++            puregero.multipaper.MultiPaper.writeUid(worldName, bytes.toByteArray());
++        } catch (final IOException ex) {
++            com.mojang.logging.LogUtils.getClassLogger().warn("Failed to write {}'s uid to the master", worldName, ex);
++        }
++        return uuid;
++    }
++    // MultiPaper end
+ 
+     public void loadInitialWorlds() {
+         final var levelStemRegistry = this.server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM);

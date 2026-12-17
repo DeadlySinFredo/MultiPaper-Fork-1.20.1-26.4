@@ -9,12 +9,12 @@
  import net.minecraft.world.entity.PathfinderMob;
  import net.minecraft.world.entity.ai.util.DefaultRandomPos;
  import net.minecraft.world.phys.Vec3;
-@@ -49,7 +_,7 @@
-             }
+@@ -50,7 +_,7 @@
+         }
  
-             Vec3 position = this.getPosition();
--            if (position == null) {
-+            if (position == null || !((ServerLevel) this.mob.level()).isPositionEntityTicking(new BlockPos((int) position.x, (int) position.y, (int) position.z))) { // MultiPaper - don't wander into non-ticking chunks
-                 return false;
-             } else {
-                 this.wantedX = position.x;
+         Vec3 pos = this.getPosition();
+-        if (pos == null) {
++        if (pos == null || !((ServerLevel) this.mob.level()).isPositionEntityTicking(new BlockPos((int) pos.x, (int) pos.y, (int) pos.z))) { // MultiPaper - don't wander into non-ticking chunks
+             return false;
+         }
+ 

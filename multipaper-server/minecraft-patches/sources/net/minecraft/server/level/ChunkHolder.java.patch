@@ -43,40 +43,41 @@
  
      private static final ServerPlayer[] EMPTY_PLAYER_ARRAY = new ServerPlayer[0];
      private final ca.spottedleaf.moonrise.common.list.ReferenceList<ServerPlayer> playersSentChunkTo = new ca.spottedleaf.moonrise.common.list.ReferenceList<>(EMPTY_PLAYER_ARRAY);
-@@ -221,10 +_,12 @@
+@@ -221,11 +_,13 @@
      }
  
-     public boolean blockChanged(BlockPos pos) {
--        LevelChunk tickingChunk = this.playersSentChunkTo.size() == 0 ? null : this.getChunkToSend(); // Paper - rewrite chunk system
+     public boolean blockChanged(final BlockPos pos) {
+-        LevelChunk chunk = this.playersSentChunkTo.size() == 0 ? null : this.getChunkToSend(); // Paper - rewrite chunk system
 +        if (addChangesToPlayersOnly && !MultiPaper.isChunkLocal(this.newChunkHolder.world.getChunkIfLoaded(pos))) { broadcastBlockToPlayersLater(pos); return false; } // MultiPaper
-+        LevelChunk tickingChunk = this.newChunkHolder.world.getChunkSource().getChunkAtIfLoadedImmediately(this.pos.x, this.pos.z); // MultiPaper - if we modify this chunk, even if it's not sent to players, we still need to send it to other servers
-         if (tickingChunk == null) {
++        LevelChunk chunk = this.newChunkHolder.world.getChunkSource().getChunkAtIfLoadedImmediately(this.pos.x(), this.pos.z()); // MultiPaper - if we modify this chunk, even if it's not sent to players, we still need to send it to other servers
+         if (chunk == null) {
              return false;
-         } else {
-+            if (!MultiPaperConfiguration.get().optimizations.dontSaveJustForLightingUpdates) tickingChunk.markUnsaved(); // MultiPaper
-             boolean flag = this.hasChangedSections;
-             int sectionIndex = this.levelHeightAccessor.getSectionIndex(pos.getY());
-             if (sectionIndex < 0 || sectionIndex >= this.changedBlocksPerSection.length) return false; // CraftBukkit - SPIGOT-6086, SPIGOT-6296
-@@ -232,10 +_,13 @@
-             if (set == null) {
-                 this.hasChangedSections = true;
-                 set = new ShortOpenHashSet();
-+                this.addToBroadcastMap(); // MultiPaper - also broadcast chunks outside the ticking list (to other servers)
-                 this.changedBlocksPerSection[sectionIndex] = set;
-             }
- 
-             set.add(SectionPos.sectionRelativePos(pos));
-+
-+            if (blocksToBroadcastToPlayers != null && !blocksToBroadcastToPlayers.isEmpty()) blocksToBroadcastToPlayers.remove(pos); // MultiPaper
-             return !flag;
          }
+ 
++        if (!MultiPaperConfiguration.get().optimizations.dontSaveJustForLightingUpdates) chunk.markUnsaved(); // MultiPaper
+         boolean hadChangedSections = this.hasChangedSections;
+         int sectionIndex = this.levelHeightAccessor.getSectionIndex(pos.getY());
+         if (sectionIndex < 0 || sectionIndex >= this.changedBlocksPerSection.length) return false; // CraftBukkit - SPIGOT-6086, SPIGOT-6296
+@@ -233,10 +_,13 @@
+         if (changedBlocksInSection == null) {
+             this.hasChangedSections = true;
+             changedBlocksInSection = new ShortOpenHashSet();
++            this.addToBroadcastMap(); // MultiPaper - also broadcast chunks outside the ticking list (to other servers)
+             this.changedBlocksPerSection[sectionIndex] = changedBlocksInSection;
+         }
+ 
+         changedBlocksInSection.add(SectionPos.sectionRelativePos(pos));
++
++        if (blocksToBroadcastToPlayers != null && !blocksToBroadcastToPlayers.isEmpty()) blocksToBroadcastToPlayers.remove(pos); // MultiPaper
+         return !hadChangedSections;
      }
+ 
 @@ -272,7 +_,55 @@
          return this.hasChangedSections || !this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty();
      }
  
 +    // Paper start - starlight
-+    public void broadcast(Packet<?> packet, boolean onChunkViewEdge) {
++    public void broadcast(final Packet<?> packet, final boolean onChunkViewEdge) {
 +        this.broadcast(this.moonrise$getPlayers(onChunkViewEdge), packet); // Paper - rewrite chunk system
 +    }
 +    // Paper end - starlight
@@ -87,7 +88,7 @@
 +    }
 +
 +    // MultiPaper start
-+    public void broadcastChangesToOtherServers(LevelChunk chunk) {
++    public void broadcastChangesToOtherServers(final LevelChunk chunk) {
 +        if (newChunkHolder.externalSubscribers.isEmpty()) return; // No point running this if no one's listening
 +        broadcastingToOtherServersOnly = true;
 +        broadcastChanges(chunk);
@@ -109,7 +110,7 @@
 +    }
 +    // MultiPaper end
 +
-     public void broadcastChanges(LevelChunk chunk) {
+     public void broadcastChanges(final LevelChunk chunk) {
 +        // MultiPaper start
 +        if (!broadcastingToOtherServersOnly && blocksToBroadcastToPlayers != null && !blocksToBroadcastToPlayers.isEmpty()) {
 +            // Send blocks to players that shouldn't be sent to other servers as they've already been sent to other servers
@@ -135,47 +136,45 @@
              if (this.hasChangedSections) {
                  List<ServerPlayer> players = this.moonrise$getPlayers(false); // Paper - rewrite chunk system
  
-@@ -295,12 +_,13 @@
-                     ShortSet set = this.changedBlocksPerSection[i];
-                     if (set != null) {
-                         this.changedBlocksPerSection[i] = null;
+@@ -295,21 +_,25 @@
+                     ShortSet changedBlocks = this.changedBlocksPerSection[sectionIndex];
+                     if (changedBlocks != null) {
+                         this.changedBlocksPerSection[sectionIndex] = null;
 -                        if (!players.isEmpty()) {
 +                        // if (!players.isEmpty()) { // MultiPaper - send block changes even if there's no players, as there might be servers to send them to
-                             int sectionYFromSectionIndex = this.levelHeightAccessor.getSectionYFromSectionIndex(i);
-                             SectionPos sectionPos = SectionPos.of(chunk.getPos(), sectionYFromSectionIndex);
-                             if (set.size() == 1) {
-                                 BlockPos blockPos = sectionPos.relativeToBlockPos(set.iterator().nextShort());
-                                 BlockState blockState = level.getBlockState(blockPos);
-+                                if (broadcastingToOtherServersOnly) broadcastBlockToPlayersLater(blockPos); // MultiPaper
-                                 this.broadcast(players, new ClientboundBlockUpdatePacket(blockPos, blockState));
-                                 this.broadcastBlockEntityIfNeeded(players, level, blockPos, blockState);
+                             int sectionY = this.levelHeightAccessor.getSectionYFromSectionIndex(sectionIndex);
+                             SectionPos sectionPos = SectionPos.of(chunk.getPos(), sectionY);
+                             if (changedBlocks.size() == 1) {
+                                 BlockPos pos = sectionPos.relativeToBlockPos(changedBlocks.iterator().nextShort());
+                                 BlockState state = level.getBlockState(pos);
++                                if (broadcastingToOtherServersOnly) broadcastBlockToPlayersLater(pos); // MultiPaper
+                                 this.broadcast(players, new ClientboundBlockUpdatePacket(pos, state));
+                                 this.broadcastBlockEntityIfNeeded(players, level, pos, state);
                              } else {
-@@ -310,10 +_,13 @@
-                                 );
-                                 this.broadcast(players, clientboundSectionBlocksUpdatePacket);
-                                 clientboundSectionBlocksUpdatePacket.runUpdates(
--                                    (blockPos1, blockState1) -> this.broadcastBlockEntityIfNeeded(players, level, blockPos1, blockState1)
-+                                    (blockPos1, blockState1) -> {
-+                                        if (broadcastingToOtherServersOnly) broadcastBlockToPlayersLater(blockPos1); // MultiPaper
-+                                        this.broadcastBlockEntityIfNeeded(players, level, blockPos1, blockState1);
-+                                    }
-                                 );
+                                 LevelChunkSection section = chunk.getSection(sectionIndex);
+                                 ClientboundSectionBlocksUpdatePacket packet = new ClientboundSectionBlocksUpdatePacket(sectionPos, changedBlocks, section);
+                                 this.broadcast(players, packet);
+-                                packet.runUpdates((pos, state) -> this.broadcastBlockEntityIfNeeded(players, level, pos, state));
++                                packet.runUpdates((pos, state) -> {
++                                    if (broadcastingToOtherServersOnly) broadcastBlockToPlayersLater(pos); // MultiPaper
++                                    this.broadcastBlockEntityIfNeeded(players, level, pos, state);
++                                });
                              }
 -                        }
 +                        // } // MultiPaper - send block changes even if there's no players, as there might be servers to send them to
                      }
                  }
  
-@@ -335,10 +_,19 @@
-             if (updatePacket != null) {
-                 this.broadcast(players, updatePacket);
+@@ -331,10 +_,19 @@
+             if (packet != null) {
+                 this.broadcast(players, packet);
              }
 +
 +            if(!broadcastingToPlayersOnly) MultiPaperChunkHandler.onBlockUpdate(newChunkHolder, ClientboundBlockEntityDataPacket.create(blockEntity, BlockEntity::saveWithFullMetadata, false)); // MultiPaper - sync the full block with external servers
          }
      }
  
-     private void broadcast(List<ServerPlayer> players, Packet<?> packet) {
+     private void broadcast(final List<ServerPlayer> players, final Packet<?> packet) {
 +        // MultiPaper start - Sync blocks with external servers
 +        if (!broadcastingToPlayersOnly && !(packet instanceof ClientboundBlockEntityDataPacket)) { // We handle block entities separately
 +            MultiPaperChunkHandler.onBlockUpdate(newChunkHolder, packet);

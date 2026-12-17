@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-@@ -161,6 +_,9 @@
+@@ -168,6 +_,9 @@
  import org.bukkit.util.Vector;
  import org.jetbrains.annotations.NotNull;
  import org.jetbrains.annotations.Nullable;
@@ -10,7 +10,7 @@
  
  public class CraftWorld extends CraftRegionAccessor implements World {
      private static final CraftPersistentDataTypeRegistry DATA_TYPE_REGISTRY = new CraftPersistentDataTypeRegistry();
-@@ -523,6 +_,20 @@
+@@ -531,6 +_,20 @@
          return this.isChunkLoaded(x, z);
      }
  
@@ -31,11 +31,11 @@
      @Override
      public boolean loadChunk(int x, int z, boolean generate) {
          org.spigotmc.AsyncCatcher.catchOp("chunk load"); // Spigot
-@@ -809,6 +_,7 @@
-         }
+@@ -822,6 +_,7 @@
  
-         this.world.setDayTime(this.world.getDayTime() + event.getSkipAmount());
+         // Updates the clock for all players
+         this.world.clockManager().setTotalTicks(this.world.dimensionType().defaultClock().get(), currentClockTime + event.getSkipAmount());
 +        MultiPaper.broadcastPacketToExternalServers(new TimeUpdatePacket(world, true)); // MultiPaper
+     }
  
-         // Forces the client to update to the new time immediately
-         for (Player p : this.getPlayers()) {
+     // Paper start

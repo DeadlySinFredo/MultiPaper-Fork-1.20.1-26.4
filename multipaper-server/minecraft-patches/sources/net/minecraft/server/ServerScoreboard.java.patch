@@ -12,7 +12,7 @@
  
  public class ServerScoreboard extends Scoreboard {
      private final MinecraftServer server;
-@@ -315,11 +_,25 @@
+@@ -311,11 +_,25 @@
      }
      // CraftBukkit start - Send to players
      private void broadcastAll(Packet<?> packet) {

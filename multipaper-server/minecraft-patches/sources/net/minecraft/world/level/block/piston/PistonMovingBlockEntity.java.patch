@@ -25,7 +25,7 @@
      private Direction direction = Direction.DOWN; // Paper - default to first value to avoid NPE
      private boolean extending = false;
      private boolean isSourcePiston = false;
-@@ -270,7 +_,7 @@
+@@ -280,7 +_,7 @@
      }
  
      public void finalTick() {
@@ -34,12 +34,12 @@
              this.progress = 1.0F;
              this.progressO = this.progress;
              this.level.removeBlockEntity(this.worldPosition);
-@@ -335,6 +_,8 @@
-             if (blockEntity.progress >= 1.0F) {
-                 blockEntity.progress = 1.0F;
+@@ -343,6 +_,8 @@
+             if (entity.progress >= 1.0F) {
+                 entity.progress = 1.0F;
              }
 +
-+            blockEntity.setChanged(); // MultiPaper
++            entity.setChanged(); // MultiPaper
          }
      }
  

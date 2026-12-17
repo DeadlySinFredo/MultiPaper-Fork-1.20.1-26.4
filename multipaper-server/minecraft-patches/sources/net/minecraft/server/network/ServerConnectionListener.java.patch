@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/network/ServerConnectionListener.java
 +++ b/net/minecraft/server/network/ServerConnectionListener.java
-@@ -49,7 +_,7 @@
+@@ -50,7 +_,7 @@
      }
  
      // Paper start - prevent blocking on adding a new connection while the server is ticking

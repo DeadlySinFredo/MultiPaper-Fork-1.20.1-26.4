@@ -1,10 +1,10 @@
 --- a/net/minecraft/world/level/block/CakeBlock.java
 +++ b/net/minecraft/world/level/block/CakeBlock.java
-@@ -111,6 +_,7 @@
-             if (!event.isCancelled()) {
-                 if (player.level().purpurConfig.playerBurpWhenFull && event.getFoodLevel() == 20 && oldFoodLevel < 20) player.burpDelay = player.level().purpurConfig.playerBurpDelay; // Purpur - Burp after eating food fills hunger bar completely
-                 player.getFoodData().eat(event.getFoodLevel() - oldFoodLevel, 0.1F);
-+                puregero.multipaper.MultiPaper.broadcastPacketToExternalServers((net.minecraft.server.level.ServerPlayer) player, new puregero.multipaper.externalserverprotocol.PlayerFoodUpdatePacket(player)); // MultiPaper
-             }
+@@ -121,6 +_,7 @@
+         if (!event.isCancelled()) {
+             if (player.level().purpurConfig.playerBurpWhenFull && event.getFoodLevel() == 20 && oldFoodLevel < 20) player.burpDelay = player.level().purpurConfig.playerBurpDelay; // Purpur - Burp after eating food fills hunger bar completely
+             player.getFoodData().eat(event.getFoodLevel() - oldFoodLevel, 0.1F);
++            puregero.multipaper.MultiPaper.broadcastPacketToExternalServers((net.minecraft.server.level.ServerPlayer) player, new puregero.multipaper.externalserverprotocol.PlayerFoodUpdatePacket(player)); // MultiPaper
+         }
  
-             ((net.minecraft.server.level.ServerPlayer) player).getBukkitEntity().sendHealthUpdate();
+         ((net.minecraft.server.level.ServerPlayer) player).getBukkitEntity().sendHealthUpdate();

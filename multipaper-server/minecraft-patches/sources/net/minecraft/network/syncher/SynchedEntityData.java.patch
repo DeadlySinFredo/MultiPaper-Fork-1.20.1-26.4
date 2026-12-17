@@ -1,8 +1,8 @@
 --- a/net/minecraft/network/syncher/SynchedEntityData.java
 +++ b/net/minecraft/network/syncher/SynchedEntityData.java
-@@ -186,6 +_,17 @@
+@@ -190,6 +_,17 @@
  
-         return list;
+         return values;
      }
 +    // MultiPaper start - Non-nullable version of packAll
 +    public List<SynchedEntityData.DataValue<?>> getAll() {

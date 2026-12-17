@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/level/saveddata/WeatherData.java
++++ b/net/minecraft/world/level/saveddata/WeatherData.java
+@@ -71,6 +_,7 @@
+         // CraftBukkit end
+         this.thundering = thundering;
+         this.setDirty();
++        if (this.level != null) puregero.multipaper.MultiPaperRainHandler.onWeatherChange(this, this.level.getWorld().getName()); // MultiPaper
+     }
+ 
+     public int getThunderTime() {
+@@ -109,6 +_,7 @@
+         // CraftBukkit end
+         this.raining = raining;
+         this.setDirty();
++        if (this.level != null) puregero.multipaper.MultiPaperRainHandler.onWeatherChange(this, this.level.getWorld().getName()); // MultiPaper
+     }
+ 
+     public int getRainTime() {

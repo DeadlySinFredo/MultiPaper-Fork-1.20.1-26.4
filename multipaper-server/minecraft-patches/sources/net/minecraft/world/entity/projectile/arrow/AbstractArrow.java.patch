@@ -1,11 +1,11 @@
 --- a/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
 +++ b/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
-@@ -299,7 +_,7 @@
+@@ -311,7 +_,7 @@
              } else if (this.isAlive() && !this.noPhysics) {
-                 ProjectileDeflection projectileDeflection = this.hitTargetsOrDeflectSelf(list);
+                 ProjectileDeflection deflection = this.hitTargetsOrDeflectSelf(entitiesHit);
                  this.needsSync = true;
--                if (this.getPierceLevel() > 0 && projectileDeflection == ProjectileDeflection.NONE) {
-+                if (false && this.getPierceLevel() > 0 && projectileDeflection == ProjectileDeflection.NONE) { // MultiPaper - temporarily disable piercing to prevent crashes
+-                if (this.getPierceLevel() > 0 && deflection == ProjectileDeflection.NONE) {
++                if (false && this.getPierceLevel() > 0 && deflection == ProjectileDeflection.NONE) { // MultiPaper - temporarily disable piercing to prevent crashes
                      continue;
                  }
                  break;

@@ -18,8 +18,8 @@
  public class ServerStatsCounter extends StatsCounter {
      private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 @@ -49,6 +_,7 @@
-             map.forEach((statType, map2) -> map1.putAll((Map<? extends Stat<?>, ? extends Integer>)map2));
-             return map1;
+             groupedStats.forEach((type, values) -> stats.putAll((Map<? extends Stat<?>, ? extends Integer>)values));
+             return stats;
          }, map -> map.entrySet().stream().collect(Collectors.groupingBy(entry -> entry.getKey().getType(), Util.toMap())));
 +    private final MinecraftServer server; // MultiPaper
      private final Path file;
@@ -27,14 +27,14 @@
  
 @@ -65,12 +_,19 @@
  
-     public ServerStatsCounter(MinecraftServer server, Path file) {
+     public ServerStatsCounter(final MinecraftServer server, final Path file) {
          this.file = file;
 -        if (Files.isRegularFile(file)) {
--            try (Reader bufferedReader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
--                JsonElement jsonElement = StrictJsonParser.parse(bufferedReader);
--                this.parse(server.getFixerUpper(), jsonElement);
--            } catch (IOException var8) {
--                LOGGER.error("Couldn't read statistics file {}", file, var8);
+-            try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+-                JsonElement element = StrictJsonParser.parse(reader);
+-                this.parse(server.getFixerUpper(), element);
+-            } catch (IOException e) {
+-                LOGGER.error("Couldn't read statistics file {}", file, e);
 +        this.server = server; // MultiPaper
 +        // MultiPaper start
 +        String json = null, uuid = this.file.getFileName().toString().split("\\.")[0];
@@ -48,8 +48,8 @@
 +        // MultiPaper end
 +            try {
 +                this.parse(server.getFixerUpper(), StrictJsonParser.parse(json)); // MultiPaper
-             } catch (JsonParseException var9) {
-                 LOGGER.error("Couldn't parse statistics file {}", file, var9);
+             } catch (JsonParseException e) {
+                 LOGGER.error("Couldn't parse statistics file {}", file, e);
              }
 @@ -90,15 +_,7 @@
  
@@ -58,11 +58,11 @@
 -        try {
 -            FileUtil.createDirectoriesSafe(this.file.getParent());
 -
--            try (Writer bufferedWriter = Files.newBufferedWriter(this.file, StandardCharsets.UTF_8)) {
--                GSON.toJson(this.toJson(), GSON.newJsonWriter(bufferedWriter));
+-            try (Writer writer = Files.newBufferedWriter(this.file, StandardCharsets.UTF_8)) {
+-                GSON.toJson(this.toJson(), GSON.newJsonWriter(writer));
 -            }
--        } catch (JsonIOException | IOException var6) {
--            LOGGER.error("Couldn't save stats to {}", this.file, var6);
+-        } catch (IOException | JsonIOException e) {
+-            LOGGER.error("Couldn't save stats to {}", this.file, e);
 -        }
 +        MultiPaper.writeStats(this.server.storageSource.levelDirectory.path().getFileName().toString(), this.file.getFileName().toString().split("\\.")[0], this.toJson()); // MultiPaper
      }
@@ -74,11 +74,11 @@
  
 -    protected JsonElement toJson() {
 +    public String toJson() { // MultiPaper - make public and return the json as a string
-         JsonObject jsonObject = new JsonObject();
-         jsonObject.add("stats", STATS_CODEC.encodeStart(JsonOps.INSTANCE, this.stats).getOrThrow());
-         jsonObject.addProperty("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
--        return jsonObject;
-+        return GSON.toJson(jsonObject); // MultiPaper
+         JsonObject result = new JsonObject();
+         result.add("stats", STATS_CODEC.encodeStart(JsonOps.INSTANCE, this.stats).getOrThrow());
+         result.addProperty("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
+-        return result;
++        return GSON.toJson(result); // MultiPaper
      }
  
      public void markAllDirty() {

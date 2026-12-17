@@ -1,14 +1,14 @@
 --- a/net/minecraft/world/level/chunk/storage/RegionFile.java
 +++ b/net/minecraft/world/level/chunk/storage/RegionFile.java
-@@ -862,6 +_,7 @@
+@@ -860,6 +_,7 @@
      }
  
-     public boolean hasChunk(ChunkPos chunkPos) {
+     public boolean hasChunk(final ChunkPos pos) {
 +        if (true) return true; // MultiPaper - always return true
-         return this.getOffset(chunkPos) != 0;
+         return this.getOffset(pos) != 0;
      }
  
-@@ -871,6 +_,7 @@
+@@ -869,6 +_,7 @@
  
      @Override
      public void close() throws IOException {

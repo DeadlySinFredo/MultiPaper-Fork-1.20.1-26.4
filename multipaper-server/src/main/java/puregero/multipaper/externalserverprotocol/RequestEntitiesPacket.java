@@ -52,7 +52,7 @@ public class RequestEntitiesPacket extends ExternalServerPacket {
 
     private void sendChunkLater(ExternalServerConnection connection, String world, int cx, int cz, int depth) {
         ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
-        NewChunkHolder chunkHolder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.asLong(cx, cz));
+        NewChunkHolder chunkHolder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.pack(cx, cz));
         if (chunkHolder == null || chunkHolder.getEntityChunk() == null) {
             if (depth >= 20 || Bukkit.isStopping()) {
                 LOGGER.warn(connection.externalServer.getName() + " is requesting entities " + world + "," + cx + "," + cz + " but we timed out waiting for them to load.");

@@ -4,8 +4,8 @@
          return this.causingEntity == this.directEntity;
      }
  
--    public DamageSource(Holder<DamageType> type, @Nullable Entity directEntity, @Nullable Entity causingEntity, @Nullable Vec3 damageSourcePosition) {
-+    public DamageSource(Holder<DamageType> type, @Nullable Entity directEntity, @Nullable Entity causingEntity, @Nullable Vec3 damageSourcePosition) { // MultiPaper - make public
+-    public DamageSource(
++    public DamageSource( // MultiPaper - make public
+         final Holder<DamageType> type, final @Nullable Entity directEntity, final @Nullable Entity causingEntity, final @Nullable Vec3 damageSourcePosition
+     ) {
          this.type = type;
-         this.causingEntity = causingEntity;
-         this.directEntity = directEntity;

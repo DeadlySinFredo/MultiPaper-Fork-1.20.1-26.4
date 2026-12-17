@@ -3,9 +3,9 @@
 @@ -26,7 +_,7 @@
      }
  
-     default boolean setRecipeUsed(ServerPlayer player, RecipeHolder<?> recipe) {
+     default boolean setRecipeUsed(final ServerPlayer player, final RecipeHolder<?> recipe) {
 -        if (!recipe.value().isSpecial() && player.level().getGameRules().get(GameRules.LIMITED_CRAFTING) && !player.getRecipeBook().contains(recipe.id())) {
 +        if (!recipe.value().isSpecial() && player.level().getGameRules().get(GameRules.LIMITED_CRAFTING) && !player.getRecipeBook().contains(recipe.id()) && false) { // MultiPaper - the recipe book is not synced between servers, allow any recipe
              return false;
-         } else {
-             this.setRecipeUsed(recipe);
+         }
+ 

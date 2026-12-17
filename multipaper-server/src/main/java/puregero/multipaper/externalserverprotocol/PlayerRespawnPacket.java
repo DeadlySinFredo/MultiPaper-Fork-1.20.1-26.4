@@ -35,7 +35,7 @@ public class PlayerRespawnPacket extends ExternalServerPacket {
         this.removalReason = removalReason;
         this.reason = reason;
         ServerLevel level = location == null || location.getWorld() == null ? null : ((CraftWorld) location.getWorld()).getHandle();
-        this.world = level == null ? null : level.levelStorageAccess.getLevelId();
+        this.world = level == null ? null : level.getWorld().getName();
         this.x = location == null ? 0 : location.getX();
         this.y = location == null ? 0 : location.getY();
         this.z = location == null ? 0 : location.getZ();
