@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/level/chunk/LevelChunkSection.java
++++ b/net/minecraft/world/level/chunk/LevelChunkSection.java
+@@ -15,7 +_,7 @@
+     private short fluidCount;
+     private short tickingBlockCount;
+     private short tickingFluidCount;
+-    private final PalettedContainer<BlockState> states;
++    public final PalettedContainer<BlockState> states; // MultiPaper - public
+     private PalettedContainer<Holder<Biome>> biomes; // CraftBukkit - read/write
+ 
+     // Paper start - block counting

@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
-@@ -122,6 +_,8 @@
+@@ -123,6 +_,8 @@
  import net.minecraft.world.scores.PlayerTeam;
  import net.minecraft.world.scores.Team;
  import org.jspecify.annotations.Nullable;
@@ -9,16 +9,16 @@
  
  public abstract class Player extends Avatar implements ContainerUser {
      public static final int MAX_HEALTH = 20;
-@@ -155,7 +_,7 @@
+@@ -156,7 +_,7 @@
      protected FoodData foodData = new FoodData();
      protected int jumpTriggerTime;
      public int takeXpDelay;
--    public int sleepCounter = 0;
+-    private int sleepCounter = 0;
 +    public int sleepCounter = 0; public int getSleepCounter() { return this.sleepCounter; } public void setSleepCounter(int sleepCounter) { this.sleepCounter = sleepCounter; } // MultiPaper - add getter and setter
      protected boolean wasUnderwater;
      private final Abilities abilities = new Abilities();
      public int experienceLevel = 0;
-@@ -313,15 +_,26 @@
+@@ -314,15 +_,26 @@
              this.setPos(nx, this.getY(), nz);
          }
  
@@ -47,7 +47,7 @@
          }
  
          if (!this.isEyeInFluid(FluidTags.WATER) && this.isEquipped(Items.TURTLE_HELMET)) {
-@@ -569,6 +_,7 @@
+@@ -570,6 +_,7 @@
      }
  
      private void touch(final Entity entity) {
@@ -55,7 +55,7 @@
          entity.playerTouch(this);
      }
  
-@@ -2018,6 +_,7 @@
+@@ -2033,6 +_,7 @@
      }
  
      public void resetAttackStrengthTicker() {

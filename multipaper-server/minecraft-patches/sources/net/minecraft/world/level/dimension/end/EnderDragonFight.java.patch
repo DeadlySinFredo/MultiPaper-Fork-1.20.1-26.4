@@ -16,7 +16,7 @@
 +    private long gatewaysSeed; // MultiPaper - add ender dragon fight syncing
      public static final Codec<EnderDragonFight> CODEC = RecordCodecBuilder.create(
          i -> i.group(
-                 Codec.BOOL.fieldOf("needs_state_scanning").orElse(true).forGetter(fight -> fight.needsStateScanning),
+                 ExtraCodecs.optionalAlwaysPresentFieldOf(Codec.BOOL, "needs_state_scanning", true).forGetter(fight -> fight.needsStateScanning),
 @@ -151,10 +_,11 @@
          this.level = level;
          this.origin = origin;
@@ -97,7 +97,7 @@
      }
  
      private boolean hasActiveExitPortal() {
-@@ -428,6 +_,7 @@
+@@ -427,6 +_,7 @@
              this.hasPreviouslyKilledDragon = true;
              this.dragonKilled = true;
              this.setDirty();
@@ -105,7 +105,7 @@
          }
      }
  
-@@ -455,6 +_,7 @@
+@@ -454,6 +_,7 @@
              int z = Mth.floor(96.0 * Math.sin(2.0 * (-Math.PI + (Math.PI / 20) * gateway)));
              this.spawnNewGateway(new BlockPos(x, 75, z));
              this.setDirty();
@@ -113,7 +113,7 @@
              return true; // Paper - More DragonBattle API
          }
          return false; // Paper - More DragonBattle API
-@@ -506,6 +_,7 @@
+@@ -505,6 +_,7 @@
              this.dragonUUID = dragon.getUUID();
              this.resetSpikeCrystals(); // Paper - Reset ender crystals on dragon spawn
              this.setDirty();
@@ -121,7 +121,7 @@
          }
  
          return dragon;
-@@ -547,6 +_,7 @@
+@@ -546,6 +_,7 @@
          this.resetSpikeCrystals();
          this.spawnExitPortal(true);
          this.setDirty();
@@ -129,7 +129,7 @@
      }
  
      public boolean hasPreviouslyKilledDragon() {
-@@ -627,6 +_,7 @@
+@@ -626,6 +_,7 @@
              this.spawnExitPortal(false);
              this.respawnCrystals = crystals.stream().map(EntityReference::of).toList();
              this.setDirty();

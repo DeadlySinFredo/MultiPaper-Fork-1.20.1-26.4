@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
 +++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
-@@ -27,6 +_,7 @@
+@@ -29,6 +_,7 @@
  import net.minecraft.world.phys.HitResult;
  import net.minecraft.world.phys.Vec3;
  import org.jspecify.annotations.Nullable;
@@ -8,7 +8,7 @@
  
  public class ThrownEnderpearl extends ThrowableItemProjectile {
      private long ticketTimer = 0L;
-@@ -96,7 +_,7 @@
+@@ -98,7 +_,7 @@
                  );
          }
  

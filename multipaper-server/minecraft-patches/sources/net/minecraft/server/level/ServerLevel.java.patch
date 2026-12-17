@@ -30,7 +30,16 @@
  
  public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGetter, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevelReader, ca.spottedleaf.moonrise.patches.chunk_tick_iteration.ChunkTickServerLevel { // Paper - rewrite chunk system // Paper - chunk tick iteration
      public static final BlockPos END_SPAWN_POINT = new BlockPos(100, 50, 0);
-@@ -204,8 +_,8 @@
+@@ -193,7 +_,7 @@
+     private static final int MAX_SCHEDULED_TICKS_PER_TICK = 65536;
+     private static final AtomicInteger ENTITY_COUNTER = new AtomicInteger();
+     private final List<ServerPlayer> players = Lists.newArrayList();
+-    private final ServerChunkCache chunkSource;
++    public final ServerChunkCache chunkSource; // MultiPaper - public
+     private final MinecraftServer server;
+     public final io.papermc.paper.world.saveddata.PaperLevelOverrides serverLevelData; // Paper - type
+     private final EntityTickList entityTickList = new EntityTickList();
+@@ -205,8 +_,8 @@
      private final SleepStatus sleepStatus;
      private int emptyTime;
      private final PortalForcer portalForcer;
@@ -41,7 +50,7 @@
      private final PathTypeCache pathTypesByPosCache = new PathTypeCache();
      private final Set<Mob> navigatingMobs = new ObjectOpenHashSet<>();
      private volatile boolean isUpdatingNavigations;
-@@ -213,6 +_,7 @@
+@@ -214,6 +_,7 @@
      private final ObjectLinkedOpenHashSet<BlockEventData> blockEvents = new ObjectLinkedOpenHashSet<>();
      private final List<BlockEventData> blockEventsToReschedule = new ArrayList<>(64);
      private boolean handlingTick;
@@ -49,7 +58,7 @@
      private final List<CustomSpawner> customSpawners;
      private @Nullable EnderDragonFight dragonFight;
      private final Int2ObjectMap<EnderDragonPart> dragonParts = new Int2ObjectOpenHashMap<>();
-@@ -830,6 +_,7 @@
+@@ -843,6 +_,7 @@
  
                  if (event.callEvent()) {
                      this.clockManager().setTotalTicks(defaultClock.get(), currentTime + event.getSkipAmount());
@@ -57,7 +66,7 @@
                  }
                  // Paper end - per-world time
              }
-@@ -890,6 +_,7 @@
+@@ -903,6 +_,7 @@
              this.entityTickList
                  .forEach(
                      entity -> {
@@ -65,7 +74,7 @@
                          if (!entity.isRemoved()) {
                              if (!tickRateManager.isEntityFrozen(entity)) {
                                  profiler.push("checkDespawn");
-@@ -963,7 +_,7 @@
+@@ -975,7 +_,7 @@
  
      private void wakeUpAllPlayers() {
          this.sleepStatus.removeAllSleepers();
@@ -74,7 +83,7 @@
      }
  
      // Paper start - optimise random ticking
-@@ -1463,6 +_,7 @@
+@@ -1474,6 +_,7 @@
          profiler.incrementCounter("tickNonPassenger");
          final boolean isActive = io.papermc.paper.entity.activation.ActivationRange.checkIfActive(entity); // Paper - EAR 2
          if (isActive) { // Paper - EAR 2
@@ -82,7 +91,7 @@
          entity.tick();
          entity.postTick(); // CraftBukkit
          } else {entity.inactiveTick();} // Paper - EAR 2
-@@ -1492,6 +_,7 @@
+@@ -1503,6 +_,7 @@
              profiler.incrementCounter("tickPassenger");
              // Paper start - EAR 2
              if (isActive) {
@@ -90,7 +99,7 @@
              entity.rideTick();
              entity.postTick(); // CraftBukkit
              } else {
-@@ -1717,6 +_,7 @@
+@@ -1728,6 +_,7 @@
                  return false;
              }
              // CraftBukkit end
@@ -98,7 +107,7 @@
  
              return this.moonrise$getEntityLookup().addNewEntity(entity); // Paper - rewrite chunk system
          }
-@@ -1964,6 +_,12 @@
+@@ -1975,6 +_,12 @@
              return;
          }
          // CraftBukkit end
@@ -111,7 +120,7 @@
          if (captureBlockStates) { return; } // Paper - Cancel all physics during placement
          this.updateNeighborsAt(pos, sourceBlock, ExperimentalRedstoneUtils.initialOrientation(this, null, null));
      }
-@@ -2306,6 +_,22 @@
+@@ -2317,6 +_,22 @@
          return entity != null ? entity : this.dragonParts.get(id);
      }
  
@@ -134,7 +143,7 @@
      @Override
      public Collection<EnderDragonPart> dragonParts() {
          return this.dragonParts.values();
-@@ -2415,6 +_,7 @@
+@@ -2422,6 +_,7 @@
          if (!this.serverLevelData.getRespawnData().positionEquals(respawnData)) {
              org.bukkit.Location previousLocation = this.getWorld().getSpawnLocation();
              this.serverLevelData.setSpawn(respawnData);

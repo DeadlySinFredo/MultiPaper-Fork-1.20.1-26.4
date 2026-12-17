@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/entity/Player.java
 +++ b/src/main/java/org/bukkit/entity/Player.java
-@@ -612,6 +_,84 @@
+@@ -615,6 +_,84 @@
          this.setRespawnLocation(location, force);
      }
  

@@ -77,7 +77,7 @@
          }
      }
  
-@@ -1426,6 +_,7 @@
+@@ -1433,6 +_,7 @@
  
      @Override
      public void saveData() {
@@ -85,7 +85,7 @@
          this.server.getHandle().playerIo.save(this.getHandle());
      }
  
-@@ -1485,6 +_,60 @@
+@@ -1492,6 +_,60 @@
          }
      }
  
@@ -146,7 +146,7 @@
      @Override
      public Collection<EnderPearl> getEnderPearls() {
          return this.getHandle().getEnderPearls().stream().map((e) -> (EnderPearl) e.getBukkitEntity()).collect(Collectors.toList());
-@@ -2239,6 +_,8 @@
+@@ -2245,6 +_,8 @@
              handle.expToDrop = data.getIntOr("expToDrop", 0);
              handle.keepLevel = data.getBooleanOr("keepLevel", false);
          });
@@ -155,7 +155,7 @@
      }
  
      public void setExtraData(ValueOutput output) {
-@@ -2260,6 +_,8 @@
+@@ -2266,6 +_,8 @@
          paper.putLong("LastLogin", handle.loginTime);
          paper.putLong("LastSeen", System.currentTimeMillis());
          // Paper end

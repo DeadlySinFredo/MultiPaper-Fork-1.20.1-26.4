@@ -7,4 +7,4 @@
 +                                            if (!level.hasChunkAt(spawnPos)) continue; // MultiPaper - don't load chunks when spawning phantoms
                                              BlockState blockState = level.getBlockState(spawnPos);
                                              FluidState fluidState = level.getFluidState(spawnPos);
-                                             if (NaturalSpawner.isValidEmptySpawnBlock(level, spawnPos, blockState, fluidState, EntityType.PHANTOM)) {
+                                             if (NaturalSpawner.isValidEmptySpawnBlock(level, spawnPos, blockState, fluidState, EntityTypes.PHANTOM)) {

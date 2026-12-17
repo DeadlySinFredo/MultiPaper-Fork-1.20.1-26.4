@@ -40,7 +40,7 @@
 @@ -397,6 +_,12 @@
      }
  
-     public void write(final ChunkPos pos, final @Nullable CompoundTag value) throws IOException { // Paper - rewrite chunk system - public
+     public void write(final ChunkPos pos, final @Nullable CompoundTag value) throws IOException {
 +        // MultiPaper start
 +        if (true) {
 +            MultiPaper.writeRegionFileNBT(folder.toFile(), pos, value);

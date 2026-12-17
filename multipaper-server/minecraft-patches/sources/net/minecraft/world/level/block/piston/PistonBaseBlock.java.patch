@@ -43,7 +43,7 @@
  
  public class PistonBaseBlock extends DirectionalBlock {
      public static final MapCodec<PistonBaseBlock> CODEC = RecordCodecBuilder.mapCodec(
-@@ -386,6 +_,9 @@
+@@ -385,6 +_,9 @@
              toUpdate[updateIndex++] = state;
          }
  
@@ -53,7 +53,7 @@
          for (int i = toPush.size() - 1; i >= 0; i--) {
              // Paper start - fix a variety of piston desync dupes
              boolean allowDesync = io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.allowPistonDuplication;
-@@ -396,23 +_,27 @@
+@@ -395,23 +_,27 @@
              pos = pos.relative(pushDirection);
              deleteAfterMove.remove(pos);
              BlockState actualState = Blocks.MOVING_PISTON.defaultBlockState().setValue(FACING, direction);
@@ -86,7 +86,7 @@
              PistonType type = this.isSticky ? PistonType.STICKY : PistonType.DEFAULT;
              BlockState state = Blocks.PISTON_HEAD.defaultBlockState().setValue(PistonHeadBlock.FACING, direction).setValue(PistonHeadBlock.TYPE, type);
              BlockState blockState = Blocks.MOVING_PISTON
-@@ -422,7 +_,10 @@
+@@ -421,7 +_,10 @@
              deleteAfterMove.remove(armPos);
              level.setBlock(armPos, blockState, Block.UPDATE_NONE | Block.UPDATE_MOVE_BY_PISTON);
              level.setBlockEntity(MovingPistonBlock.newMovingBlockEntity(armPos, blockState, state, direction, true, true));
@@ -97,7 +97,7 @@
  
          BlockState air = Blocks.AIR.defaultBlockState();
  
-@@ -460,8 +_,37 @@
+@@ -459,8 +_,37 @@
              level.updateNeighborsAt(armPos, Blocks.PISTON_HEAD, orientation);
          }
  

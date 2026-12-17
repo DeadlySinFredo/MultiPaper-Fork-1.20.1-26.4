@@ -40,10 +40,12 @@
  public abstract class PlayerList {
      public static final File USERBANLIST_FILE = new File("banned-players.json");
      public static final File IPBANLIST_FILE = new File("banned-ips.json");
-@@ -114,6 +_,7 @@
+@@ -113,7 +_,8 @@
+     private static final int SEND_PLAYER_INFO_INTERVAL = 600;
      private static final SimpleDateFormat BAN_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd 'at' HH:mm:ss z", Locale.ROOT);
      private final MinecraftServer server;
-     public final List<ServerPlayer> players = new java.util.concurrent.CopyOnWriteArrayList(); // CraftBukkit - ArrayList -> CopyOnWriteArrayList: Iterator safety
+-    private final List<ServerPlayer> players = new java.util.concurrent.CopyOnWriteArrayList(); // CraftBukkit - ArrayList -> CopyOnWriteArrayList: Iterator safety
++    public final List<ServerPlayer> players = new java.util.concurrent.CopyOnWriteArrayList(); // CraftBukkit - ArrayList -> CopyOnWriteArrayList: Iterator safety // MultiPaper - make public
 +    public final List<ServerPlayer> localPlayers = new java.util.concurrent.CopyOnWriteArrayList(); // MultiPaper
      private final Map<UUID, ServerPlayer> playersByUUID = Maps.newHashMap();
      private final UserBanList bans;
@@ -78,7 +80,7 @@
          ServerLevel level = player.level();
          String address = connection.getLoggableAddress(this.server.logIPs());
          LevelData levelData = level.getLevelData();
-@@ -222,6 +_,7 @@
+@@ -223,6 +_,7 @@
  
          // player.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(this.players)); // CraftBukkit - replaced with loop below
          this.players.add(player);
@@ -86,7 +88,7 @@
          this.playersByName.put(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT), player); // Spigot
          this.playersByUUID.put(player.getUUID(), player);
          // this.broadcastAll(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(player))); // CraftBukkit - replaced with loop below
-@@ -253,6 +_,8 @@
+@@ -254,6 +_,8 @@
          }
          // CraftBukkit end
  
@@ -95,7 +97,7 @@
          // CraftBukkit start - sendAll above replaced with this loop
          ClientboundPlayerInfoUpdatePacket packet = ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(player)); // Paper - Add Listing API for Player
  
-@@ -414,6 +_,7 @@
+@@ -415,6 +_,7 @@
  
      protected void save(final ServerPlayer player) {
          if (!player.getBukkitEntity().isPersistent()) return; // CraftBukkit
@@ -103,7 +105,7 @@
          player.lastSave = MinecraftServer.currentTick; // Paper - Incremental chunk and player saving
          this.playerIo.save(player);
          ServerStatsCounter stats = player.getStats(); // CraftBukkit
-@@ -443,7 +_,7 @@
+@@ -444,7 +_,7 @@
          }
  
          org.bukkit.event.player.PlayerQuitEvent playerQuitEvent = new org.bukkit.event.player.PlayerQuitEvent(player.getBukkitEntity(), leaveMessage, player.quitReason); // Paper - Adventure & Add API for quit reason
@@ -112,15 +114,15 @@
          player.getBukkitEntity().disconnect();
  
          // CraftBukkit end
-@@ -499,6 +_,7 @@
+@@ -500,6 +_,7 @@
          player.retireScheduler(); // Paper - Folia schedulers
-         player.getAdvancements().stopListening();
+         player.getAdvancements().clearTriggers();
          this.players.remove(player);
 +        if (!(player instanceof ExternalPlayer)) this.localPlayers.remove(player); // MultiPaper
          this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
          this.server.getCustomBossEvents().onPlayerDisconnect(player);
          UUID uuid = player.getUUID();
-@@ -527,6 +_,9 @@
+@@ -528,6 +_,9 @@
          // This removes the scoreboard (and player reference) for the specific player in the manager
          this.cserver.getScoreboardManager().removePlayer(player.getBukkitEntity());
          // CraftBukkit end
@@ -130,7 +132,7 @@
          return playerQuitEvent.quitMessage(); // Paper - Adventure
      }
  
-@@ -540,6 +_,13 @@
+@@ -541,6 +_,13 @@
      }
      // Paper end - PlayerLoginEvent
      public LoginResult canPlayerLogin(final SocketAddress address, final NameAndId nameAndId) { // Paper - PlayerLoginEvent
@@ -144,7 +146,7 @@
          LoginResult whitelistEventResult; // Paper
          // Paper start - Fix MC-158900
          UserBanListEntry ban1;
-@@ -595,6 +_,12 @@
+@@ -596,6 +_,12 @@
  
      // Paper start - respawn event
      public ServerPlayer respawn(final ServerPlayer serverPlayer, final boolean keepAllPlayerData, final Entity.RemovalReason removalReason, final org.bukkit.event.player.PlayerRespawnEvent.RespawnReason respawnReason) {
@@ -157,7 +159,7 @@
          ServerPlayer.RespawnResult result = serverPlayer.findRespawnPositionAndUseSpawnBlock0(!keepAllPlayerData, TeleportTransition.DO_NOTHING, respawnReason);
          if (result == null) { // disconnected player during the respawn event
              return serverPlayer;
-@@ -603,6 +_,7 @@
+@@ -604,6 +_,7 @@
          Level fromLevel = serverPlayer.level();
          // Paper end - respawn event
          this.players.remove(serverPlayer);
@@ -165,7 +167,7 @@
          this.playersByName.remove(serverPlayer.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Paper
          serverPlayer.level().removePlayerImmediately(serverPlayer, removalReason);
          ServerLevel level = respawnInfo.newLevel();
-@@ -647,6 +_,7 @@
+@@ -648,6 +_,7 @@
          this.sendPlayerPermissionLevel(player);
          level.addRespawnedPlayer(player);
          this.players.add(player);
@@ -173,7 +175,7 @@
          this.playersByName.put(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT), player); // Paper
          this.playersByUUID.put(player.getUUID(), player);
          player.initInventoryMenu();
-@@ -704,6 +_,26 @@
+@@ -705,6 +_,26 @@
          ).callEvent();
          // Paper end
  
@@ -200,7 +202,7 @@
          return player;
      }
  
-@@ -733,13 +_,27 @@
+@@ -734,13 +_,27 @@
          this.sendPlayerPermissionLevel(player, permissions, recalculatePermissions); // Paper - avoid recalculating permissions if possible
      }
  
@@ -229,7 +231,7 @@
              }
              // CraftBukkit end
              this.sendAllPlayerInfoIn = 0;
-@@ -910,7 +_,8 @@
+@@ -911,7 +_,8 @@
  
      // Paper start - whitelist verify event / login event
      public LoginResult canBypassFullServerLogin(final NameAndId nameAndId, final LoginResult currentResult) {
@@ -239,7 +241,7 @@
          final io.papermc.paper.event.player.PlayerServerFullCheckEvent fullCheckEvent = new io.papermc.paper.event.player.PlayerServerFullCheckEvent(
              new com.destroystokyo.paper.profile.CraftPlayerProfile(nameAndId),
              io.papermc.paper.adventure.PaperAdventure.asAdventure(currentResult.message),
-@@ -967,8 +_,12 @@
+@@ -970,8 +_,12 @@
          final ResourceKey<Level> dimension,
          final Packet<?> packet
      ) {
@@ -253,7 +255,7 @@
              // CraftBukkit start - Test if player receiving packet can see the source of the packet
              if (except != null && !player.getBukkitEntity().canSee(except.getBukkitEntity())) {
                 continue;
-@@ -980,10 +_,37 @@
+@@ -983,10 +_,37 @@
                  double zd = z - player.getZ();
                  if (xd * xd + yd * yd + zd * zd < range * range) {
                      player.connection.send(packet);
@@ -291,7 +293,7 @@
  
      public void saveAll() {
          // Paper start - Incremental chunk and player saving
-@@ -995,7 +_,7 @@
+@@ -998,7 +_,7 @@
          // Paper start - Incremental chunk and player saving
              int numSaved = 0;
              final long now = MinecraftServer.currentTick;
@@ -300,7 +302,7 @@
              if (interval == -1 || now - player.lastSave >= interval) {
                  this.save(player);
                  if (interval != -1 && ++numSaved >= io.papermc.paper.configuration.GlobalConfiguration.get().playerAutoSave.maxPerTick()) {
-@@ -1078,6 +_,11 @@
+@@ -1081,6 +_,11 @@
  
      public boolean isUsingWhitelist() {
          return this.server.isUsingWhitelist();
