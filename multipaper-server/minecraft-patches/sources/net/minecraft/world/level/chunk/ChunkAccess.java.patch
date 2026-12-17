@@ -3,7 +3,7 @@
 @@ -62,7 +_,7 @@
      private static final Logger LOGGER = LogUtils.getLogger();
      private static final LongSet EMPTY_REFERENCE_SET = new LongOpenHashSet();
-     protected final ShortList[] postProcessing;
+     protected final @Nullable ShortList[] postProcessing;
 -    private volatile boolean unsaved;
 +    public volatile boolean unsaved; // MultiPaper - make public
      private volatile boolean isLightCorrect;

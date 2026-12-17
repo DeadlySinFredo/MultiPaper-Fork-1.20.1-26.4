@@ -191,7 +191,7 @@ public class MultiPaper {
     }
     
     public static void runSync(Runnable runnable) {
-        if (MinecraftServer.getServer() == null) {
+        if (!MultiPaperConnection.serverCreated || MinecraftServer.getServer() == null) { // MultiPaper - no MinecraftServer class init before Bootstrap
             // Wait a bit for the server to start up
             CompletableFuture.delayedExecutor(50, TimeUnit.MILLISECONDS).execute(() -> runSync(runnable));
             return;
@@ -275,13 +275,17 @@ public class MultiPaper {
     // MultiPaper start - 1.20.5 item components need the registry access to be (de)serialized
     public static CompoundTag saveItem(net.minecraft.world.item.ItemStack stack, CompoundTag into) {
         if (!stack.isEmpty()) {
-            stack.save(MinecraftServer.getServer().registryAccess(), into);
+            // 1.21.5+: ItemStack.save is gone, the codec writes the same id/count/components compound
+            net.minecraft.nbt.Tag saved = net.minecraft.world.item.ItemStack.CODEC.encodeStart(MinecraftServer.getServer().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack).getOrThrow();
+            if (saved instanceof CompoundTag savedTag) {
+                into.merge(savedTag);
+            }
         }
         return into;
     }
 
     public static net.minecraft.world.item.ItemStack loadItem(CompoundTag tag) {
-        return tag.contains("id") ? net.minecraft.world.item.ItemStack.parseOptional(MinecraftServer.getServer().registryAccess(), tag) : net.minecraft.world.item.ItemStack.EMPTY;
+        return tag.contains("id") ? net.minecraft.world.item.ItemStack.CODEC.parse(MinecraftServer.getServer().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag).result().orElse(net.minecraft.world.item.ItemStack.EMPTY) : net.minecraft.world.item.ItemStack.EMPTY;
     }
     // MultiPaper end
 

@@ -1,8 +1,8 @@
 --- a/net/minecraft/world/level/dimension/end/EndDragonFight.java
 +++ b/net/minecraft/world/level/dimension/end/EndDragonFight.java
 @@ -58,6 +_,8 @@
- import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
  import net.minecraft.world.phys.AABB;
+ import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.externalserverprotocol.SetEndDragonFightDataPacket;
@@ -18,15 +18,15 @@
          )
          .setPlayBossMusic(true)
          .setCreateWorldFog(true);
-@@ -97,6 +_,7 @@
+@@ -93,6 +_,7 @@
+     public @Nullable DragonRespawnAnimation respawnStage;
      private int respawnTime;
-     @Nullable
-     public List<EndCrystal> respawnCrystals;
+     public @Nullable List<EndCrystal> respawnCrystals;
 +    private final long gatewaysSeed; // MultiPaper - add ender dragon fight syncing
  
      public EndDragonFight(ServerLevel level, long seed, EndDragonFight.Data data) {
          this(level, seed, data, BlockPos.ZERO);
-@@ -106,6 +_,25 @@
+@@ -102,6 +_,25 @@
          this.level = level;
          this.origin = origin;
          this.validPlayer = EntitySelector.ENTITY_STILL_ALIVE.and(EntitySelector.withinDistance(origin.getX(), 128 + origin.getY(), origin.getZ(), 192.0));
@@ -52,7 +52,7 @@
          this.needsStateScanning = data.needsStateScanning;
          this.dragonUUID = data.dragonUUID.orElse(null);
          this.dragonKilled = data.dragonKilled;
-@@ -114,25 +_,19 @@
+@@ -110,25 +_,19 @@
              this.respawnStage = DragonRespawnAnimation.START;
          }
          // Paper start - Add config to disable ender dragon legacy check
@@ -82,17 +82,17 @@
      }
  
      @Deprecated
-@@ -161,7 +_,8 @@
+@@ -157,7 +_,8 @@
          }
  
          if (!this.dragonEvent.getPlayers().isEmpty()) {
--            this.level.getChunkSource().addRegionTicket(TicketType.DRAGON, new ChunkPos(0, 0), 9, Unit.INSTANCE);
-+            if (this.dragonEvent.getPlayers().stream().anyMatch(MultiPaper::isRealPlayer)) this.level.getChunkSource().addRegionTicket(TicketType.DRAGON, new ChunkPos(0, 0), 9, Unit.INSTANCE); // MultiPaper - only request chunk ownership if we have a player there
+-            this.level.getChunkSource().addTicketWithRadius(TicketType.DRAGON, new ChunkPos(0, 0), 9);
++            if (this.dragonEvent.getPlayers().stream().anyMatch(MultiPaper::isRealPlayer)) this.level.getChunkSource().addTicketWithRadius(TicketType.DRAGON, new ChunkPos(0, 0), 9); // MultiPaper - only request chunk ownership if we have a player there
 +            if (!MultiPaper.isChunkLocal(this.level, new BlockPos(0, 0, 0))) return; // MultiPaper - only tick the dragon if we own the end island
              boolean isArenaLoaded = this.isArenaLoaded();
              if (this.needsStateScanning && isArenaLoaded) {
                  this.scanState();
-@@ -225,6 +_,8 @@
+@@ -221,6 +_,8 @@
          if (!this.previouslyKilled && this.dragonKilled) {
              this.dragonKilled = false;
          }
@@ -101,7 +101,7 @@
      }
  
      private void findOrCreateDragon() {
-@@ -235,6 +_,7 @@
+@@ -231,6 +_,7 @@
          } else {
              LOGGER.debug("Haven't seen our dragon, but found another one to use.");
              this.dragonUUID = dragons.get(0).getUUID();
@@ -109,7 +109,7 @@
          }
      }
  
-@@ -255,6 +_,8 @@
+@@ -251,6 +_,8 @@
              } else {
                  this.respawnStage = state;
              }
@@ -118,7 +118,7 @@
          }
      }
  
-@@ -392,6 +_,7 @@
+@@ -387,6 +_,7 @@
  
              this.previouslyKilled = true;
              this.dragonKilled = true;
@@ -126,7 +126,7 @@
          }
      }
  
-@@ -425,6 +_,7 @@
+@@ -420,6 +_,7 @@
              int floor = Mth.floor(96.0 * Math.cos(2.0 * (-Math.PI + (Math.PI / 20) * i)));
              int floor1 = Mth.floor(96.0 * Math.sin(2.0 * (-Math.PI + (Math.PI / 20) * i)));
              this.spawnNewGateway(new BlockPos(floor, 75, floor1));
@@ -134,7 +134,7 @@
          }
      }
  
-@@ -472,6 +_,7 @@
+@@ -468,6 +_,7 @@
              this.level.addFreshEntity(enderDragon);
              this.dragonUUID = enderDragon.getUUID();
              this.resetSpikeCrystals(); // Paper - Reset ender crystals on dragon spawn
@@ -142,7 +142,7 @@
          }
  
          return enderDragon;
-@@ -502,6 +_,7 @@
+@@ -498,6 +_,7 @@
              this.respawnTime = 0;
              this.resetSpikeCrystals();
              this.spawnExitPortal(true);
@@ -150,7 +150,7 @@
          } else {
              this.updateCrystalCount();
              if (this.level.getEntity(this.dragonUUID) instanceof EnderDragon enderDragon) {
-@@ -589,6 +_,7 @@
+@@ -585,6 +_,7 @@
              this.respawnTime = 0;
              this.spawnExitPortal(false);
              this.respawnCrystals = crystals;

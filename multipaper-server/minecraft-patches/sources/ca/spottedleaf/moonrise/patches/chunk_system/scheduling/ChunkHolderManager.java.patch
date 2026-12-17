@@ -1,6 +1,6 @@
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
-@@ -1006,6 +_,11 @@
+@@ -1104,6 +_,11 @@
              loadTask.schedule();
  
              // Note: no need to busy wait on the chunk queue, poi load will complete off-main
@@ -12,7 +12,7 @@
  
              boolean interrupted = false;
              while (!isCompleted.get()) {
-@@ -1048,7 +_,7 @@
+@@ -1141,7 +_,7 @@
          }
      }
  
@@ -21,7 +21,7 @@
          holder.onUnload();
          this.autoSaveQueue.remove(holder);
          PlatformHooks.get().onChunkHolderDelete(this.world, holder.vanillaChunkHolder);
-@@ -1304,6 +_,115 @@
+@@ -1400,6 +_,115 @@
              this.processTicketOp(operation);
          }
      }
@@ -81,7 +81,7 @@
 +                    removed = true; // MultiPaper
 +                } else {
 +                    // add cooldown so the next unload check is not immediately next tick
-+                    this.addTicketAtLevel(TicketType.UNLOAD_COOLDOWN, chunkHolder.chunkX, chunkHolder.chunkZ, MAX_TICKET_LEVEL, Unit.INSTANCE);
++                    this.addTicketAtLevel(UNLOAD_COOLDOWN, chunkHolder.chunkX, chunkHolder.chunkZ, MAX_TICKET_LEVEL, null); // MultiPaper - moonrise's own unload cooldown ticket
 +                }
 +            } finally {
 +                this.taskScheduler.schedulingLockArea.unlock(schedulingLock2);

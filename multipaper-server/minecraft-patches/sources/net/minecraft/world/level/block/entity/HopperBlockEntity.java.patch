@@ -1,23 +1,19 @@
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-@@ -1,8 +_,11 @@
+@@ -1,7 +_,9 @@
  package net.minecraft.world.level.block.entity;
  
 +import net.minecraft.server.level.ServerLevel; // MultiPaper
  import java.util.List;
  import java.util.function.BooleanSupplier;
- import javax.annotation.Nullable;
-+
 +import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.Direction;
- import net.minecraft.core.HolderLookup;
-@@ -26,7 +_,12 @@
- import net.minecraft.world.level.block.ChestBlock;
- import net.minecraft.world.level.block.HopperBlock;
- import net.minecraft.world.level.block.state.BlockState;
-+import net.minecraft.world.level.chunk.LevelChunk;
+ import net.minecraft.core.NonNullList;
+@@ -27,6 +_,10 @@
+ import net.minecraft.world.level.storage.ValueOutput;
  import net.minecraft.world.phys.AABB;
+ import org.jspecify.annotations.Nullable;
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.MultiPaperContainerHandler;
 +import puregero.multipaper.MultiPaperEntityInteractHandler;
@@ -25,7 +21,7 @@
  
  public class HopperBlockEntity extends RandomizableContainerBlockEntity implements Hopper {
      public static final int MOVE_ITEM_SPEED = 8;
-@@ -250,7 +_,7 @@
+@@ -255,7 +_,7 @@
                          origItemStack.setCount(originalItemCount - movedItemCount + remainingItemCount);
                      }
                      hopper.setItem(i, origItemStack);
@@ -34,7 +30,7 @@
                      return true;
                  }
                  origItemStack.setCount(originalItemCount);
-@@ -280,6 +_,20 @@
+@@ -285,6 +_,20 @@
              }
          }
  
@@ -55,7 +51,7 @@
          final ItemStack remainingItem = addItem(container, hopper, movedItem, null);
          final int remainingItemCount = remainingItem.getCount();
          if (remainingItemCount != movedItemCount) {
-@@ -527,7 +_,12 @@
+@@ -532,7 +_,12 @@
          BlockPos blockPos = BlockPos.containing(hopper.getLevelX(), hopper.getLevelY() + 1.0, hopper.getLevelZ());
          BlockState blockState = level.getBlockState(blockPos);
          Container sourceContainer = getSourceContainer(level, hopper, blockPos, blockState);
@@ -69,7 +65,7 @@
              Direction direction = Direction.DOWN;
              skipPullModeEventFire = skipHopperEvents; // Paper - Perf: Optimize Hoppers
  
-@@ -667,6 +_,7 @@
+@@ -672,6 +_,7 @@
  
      private static ItemStack tryMoveInItem(@Nullable Container source, Container destination, ItemStack stack, int slot, @Nullable Direction direction) {
          ItemStack item = destination.getItem(slot);
@@ -77,7 +73,7 @@
          if (canPlaceItemInContainer(destination, stack, slot, direction)) {
              boolean flag = false;
              boolean isEmpty = destination.isEmpty();
-@@ -701,6 +_,7 @@
+@@ -706,6 +_,7 @@
                      hopperBlockEntity.setCooldown(hopperBlockEntity.level.spigotConfig.hopperTransfer - min); // Spigot
                  }
  

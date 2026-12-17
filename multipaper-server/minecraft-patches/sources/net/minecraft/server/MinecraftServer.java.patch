@@ -1,15 +1,15 @@
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -13,6 +_,7 @@
+@@ -10,6 +_,7 @@
  import com.mojang.jtracy.DiscontinuousFrame;
  import com.mojang.jtracy.TracyClient;
  import com.mojang.logging.LogUtils;
 +import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
- import it.unimi.dsi.fastutil.longs.LongIterator;
  import it.unimi.dsi.fastutil.objects.ObjectArrayList;
  import it.unimi.dsi.fastutil.objects.ObjectArraySet;
-@@ -173,6 +_,12 @@
- import net.minecraft.world.phys.Vec3;
+ import java.io.File;
+@@ -185,6 +_,12 @@
+ import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
  
 +import puregero.multipaper.MultiPaper;
@@ -18,10 +18,18 @@
 +import puregero.multipaper.MultiPaperFileSyncer;
 +import puregero.multipaper.externalserverprotocol.DifficultyUpdatePacket;
 +
- public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements ServerInfo, ChunkIOErrorReporter, CommandSource, ca.spottedleaf.moonrise.patches.chunk_system.server.ChunkSystemMinecraftServer { // Paper - rewrite chunk system
+ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements ServerInfo, CommandSource, ChunkIOErrorReporter, ca.spottedleaf.moonrise.patches.chunk_system.server.ChunkSystemMinecraftServer { // Paper - rewrite chunk system
      private static MinecraftServer SERVER; // Paper
      public static final Logger LOGGER = LogUtils.getLogger();
-@@ -1002,7 +_,43 @@
+@@ -505,6 +_,7 @@
+     ) {
+         super("Server");
+         SERVER = this; // Paper - better singleton
++        puregero.multipaper.MultiPaperConnection.serverCreated = true; // MultiPaper - the master connection may now touch MinecraftServer
+         this.registries = worldStem.registries();
+         this.worldData = worldStem.worldData();
+         if (false && !this.registries.compositeAccess().lookupOrThrow(Registries.LEVEL_STEM).containsKey(LevelStem.OVERWORLD)) { // CraftBukkit - initialised later
+@@ -1016,7 +_,43 @@
              this.cancelRecordingMetrics();
          }
  
@@ -39,7 +47,7 @@
 +                LOGGER.error("The server has not stopped after {} seconds! Creating thread dump", (System.currentTimeMillis() - start) / 1000);
 +                if (shutdownThread.isAlive()) {
 +                    LOGGER.error("{} Stack:", shutdownThread.getName());
-+                    for (StackTraceElement element : io.papermc.paper.util.StacktraceDeobfuscator.INSTANCE.deobfuscateStacktrace(shutdownThread.getStackTrace())) {
++                    for (StackTraceElement element : shutdownThread.getStackTrace() /* MultiPaper - mojmap runtime, no deobfuscation needed */) {
 +                        LOGGER.error("\t{}", element);
 +                    }
 +                } else {
@@ -51,7 +59,7 @@
 +                    for (Map.Entry<Thread, StackTraceElement[]> entry : Thread.getAllStackTraces().entrySet()) {
 +                        Thread thread = entry.getKey();
 +                        LOGGER.error("\t{} Stack:", thread.getName());
-+                        for (StackTraceElement element : io.papermc.paper.util.StacktraceDeobfuscator.INSTANCE.deobfuscateStacktrace(entry.getValue())) {
++                        for (StackTraceElement element : entry.getValue() /* MultiPaper - mojmap runtime */) {
 +                            LOGGER.error("\t\t{}", element);
 +                        }
 +                    }
@@ -66,7 +74,7 @@
          Commands.COMMAND_SENDING_POOL.shutdownNow(); // Paper - Perf: Async command map building; Shutdown and don't bother finishing
          // Purpur start - UPnP Port Forwarding
          if (upnp) {
-@@ -1021,7 +_,21 @@
+@@ -1035,7 +_,20 @@
          }
          // CraftBukkit end
          if (io.papermc.paper.plugin.PluginInitializerManager.instance().pluginRemapper != null) io.papermc.paper.plugin.PluginInitializerManager.instance().pluginRemapper.shutdown(); // Paper - Plugin remapping
@@ -77,8 +85,7 @@
 +
 +        // MultiPaper start
 +        for (ServerLevel world : this.getAllLevels()) {
-+            for (net.minecraft.server.level.ServerChunkCache.ChunkAndHolder chunkAndHolder : world.moonrise$getEntityTickingChunks().copy()) {
-+                net.minecraft.world.level.chunk.LevelChunk chunk = chunkAndHolder.chunk();
++            for (net.minecraft.world.level.chunk.LevelChunk chunk : world.moonrise$getEntityTickingChunks().copy()) {
 +                NewChunkHolder chunkHolder = chunk.getChunkHolder();
 +                if (chunkHolder.hasExternalLockRequest) {
 +                    MultiPaper.unlockChunk(chunkHolder, chunk, chunkHolder.getEntityChunk());
@@ -89,7 +96,7 @@
          this.isSaving = true;
          if (this.playerList != null) {
              LOGGER.info("Saving players");
-@@ -1078,6 +_,10 @@
+@@ -1098,6 +_,10 @@
          }
          // Paper end - rewrite chunk system
          // Paper start - Improved watchdog support - move final shutdown items here
@@ -98,9 +105,9 @@
 +        LOGGER.info("Closing MultiPaper File Syncer"); // MultiPaper
 +        MultiPaperFileSyncer.onStop().join(); // MultiPaper
          Util.shutdownExecutors();
-         try {
-             net.minecrell.terminalconsole.TerminalConsoleAppender.close(); // Paper - Use TerminalConsoleAppender
-@@ -1578,6 +_,8 @@
+         this.onServerExit();
+         // Paper end - Improved watchdog support - move final shutdown items here
+@@ -1650,6 +_,8 @@
              this.status = this.buildServerStatus();
          }
  
@@ -109,15 +116,15 @@
          this.ticksUntilAutosave--;
          // Paper start - Incremental chunk and player saving
          final ProfilerFiller profiler = Profiler.get();
-@@ -1624,6 +_,7 @@
-         this.tickTimes10s.add(this.tickCount, l);
-         this.tickTimes60s.add(this.tickCount, l);
-         // Paper end - Add tick times API and /mspt command
-+        MultiPaper.sendTickTime(Util.getNanos() - nanos, recentTps[0]); // MultiPaper
+@@ -1690,6 +_,7 @@
+         this.aggregatedTickTimesNanos += l;
+         this.tickTimesNanos[i1] = l;
+         this.smoothedTickTimeMillis = this.smoothedTickTimeMillis * 0.8F + (float)l / (float)TimeUtil.NANOSECONDS_PER_MILLISECOND * 0.19999999F;
++        MultiPaper.sendTickTime(Util.getNanos() - nanos, this.getTPS()[1]); // MultiPaper - 1m average, was recentTps[0]
          this.logTickMethodTime(nanos);
          profilerFiller.pop();
      }
-@@ -1736,6 +_,7 @@
+@@ -1821,6 +_,7 @@
              long worldTime = level.getGameTime();
              final ClientboundSetTimePacket worldPacket = new ClientboundSetTimePacket(worldTime, dayTime, doDaylight);
              for (Player entityhuman : level.players()) {
@@ -125,7 +132,7 @@
                  if (!(entityhuman instanceof ServerPlayer) || (!level.isForceTime() && (tickCount + entityhuman.getId()) % 20 != 0)) { // Purpur - Configurable daylight cycle
                      continue;
                  }
-@@ -1750,6 +_,9 @@
+@@ -1835,6 +_,9 @@
          }
  
          this.isIteratingOverLevels = true; // Paper - Throw exception on world create while being ticked
@@ -135,7 +142,7 @@
          for (ServerLevel serverLevel : this.getAllLevels()) {
              serverLevel.hasPhysicsEvent = org.bukkit.event.block.BlockPhysicsEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - BlockPhysicsEvent
              serverLevel.hasEntityMoveEvent = io.papermc.paper.event.entity.EntityMoveEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - Add EntityMoveEvent
-@@ -1781,6 +_,8 @@
+@@ -1866,6 +_,8 @@
          }
          this.isIteratingOverLevels = false; // Paper - Throw exception on world create while being ticked
  
@@ -144,8 +151,8 @@
          profilerFiller.popPush("connection");
          this.tickConnection();
          profilerFiller.popPush("players");
-@@ -1983,6 +_,7 @@
-             level.setSpawnSettings(worldData.getDifficulty() != Difficulty.PEACEFUL && ((net.minecraft.server.dedicated.DedicatedServer) this).settings.getProperties().spawnMonsters);
+@@ -2072,6 +_,7 @@
+             level.setSpawnSettings(level.isSpawningMonsters());
              // this.getPlayerList().getPlayers().forEach(this::sendDifficultyUpdate);
              // Paper end - per level difficulty
 +            if (!DifficultyUpdatePacket.updatingDifficulty) MultiPaper.broadcastPacketToExternalServers(level.getWorld().getName(), new DifficultyUpdatePacket(level)); // MultiPaper

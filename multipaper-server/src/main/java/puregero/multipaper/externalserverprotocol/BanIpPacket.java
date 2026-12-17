@@ -34,8 +34,8 @@ public class BanIpPacket extends ExternalServerPacket {
 
     public BanIpPacket(FriendlyByteBuf in) {
         ip = in.readBoolean() ? in.readUtf() : null;
-        created = in.readBoolean() ? in.readDate() : null;
-        expires = in.readBoolean() ? in.readDate() : null;
+        created = in.readBoolean() ? new Date(in.readLong()) : null;
+        expires = in.readBoolean() ? new Date(in.readLong()) : null;
         reason = in.readBoolean() ? in.readUtf() : null;
         source = in.readBoolean() ? in.readUtf() : null;
     }
@@ -49,12 +49,12 @@ public class BanIpPacket extends ExternalServerPacket {
 
         out.writeBoolean(created != null);
         if (created != null) {
-            out.writeDate(created);
+            out.writeLong(created.getTime());
         }
 
         out.writeBoolean(expires != null);
         if (expires != null) {
-            out.writeDate(expires);
+            out.writeLong(expires.getTime());
         }
 
         out.writeBoolean(reason != null);

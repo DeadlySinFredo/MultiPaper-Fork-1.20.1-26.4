@@ -1,8 +1,8 @@
 --- a/purpur-api/build.gradle.kts
 +++ b/purpur-api/build.gradle.kts
-@@ -104,14 +_,17 @@
+@@ -102,14 +_,17 @@
          java {
-             srcDir(generatedApiPath)
+             srcDir(generatedDir)
              srcDir(file("../paper-api/src/main/java"))
 +            srcDir(file("../purpur-api/src/main/java")) // MultiPaper
          }

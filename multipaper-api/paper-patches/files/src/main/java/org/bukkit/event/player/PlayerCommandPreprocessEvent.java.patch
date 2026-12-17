@@ -1,11 +1,11 @@
 --- a/src/main/java/org/bukkit/event/player/PlayerCommandPreprocessEvent.java
 +++ b/src/main/java/org/bukkit/event/player/PlayerCommandPreprocessEvent.java
-@@ -53,7 +_,7 @@
- 
+@@ -58,7 +_,7 @@
+     @ApiStatus.Internal
      public PlayerCommandPreprocessEvent(@NotNull final Player player, @NotNull final String message) {
          super(player);
--        this.recipients = new HashSet<Player>(player.getServer().getOnlinePlayers());
-+        this.recipients = new HashSet<Player>(player.getServer().getAllOnlinePlayers()); // MultiPaper
+-        this.recipients = new HashSet<>(player.getServer().getOnlinePlayers());
++        this.recipients = new HashSet<>(player.getServer().getAllOnlinePlayers()); // MultiPaper
          this.message = message;
      }
  

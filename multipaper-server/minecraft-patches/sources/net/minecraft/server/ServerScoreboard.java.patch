@@ -1,9 +1,9 @@
 --- a/net/minecraft/server/ServerScoreboard.java
 +++ b/net/minecraft/server/ServerScoreboard.java
-@@ -25,6 +_,11 @@
- import net.minecraft.world.scores.ScoreHolder;
+@@ -23,6 +_,11 @@
  import net.minecraft.world.scores.Scoreboard;
  import net.minecraft.world.scores.ScoreboardSaveData;
+ import org.jspecify.annotations.Nullable;
 +import org.bukkit.Bukkit;
 +import org.bukkit.craftbukkit.scoreboard.CraftScoreboard;
 +import puregero.multipaper.MultiPaper;
@@ -12,8 +12,8 @@
  
  public class ServerScoreboard extends Scoreboard {
      private final MinecraftServer server;
-@@ -296,11 +_,25 @@
- 
+@@ -315,11 +_,25 @@
+     }
      // CraftBukkit start - Send to players
      private void broadcastAll(Packet<?> packet) {
 +        if (Bukkit.getScoreboardManager() == null) return; // MultiPaper - Server hasn't started yet
@@ -38,4 +38,4 @@
 +        // MultiPaper end
      }
      // CraftBukkit end
- 
+ }

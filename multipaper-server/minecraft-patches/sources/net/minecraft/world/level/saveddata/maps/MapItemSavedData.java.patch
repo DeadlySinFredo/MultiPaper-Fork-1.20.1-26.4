@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
 +++ b/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
-@@ -341,7 +_,8 @@
+@@ -278,7 +_,8 @@
              this.trackedDecorationCount--;
          }
  
@@ -10,7 +10,7 @@
      }
  
      public static void addTargetDecoration(ItemStack stack, BlockPos pos, String type, Holder<MapDecorationType> mapDecorationType) {
-@@ -379,7 +_,7 @@
+@@ -316,7 +_,7 @@
                      this.trackedDecorationCount++;
                  }
  
@@ -19,13 +19,14 @@
              }
          }
      }
-@@ -461,7 +_,8 @@
+@@ -399,7 +_,9 @@
          }
      }
  
 -    public void setDecorationsDirty() {
 +    public void setDecorationsDirty(net.minecraft.core.Holder<net.minecraft.world.level.saveddata.maps.MapDecorationType> type) { // MultiPaper - track the decoration being made dirty
 +        if (type != net.minecraft.world.level.saveddata.maps.MapDecorationTypes.FRAME && type != net.minecraft.world.level.saveddata.maps.MapDecorationTypes.PLAYER && type != net.minecraft.world.level.saveddata.maps.MapDecorationTypes.PLAYER_OFF_LIMITS && type != net.minecraft.world.level.saveddata.maps.MapDecorationTypes.PLAYER_OFF_MAP) // MultiPaper - don't save for these decorations
-         this.setDirty();
++        this.setDirty();
          this.carriedBy.forEach(MapItemSavedData.HoldingPlayer::markDecorationsDirty);
      }
+ 

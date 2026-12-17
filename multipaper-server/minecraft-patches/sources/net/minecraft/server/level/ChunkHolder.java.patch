@@ -7,7 +7,7 @@
  import it.unimi.dsi.fastutil.shorts.ShortOpenHashSet;
  import it.unimi.dsi.fastutil.shorts.ShortSet;
  import java.util.BitSet;
-@@ -14,6 +_,7 @@
+@@ -12,6 +_,7 @@
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.SectionPos;
  import net.minecraft.network.protocol.Packet;
@@ -16,8 +16,8 @@
  import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
  import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 @@ -29,11 +_,18 @@
- import net.minecraft.world.level.chunk.status.ChunkStatus;
  import net.minecraft.world.level.lighting.LevelLightEngine;
+ import org.jspecify.annotations.Nullable;
  
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.MultiPaperChunkHandler;
@@ -30,9 +30,9 @@
 +    public boolean addChangesToPlayersOnly = false; // MultiPaper
 +    private boolean broadcastingToOtherServersOnly = false; // MultiPaper
 +    private boolean broadcastingToPlayersOnly = false; // MultiPaper
-+    private @Nullable java.util.Set<BlockPos> blocksToBroadcastToPlayers = null; // MultiPaper
++    private java.util.@Nullable Set<BlockPos> blocksToBroadcastToPlayers = null; // MultiPaper
      private boolean hasChangedSections;
-     private final ShortSet[] changedBlocksPerSection;
+     private final @Nullable ShortSet[] changedBlocksPerSection;
      private final BitSet blockChangedLightSectionFilter = new BitSet();
 @@ -44,7 +_,7 @@
      // Paper - rewrite chunk system
@@ -43,7 +43,7 @@
  
      private static final ServerPlayer[] EMPTY_PLAYER_ARRAY = new ServerPlayer[0];
      private final ca.spottedleaf.moonrise.common.list.ReferenceList<ServerPlayer> playersSentChunkTo = new ca.spottedleaf.moonrise.common.list.ReferenceList<>(EMPTY_PLAYER_ARRAY);
-@@ -223,19 +_,24 @@
+@@ -221,10 +_,12 @@
      }
  
      public boolean blockChanged(BlockPos pos) {
@@ -57,13 +57,15 @@
              boolean flag = this.hasChangedSections;
              int sectionIndex = this.levelHeightAccessor.getSectionIndex(pos.getY());
              if (sectionIndex < 0 || sectionIndex >= this.changedBlocksPerSection.length) return false; // CraftBukkit - SPIGOT-6086, SPIGOT-6296
-             if (this.changedBlocksPerSection[sectionIndex] == null) {
+@@ -232,10 +_,13 @@
+             if (set == null) {
                  this.hasChangedSections = true;
+                 set = new ShortOpenHashSet();
 +                this.addToBroadcastMap(); // MultiPaper - also broadcast chunks outside the ticking list (to other servers)
-                 this.changedBlocksPerSection[sectionIndex] = new ShortOpenHashSet();
+                 this.changedBlocksPerSection[sectionIndex] = set;
              }
  
-             this.changedBlocksPerSection[sectionIndex].add(SectionPos.sectionRelativePos(pos));
+             set.add(SectionPos.sectionRelativePos(pos));
 +
 +            if (blocksToBroadcastToPlayers != null && !blocksToBroadcastToPlayers.isEmpty()) blocksToBroadcastToPlayers.remove(pos); // MultiPaper
              return !flag;

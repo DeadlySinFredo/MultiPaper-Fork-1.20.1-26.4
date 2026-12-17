@@ -10,7 +10,7 @@
  import com.google.common.collect.Lists;
  import com.google.common.collect.Maps;
  import com.google.common.collect.Sets;
-@@ -11,7 +_,9 @@
+@@ -12,7 +_,9 @@
  import java.nio.file.Path;
  import java.text.SimpleDateFormat;
  import java.time.Instant;
@@ -18,9 +18,9 @@
  import java.util.EnumSet;
 +import java.util.HashSet;
  import java.util.List;
+ import java.util.Locale;
  import java.util.Map;
- import java.util.Optional;
-@@ -61,6 +_,7 @@
+@@ -60,6 +_,7 @@
  import net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket;
  import net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket;
  import net.minecraft.network.protocol.game.GameProtocols;
@@ -28,8 +28,8 @@
  import net.minecraft.network.protocol.status.ServerStatus;
  import net.minecraft.resources.ResourceKey;
  import net.minecraft.server.MinecraftServer;
-@@ -101,6 +_,11 @@
- import net.minecraft.world.scores.Team;
+@@ -103,6 +_,11 @@
+ import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
  
 +import puregero.multipaper.ExternalPlayer;
@@ -40,26 +40,27 @@
  public abstract class PlayerList {
      public static final File USERBANLIST_FILE = new File("banned-players.json");
      public static final File IPBANLIST_FILE = new File("banned-ips.json");
-@@ -113,6 +_,7 @@
-     private static final SimpleDateFormat BAN_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd 'at' HH:mm:ss z");
+@@ -115,6 +_,7 @@
+     private static final SimpleDateFormat BAN_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd 'at' HH:mm:ss z", Locale.ROOT);
      private final MinecraftServer server;
      public final List<ServerPlayer> players = new java.util.concurrent.CopyOnWriteArrayList(); // CraftBukkit - ArrayList -> CopyOnWriteArrayList: Iterator safety
 +    public final List<ServerPlayer> localPlayers = new java.util.concurrent.CopyOnWriteArrayList(); // MultiPaper
      private final Map<UUID, ServerPlayer> playersByUUID = Maps.newHashMap();
-     private final UserBanList bans = new UserBanList(USERBANLIST_FILE);
-     private final IpBanList ipBans = new IpBanList(IPBANLIST_FILE);
-@@ -131,6 +_,7 @@
+     private final UserBanList bans;
+     private final IpBanList ipBans;
+@@ -130,6 +_,7 @@
+     private int simulationDistance;
      private boolean allowCommandsForAllPlayers;
-     private static final boolean ALLOW_LOGOUTIVATOR = false;
      private int sendAllPlayerInfoIn;
 +    private int broadcastStartIndex = 0; // MultiPaper
  
      // CraftBukkit start
      private org.bukkit.craftbukkit.CraftServer cserver;
-@@ -163,6 +_,20 @@
-             string = gameProfile.getName();
-         }
- 
+@@ -162,6 +_,21 @@
+         String string = optional.map(NameAndId::name).orElse(nameAndId.name());
+         if (player.lastKnownName != null) { string = player.lastKnownName; player.lastKnownName = null; } // CraftBukkit - Better rename detection
+         userNameToIdResolver.add(nameAndId);
++
 +        // MultiPaper start
 +        if (!MultiPaper.sendPlayerConnect(player).join()) {
 +            Component chatmessage = Component.literal("You are already logged into another server.");
@@ -69,29 +70,15 @@
 +        }
 +        player.hasRegisteredOnMaster = true;
 +        if (!connection.isConnected()) {
-+            MultiPaper.sendPlayerDisconnect(player); // MultiPaper
-+            return;
-+        }
-+        // MultiPaper end
-+
-         Optional<CompoundTag> optional = this.load(player);
-         // CraftBukkit start - Better rename detection
-         if (optional.isPresent()) {
-@@ -233,6 +_,13 @@
-         org.spigotmc.event.player.PlayerSpawnLocationEvent ev = new org.spigotmc.event.player.PlayerSpawnLocationEvent(spawnPlayer, spawnPlayer.getLocation());
-         this.cserver.getPluginManager().callEvent(ev);
- 
-+        // MultiPaper start - Check if player is still connected after PlayerSpawnLocationEvent
-+        if (!connection.isConnected()) {
 +            MultiPaper.sendPlayerDisconnect(player);
 +            return;
 +        }
 +        // MultiPaper end
 +
-         org.bukkit.Location loc = ev.getSpawnLocation();
-         serverLevel = ((org.bukkit.craftbukkit.CraftWorld) loc.getWorld()).getHandle();
- 
-@@ -307,6 +_,7 @@
+         ServerLevel serverLevel = player.level();
+         String loggableAddress = connection.getLoggableAddress(this.server.logIPs());
+         LevelData levelData = serverLevel.getLevelData();
+@@ -221,6 +_,7 @@
  
          // player.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(this.players)); // CraftBukkit - replaced with loop below
          this.players.add(player);
@@ -99,7 +86,7 @@
          this.playersByName.put(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT), player); // Spigot
          this.playersByUUID.put(player.getUUID(), player);
          // this.broadcastAll(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(player))); // CraftBukkit - replaced with loop below
-@@ -338,6 +_,8 @@
+@@ -252,6 +_,8 @@
          }
          // CraftBukkit end
  
@@ -108,7 +95,7 @@
          // CraftBukkit start - sendAll above replaced with this loop
          ClientboundPlayerInfoUpdatePacket packet = ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(player)); // Paper - Add Listing API for Player
  
-@@ -483,6 +_,7 @@
+@@ -413,6 +_,7 @@
  
      protected void save(ServerPlayer player) {
          if (!player.getBukkitEntity().isPersistent()) return; // CraftBukkit
@@ -116,20 +103,20 @@
          player.lastSave = MinecraftServer.currentTick; // Paper - Incremental chunk and player saving
          this.playerIo.save(player);
          ServerStatsCounter serverStatsCounter = player.getStats(); // CraftBukkit
-@@ -512,10 +_,10 @@
+@@ -442,10 +_,10 @@
          }
  
          org.bukkit.event.player.PlayerQuitEvent playerQuitEvent = new org.bukkit.event.player.PlayerQuitEvent(player.getBukkitEntity(), leaveMessage, player.quitReason); // Paper - Adventure & Add API for quit reason
 -        this.cserver.getPluginManager().callEvent(playerQuitEvent);
 +        if (MultiPaper.isRealPlayer(player)) this.cserver.getPluginManager().callEvent(playerQuitEvent); // MultiPaper - don't run for external players
-         player.getBukkitEntity().disconnect(playerQuitEvent.getQuitMessage());
+         player.getBukkitEntity().disconnect();
  
 -        if (this.server.isSameThread()) player.doTick(); // SPIGOT-924 // Paper - Improved watchdog support; don't tick during emergency shutdowns
 +        if (this.server.isSameThread() && MultiPaper.isRealPlayer(player)) player.doTick(); // SPIGOT-924 // Paper - Improved watchdog support; don't tick during emergency shutdowns // MultiPaper - don't run for external players
          // CraftBukkit end
  
          // Paper start - Configurable player collision; Remove from collideRule team if needed
-@@ -571,6 +_,7 @@
+@@ -499,6 +_,7 @@
          player.retireScheduler(); // Paper - Folia schedulers
          player.getAdvancements().stopListening();
          this.players.remove(player);
@@ -137,7 +124,7 @@
          this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
          this.server.getCustomBossEvents().onPlayerDisconnect(player);
          UUID uuid = player.getUUID();
-@@ -598,6 +_,9 @@
+@@ -527,6 +_,9 @@
          // This removes the scoreboard (and player reference) for the specific player in the manager
          this.cserver.getScoreboardManager().removePlayer(player.getBukkitEntity());
          // CraftBukkit end
@@ -147,62 +134,58 @@
          return playerQuitEvent.quitMessage(); // Paper - Adventure
      }
  
-@@ -614,6 +_,12 @@
-         for (int i = 0; i < this.players.size(); ++i) {
-             entityplayer = (ServerPlayer) this.players.get(i);
-             if (entityplayer.getUUID().equals(uuid) || (io.papermc.paper.configuration.GlobalConfiguration.get().proxies.isProxyOnlineMode() && entityplayer.getGameProfile().getName().equalsIgnoreCase(gameProfile.getName()))) { // Paper - validate usernames
-+                // MultiPaper start - don't let a player login if they're on an external server
-+                if (MultiPaper.isExternalPlayer(entityplayer)) {
-+                    loginlistener.disconnect(PaperAdventure.asVanilla(net.kyori.adventure.text.Component.text("You are already logged in.")));
-+                    return null;
-+                }
-+                // MultiPaper end - don't let a player login if they're on an external server
-                 list.add(entityplayer);
-             }
-         }
-@@ -667,7 +_,8 @@
-             // return this.players.size() >= this.maxPlayers && !this.canBypassPlayerLimit(gameProfile)
-             //     ? Component.translatable("multiplayer.disconnect.server_full")
-             //     : null;
--            if (this.players.size() >= this.maxPlayers && !(player.hasPermission("purpur.joinfullserver") || this.canBypassPlayerLimit(gameProfile))) { // Purpur - Allow player join full server by permission
-+            boolean isFull = MultiPaperConfiguration.get().syncSettings.useLocalPlayerCountForServerIsFullKick ? this.localPlayers.size() >= this.maxPlayers : this.players.size() >= this.maxPlayers; // MultiPaper - add isFull
-+            if (isFull && this.players.size() >= this.maxPlayers && !(player.hasPermission("purpur.joinfullserver") || this.canBypassPlayerLimit(gameProfile))) { // Purpur - Allow player join full server by permission // MultiPaper
-                 event.disallow(org.bukkit.event.player.PlayerLoginEvent.Result.KICK_FULL, net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(org.spigotmc.SpigotConfig.serverFullMessage)); // Spigot // Paper - Adventure
-             }
-         }
-@@ -716,8 +_,15 @@
-         return this.respawn(player, keepInventory, reason, eventReason, null);
+@@ -540,6 +_,13 @@
      }
-     public ServerPlayer respawn(ServerPlayer player, boolean keepInventory, Entity.RemovalReason reason, org.bukkit.event.player.PlayerRespawnEvent.RespawnReason eventReason, org.bukkit.Location location) {
+     // Paper end - PlayerLoginEvent
+     public LoginResult canPlayerLogin(SocketAddress socketAddress, NameAndId nameAndId) { // Paper - PlayerLoginEvent
++        // MultiPaper start - don't let a player login if they're on an external server
++        for (ServerPlayer onlinePlayer : this.players) {
++            if (MultiPaper.isExternalPlayer(onlinePlayer) && (onlinePlayer.getUUID().equals(nameAndId.id()) || (io.papermc.paper.configuration.GlobalConfiguration.get().proxies.isProxyOnlineMode() && onlinePlayer.getGameProfile().name().equalsIgnoreCase(nameAndId.name())))) {
++                return new LoginResult(Component.literal("You are already logged in."), org.bukkit.event.player.PlayerLoginEvent.Result.KICK_OTHER);
++            }
++        }
++        // MultiPaper end
+         LoginResult whitelistEventResult; // Paper
+         // Paper start - Fix MC-158900
+         UserBanListEntry userBanListEntry;
+@@ -596,6 +_,12 @@
+ 
+     // Paper start - respawn event
+     public ServerPlayer respawn(ServerPlayer player, boolean keepInventory, Entity.RemovalReason reason, org.bukkit.event.player.PlayerRespawnEvent.RespawnReason respawnReason) {
 +        // MultiPaper start
 +        if (MultiPaper.isExternalPlayer(player)) {
-+            ((ExternalPlayer) player).externalServerConnection.send(new PlayerRespawnPacket(player, keepInventory, reason, eventReason, location));
++            ((ExternalPlayer) player).externalServerConnection.send(new PlayerRespawnPacket(player, keepInventory, reason, respawnReason, null));
 +            return player;
 +        }
 +        // MultiPaper end
-         player.stopRiding(); // CraftBukkit
+         ServerPlayer.RespawnResult result = player.findRespawnPositionAndUseSpawnBlock0(!keepInventory, TeleportTransition.DO_NOTHING, respawnReason);
+         if (result == null) { // disconnected player during the respawn event
+             return player;
+@@ -604,6 +_,7 @@
+         Level fromLevel = player.level();
+         // Paper end - respawn event
          this.players.remove(player);
 +        if (!(player instanceof ExternalPlayer)) this.localPlayers.remove(player); // MultiPaper
-         this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
-         player.serverLevel().removePlayerImmediately(player, reason);
-         // TeleportTransition teleportTransition = player.findRespawnPositionAndUseSpawnBlock(!keepInventory, TeleportTransition.DO_NOTHING);
-@@ -794,6 +_,7 @@
-         if (!serverPlayer.connection.isDisconnected()) {
-             level.addRespawnedPlayer(serverPlayer);
-             this.players.add(serverPlayer);
-+            if (!(serverPlayer instanceof ExternalPlayer)) this.localPlayers.add(serverPlayer); // MultiPaper
-             this.playersByName.put(serverPlayer.getScoreboardName().toLowerCase(java.util.Locale.ROOT), serverPlayer); // Spigot
-             this.playersByUUID.put(serverPlayer.getUUID(), serverPlayer);
-         }
-@@ -853,6 +_,26 @@
- 
-         // CraftBukkit end
+         this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Paper
+         player.level().removePlayerImmediately(player, reason);
+         ServerLevel level = teleportTransition.newLevel();
+@@ -649,6 +_,7 @@
+         this.sendPlayerPermissionLevel(serverPlayer);
+         level.addRespawnedPlayer(serverPlayer);
+         this.players.add(serverPlayer);
++        if (!(serverPlayer instanceof ExternalPlayer)) this.localPlayers.add(serverPlayer); // MultiPaper
+         this.playersByName.put(serverPlayer.getScoreboardName().toLowerCase(java.util.Locale.ROOT), serverPlayer); // Paper
+         this.playersByUUID.put(serverPlayer.getUUID(), serverPlayer);
+         serverPlayer.initInventoryMenu();
+@@ -706,6 +_,26 @@
+         ).callEvent();
+         // Paper end
  
 +        // MultiPaper start
 +        List<ExternalServerConnection> serversToCreatePlayerOn = new ArrayList<>();
 +        MultiPaper.forEachExternalServer(externalServer -> {
 +            if (externalServer.getConnection() != null && externalServer.getConnection().isOpen()) {
-+                boolean subscribedToSoruce = externalServer.getConnection().subscribedWorlds.contains(fromWorld.getWorld().getName());
++                boolean subscribedToSoruce = externalServer.getConnection().subscribedWorlds.contains(fromLevel.getWorld().getName());
 +                boolean subscribedToDestination = externalServer.getConnection().subscribedWorlds.contains(serverLevel.getWorld().getName());
 +
 +                if (subscribedToSoruce && subscribedToDestination) {
@@ -221,7 +204,7 @@
          return serverPlayer;
      }
  
-@@ -883,13 +_,27 @@
+@@ -735,13 +_,27 @@
          this.sendPlayerPermissionLevel(player, profilePermissions, recalculatePermissions); // Paper - avoid recalculating permissions if possible
      }
  
@@ -250,7 +233,17 @@
              }
              // CraftBukkit end
              this.sendAllPlayerInfoIn = 0;
-@@ -1084,8 +_,12 @@
+@@ -912,7 +_,8 @@
+ 
+     // Paper start - whitelist verify event / login event
+     public LoginResult canBypassFullServerLogin(final NameAndId nameAndId, final LoginResult currentResult) {
+-        final boolean shouldKick = this.players.size() >= this.getMaxPlayers() && !(/*player.hasPermission("purpur.joinfullserver") || */this.canBypassPlayerLimit(nameAndId)); // Purpur - Allow player join full server by permission TODO: this hasn't worked for a while, so comment it out until we can reliably check perms of the player joining
++        boolean isFull = MultiPaperConfiguration.get().syncSettings.useLocalPlayerCountForServerIsFullKick ? this.localPlayers.size() >= this.getMaxPlayers() : this.players.size() >= this.getMaxPlayers(); // MultiPaper - add isFull
++        final boolean shouldKick = isFull && this.players.size() >= this.getMaxPlayers() && !(/*player.hasPermission("purpur.joinfullserver") || */this.canBypassPlayerLimit(nameAndId)); // Purpur - Allow player join full server by permission TODO: this hasn't worked for a while, so comment it out until we can reliably check perms of the player joining
+         final io.papermc.paper.event.player.PlayerServerFullCheckEvent fullCheckEvent = new io.papermc.paper.event.player.PlayerServerFullCheckEvent(
+             new com.destroystokyo.paper.profile.CraftPlayerProfile(nameAndId),
+             io.papermc.paper.adventure.PaperAdventure.asAdventure(currentResult.message),
+@@ -961,8 +_,12 @@
      }
  
      public void broadcast(@Nullable Player except, double x, double y, double z, double radius, ResourceKey<Level> dimension, Packet<?> packet) {
@@ -264,7 +257,7 @@
              // CraftBukkit start - Test if player receiving packet can see the source of the packet
              if (except != null && !serverPlayer.getBukkitEntity().canSee(except.getBukkitEntity())) {
                 continue;
-@@ -1097,10 +_,37 @@
+@@ -974,10 +_,37 @@
                  double d2 = z - serverPlayer.getZ();
                  if (d * d + d1 * d1 + d2 * d2 < radius * radius) {
                      serverPlayer.connection.send(packet);
@@ -292,7 +285,7 @@
 +
 +    private void prefillFootstepSounds() {
 +        for (Map.Entry<ResourceKey<SoundEvent>, SoundEvent> entry : BuiltInRegistries.SOUND_EVENT.entrySet()) {
-+            String path = entry.getKey().location().getPath();
++            String path = entry.getKey().identifier().getPath();
 +            if (path.contains("swim") || path.contains("step")) {
 +                footstepSounds.add(entry.getValue());
 +            }
@@ -302,7 +295,7 @@
  
      public void saveAll() {
          // Paper start - Incremental chunk and player saving
-@@ -1111,8 +_,8 @@
+@@ -988,8 +_,8 @@
          io.papermc.paper.util.MCUtil.ensureMain("Save Players" , () -> { // Paper - Ensure main
          int numSaved = 0;
          final long now = MinecraftServer.currentTick;
@@ -313,11 +306,15 @@
              if (interval == -1 || now - player.lastSave >= interval) {
                  this.save(player);
                  if (interval != -1 && ++numSaved >= io.papermc.paper.configuration.GlobalConfiguration.get().playerAutoSave.maxPerTick()) {
-@@ -1196,6 +_,7 @@
-     public void setUsingWhiteList(boolean whitelistEnabled) {
-         new com.destroystokyo.paper.event.server.WhitelistToggleEvent(whitelistEnabled).callEvent(); // Paper - WhitelistToggleEvent
-         this.doWhiteList = whitelistEnabled;
-+        if (!WhitelistTogglePacket.updatingWhitelistToggle) MultiPaper.broadcastPacketToExternalServers(new WhitelistTogglePacket(whitelistEnabled)); // MultiPaper
+@@ -1072,6 +_,11 @@
+ 
+     public boolean isUsingWhitelist() {
+         return this.server.isUsingWhitelist();
++    }
++
++    // MultiPaper - kept for WhitelistTogglePacket, 1.21.11 stores the toggle in the server properties
++    public void setUsingWhiteList(boolean whitelistEnabled) {
++        this.server.setUsingWhitelist(whitelistEnabled);
      }
  
      public List<ServerPlayer> getPlayersWithAddress(String address) {

@@ -1,22 +1,43 @@
 --- a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
 +++ b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
-@@ -13,6 +_,7 @@
- import net.minecraft.nbt.StreamTagVisitor;
- import net.minecraft.util.ExceptionCollector;
+@@ -14,6 +_,7 @@
+ import net.minecraft.util.FileUtil;
  import net.minecraft.world.level.ChunkPos;
+ import org.jspecify.annotations.Nullable;
 +import puregero.multipaper.MultiPaper;
  
  public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise.patches.chunk_system.io.ChunkSystemRegionFileStorage { // Paper - rewrite chunk system
      private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger(); // Paper
-@@ -320,6 +_,7 @@
+@@ -137,6 +_,7 @@
+     public final ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData moonrise$startWrite(
+         final int chunkX, final int chunkZ, final CompoundTag compound
+     ) throws IOException {
++        if (true) return new ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData(compound, ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.WRITE, null, null); // MultiPaper - the master stores the data, see moonrise$finishWrite
+         if (compound == null) {
+             return new ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData(
+                 compound, ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.DELETE,
+@@ -178,6 +_,12 @@
+         final int chunkX, final int chunkZ, final ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData writeData
+     ) throws IOException {
+         final ChunkPos pos = new ChunkPos(chunkX, chunkZ);
++        // MultiPaper start - chunk system writes go to the master (write() is not used by the chunk system); without this the master's WillSaveChunkLater lock is only released by its 60 s timeout
++        if (true) {
++            MultiPaper.writeRegionFileNBT(this.folder.toFile(), pos, writeData.input());
++            return;
++        }
++        // MultiPaper end
+         if (writeData.result() == ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.DELETE) {
+             final RegionFile regionFile = this.moonrise$getRegionFileIfExists(chunkX, chunkZ);
+             if (regionFile != null) {
+@@ -345,6 +_,7 @@
+     // Paper end
  
-     @Nullable
-     public CompoundTag read(ChunkPos chunkPos) throws IOException {
+     public @Nullable CompoundTag read(ChunkPos chunkPos) throws IOException {
 +        if (true) return MultiPaper.readRegionFileNBT(folder.toFile(), chunkPos); // MultiPaper
          // CraftBukkit start - SPIGOT-5680: There's no good reason to preemptively create files on read, save that for writing
          RegionFile regionFile = this.getRegionFile(chunkPos, true);
          if (regionFile == null) {
-@@ -374,6 +_,12 @@
+@@ -399,6 +_,12 @@
      }
  
      public void write(ChunkPos chunkPos, @Nullable CompoundTag chunkData) throws IOException { // Paper - rewrite chunk system - public
@@ -26,6 +47,6 @@
 +            return;
 +        }
 +        // MultiPaper end
-         RegionFile regionFile = this.getRegionFile(chunkPos, chunkData == null); // CraftBukkit // Paper - rewrite chunk system
-         // Paper start - rewrite chunk system
-         if (regionFile == null) {
+         if (!SharedConstants.DEBUG_DONT_SAVE_WORLD) {
+             RegionFile regionFile = this.getRegionFile(chunkPos, chunkData == null); // CraftBukkit // Paper - rewrite chunk system
+             // Paper start - rewrite chunk system

@@ -2,13 +2,13 @@ package puregero.multipaper;
 
 import com.mojang.authlib.GameProfile;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.Connection;
-import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.damagesource.DamageSource;
@@ -41,20 +41,20 @@ public class ExternalPlayer extends ServerPlayer {
     public boolean updatingData = false;
 
     public static ExternalPlayer create(ExternalServerConnection externalServerConnection, GameProfile gameProfile, String world, double x, double y, double z, float yaw, float pitch, GameType gamemode, InetSocketAddress address, CompoundTag saveData, String advancements, String stats, int entityId) {
-        loadedAdvancements.put(gameProfile.getId(), advancements);
-        loadedStats.put(gameProfile.getId(), stats);
+        loadedAdvancements.put(gameProfile.id(), advancements);
+        loadedStats.put(gameProfile.id(), stats);
         return new ExternalPlayer(externalServerConnection, gameProfile, world, x, y, z, yaw, pitch, gamemode, address, saveData, entityId);
     }
 
     public ExternalPlayer(ExternalServerConnection externalServerConnection, GameProfile gameProfile, String world, double x, double y, double z, float yaw, float pitch, GameType gamemode, InetSocketAddress address, CompoundTag saveData, int entityId) {
         super(((CraftServer) Bukkit.getServer()).getServer(), ((CraftWorld) Bukkit.getWorld(world)).getHandle(), gameProfile, net.minecraft.server.level.ClientInformation.createDefault());
         MultiPaperInventoryHandler.updatingInventory = true;
-        this.load(saveData);
+        this.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registryAccess(), saveData));
         MultiPaperInventoryHandler.updatingInventory = false;
 
         if (MultiPaperConfiguration.get().syncSettings.syncEntityIds) {
             setId(entityId);
-            if (MultiPaperConfiguration.get().syncSettings.persistentPlayerEntityIds) persistentEntityIds.put(gameProfile.getId(), getId());// MultiPaper - persistent entity ids for players across servers
+            if (MultiPaperConfiguration.get().syncSettings.persistentPlayerEntityIds) persistentEntityIds.put(gameProfile.id(), getId());// MultiPaper - persistent entity ids for players across servers
         }
 
         this.externalServerConnection = externalServerConnection;
@@ -62,13 +62,13 @@ public class ExternalPlayer extends ServerPlayer {
         this.isRealPlayer = true;
         this.valid = true;
         this.onGround = true;
-        connection = new ServerGamePacketListenerImpl(getServer(), new ExternalPlayerConnection(PacketFlow.CLIENTBOUND), this, net.minecraft.server.network.CommonListenerCookie.createInitial(gameProfile, false));
+        connection = new ServerGamePacketListenerImpl(MinecraftServer.getServer(), new ExternalPlayerConnection(PacketFlow.CLIENTBOUND), this, net.minecraft.server.network.CommonListenerCookie.createInitial(gameProfile, false));
         setPos(x, y, z);
         setYRot(yaw);
         setXRot(pitch);
 
-        for (int i = 0; i < getServer().getPlayerList().players.size(); ++i) {
-            ServerPlayer entityplayer1 = getServer().getPlayerList().players.get(i);
+        for (int i = 0; i < MinecraftServer.getServer().getPlayerList().players.size(); ++i) {
+            ServerPlayer entityplayer1 = MinecraftServer.getServer().getPlayerList().players.get(i);
 
             if (!entityplayer1.getBukkitEntity().canSee(getBukkitEntity())) {
                 continue;
@@ -77,15 +77,20 @@ public class ExternalPlayer extends ServerPlayer {
             entityplayer1.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(this)));
         }
 
-        getServer().getPlayerList().addPlayer(this);
+        MinecraftServer.getServer().getPlayerList().addPlayer(this);
         ((ServerLevel) level()).addNewPlayer(this);
         sendPackets = false;
         containerMenu.transferTo(containerMenu, getBukkitEntity());
         initInventoryMenu();
         sendPackets = true;
         gameMode.changeGameModeForPlayer(gamemode);
-        detectEquipmentUpdatesPublic();
-        this.server.getProfileCache().add(this.getGameProfile());
+        detectEquipmentUpdates();
+        MinecraftServer.getServer().services().nameToIdCache().add(new NameAndId(this.getGameProfile()));
+    }
+
+    @Override
+    public void applyEffectsFromBlocks() { // widened from protected so MultiPaper.tick can call it
+        super.applyEffectsFromBlocks();
     }
 
     @Override
@@ -93,7 +98,7 @@ public class ExternalPlayer extends ServerPlayer {
         // Don't tick
     }
 
-    private class ExternalPlayerConnection extends Connection {
+    private class ExternalPlayerConnection extends net.minecraft.network.Connection { // fully qualified: WaypointTransmitter.Connection is inherited via ServerPlayer
         public ExternalPlayerConnection(PacketFlow side) {
             super(side);
             this.address = ExternalPlayer.this.address;
@@ -115,7 +120,7 @@ public class ExternalPlayer extends ServerPlayer {
         }
 
         @Override
-        public void send(Packet<?> packet, @Nullable PacketSendListener packetsendlistener, boolean flush) { // 1.20.2+: every send ends here
+        public void send(Packet<?> packet, @Nullable io.netty.channel.ChannelFutureListener packetsendlistener, boolean flush) { // 1.20.2+: every send ends here
             if (sendPackets && !(packet instanceof ClientboundPlayerAbilitiesPacket)
                     && !(packet instanceof ClientboundSetPlayerTeamPacket)
                     && !(packet instanceof ClientboundCommandsPacket)

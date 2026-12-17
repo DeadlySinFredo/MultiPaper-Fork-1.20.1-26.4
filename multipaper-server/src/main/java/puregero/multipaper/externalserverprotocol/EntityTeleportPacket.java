@@ -60,7 +60,7 @@ public class EntityTeleportPacket extends ExternalServerPacket {
                 if (entity.moonrise$getTrackedEntity() != null && entity.moonrise$getTrackedEntity().serverEntity != null) {
                     entity.moonrise$getTrackedEntity().serverEntity.teleportDelay = 10000;
                 }
-                entity.moveTo(x, y, z, yaw, pitch);
+                entity.snapTo(x, y, z, yaw, pitch);
             }
         });
     }

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/equine/AbstractHorse.java
++++ b/net/minecraft/world/entity/animal/equine/AbstractHorse.java
+@@ -859,6 +_,7 @@
+     @Override
+     protected void readAdditionalSaveData(ValueInput input) {
+         super.readAdditionalSaveData(input);
++        this.inventory.clearContent(); // MultiPaper - reset inventory before loading data
+         this.setEating(input.getBooleanOr("EatingHaystack", false));
+         this.setBred(input.getBooleanOr("Bred", false));
+         this.setTemper(input.getIntOr("Temper", 0));

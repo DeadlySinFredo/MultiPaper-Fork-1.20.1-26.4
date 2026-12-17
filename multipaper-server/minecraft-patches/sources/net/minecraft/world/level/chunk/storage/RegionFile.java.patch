@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/chunk/storage/RegionFile.java
 +++ b/net/minecraft/world/level/chunk/storage/RegionFile.java
-@@ -857,6 +_,7 @@
+@@ -862,6 +_,7 @@
      }
  
      public boolean hasChunk(ChunkPos chunkPos) {
@@ -8,7 +8,7 @@
          return this.getOffset(chunkPos) != 0;
      }
  
-@@ -866,6 +_,7 @@
+@@ -871,6 +_,7 @@
  
      @Override
      public void close() throws IOException {

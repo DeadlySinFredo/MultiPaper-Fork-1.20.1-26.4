@@ -17,6 +17,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
@@ -34,8 +35,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
@@ -46,6 +49,64 @@ public class MultiPaperInventoryHandler {
     public static boolean updatingInventory = false;
     private static final HashMap<UUID, ArrayList<AwaitingTeleport>> awaitingTeleports = new HashMap<>();
     private static final Set<NonNullListFilter<? extends ItemStack>> modifiedInventories = new LinkedHashSet<>();
+
+    // MultiPaper - 1.21.5+: armor and offhand live in EntityEquipment and are no longer NonNullListFilters, so they are synced by comparing against the last synced state
+    private static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD}; // same index order as the old Inventory.armor list
+    private static final EquipmentSlot[] OFFHAND_SLOTS = {EquipmentSlot.OFFHAND};
+    private static final Map<ServerPlayer, Map<String, ItemStack[]>> lastEquipment = new WeakHashMap<>();
+
+    private static EquipmentSlot[] equipmentSlots(String name) {
+        return switch (name) {
+            case "armor" -> ARMOR_SLOTS;
+            case "offhand" -> OFFHAND_SLOTS;
+            default -> null;
+        };
+    }
+
+    private static ItemStack[] lastEquipment(ServerPlayer player, String name, EquipmentSlot[] slots) {
+        return lastEquipment.computeIfAbsent(player, key -> new HashMap<>()).computeIfAbsent(name, key -> {
+            ItemStack[] items = new ItemStack[slots.length];
+            for (int i = 0; i < slots.length; i++) {
+                items[i] = player.getInventory().equipment.get(slots[i]).copy();
+            }
+            return items;
+        });
+    }
+
+    private static void broadcastEquipmentChanges(ServerPlayer player, String name) {
+        EquipmentSlot[] slots = equipmentSlots(name);
+        ItemStack[] last = lastEquipment(player, name, slots);
+        ListTag items = new ListTag();
+        for (int i = 0; i < slots.length; i++) {
+            ItemStack current = player.getInventory().equipment.get(slots[i]);
+            if (!ItemStack.matches(last[i], current)) {
+                CompoundTag item = new CompoundTag();
+                item.putInt("Slot", i);
+                MultiPaper.saveItem(current, item);
+                if (!MultiPaper.isRealPlayer(player)) {
+                    CompoundTag replacingItem = new CompoundTag();
+                    MultiPaper.saveItem(last[i], replacingItem);
+                    item.put("Replacing", replacingItem);
+                }
+                items.add(item);
+                last[i] = current.copy();
+            }
+        }
+
+        if (!items.isEmpty()) {
+            CompoundTag itemsRoot = new CompoundTag();
+            itemsRoot.put("items", items);
+            MultiPaper.broadcastPacketToExternalServers(player, new PlayerInventoryUpdatePacket(player, name, itemsRoot));
+            player.detectEquipmentUpdates();
+        }
+    }
+
+    private static void updateEquipment(ServerPlayer player, String name, int slot, ItemStack item) {
+        EquipmentSlot[] slots = equipmentSlots(name);
+        // shortcut: an update from another server just replaces the item, the old dupe-merge of the filtered lists is not done for armor/offhand
+        player.getInventory().equipment.set(slots[slot], item);
+        lastEquipment(player, name, slots)[slot] = item.copy(); // so tick() does not echo it back
+    }
 
     public static boolean handlePacketFromExternalServer(ExternalServer server, ServerPlayer player, Packet<?> packet) {
         if (packet instanceof ClientboundOpenScreenPacket) {
@@ -126,8 +187,7 @@ public class MultiPaperInventoryHandler {
         NonNullListFilter<ItemStack> component = null;
         switch (name) {
             case "items" -> component = player.getInventory().items;
-            case "armor" -> component = player.getInventory().armor;
-            case "offhand" -> component = player.getInventory().offhand;
+            case "armor", "offhand" -> updateEquipment(player, name, slot, item);
             case "enderchest" -> MultiPaperEnderChestHandler.updateInventory(player, slot, item);
             default -> throw new IllegalArgumentException("Unknown inventory component of " + name);
         }
@@ -192,7 +252,7 @@ public class MultiPaperInventoryHandler {
         for (Runnable runnable : new Runnable[]{
                 () -> removeFromContainerMenu(player, itemToRemove, player.containerMenu),
                 () -> removeFromContainerMenu(player, itemToRemove, player.inventoryMenu),
-                () -> removeFromInventory(player, itemToRemove, player.getInventory().compartments),
+                () -> removeFromInventory(player, itemToRemove),
                 () -> removeFromItemEntities(player, itemToRemove),
         }) {
             runnable.run();
@@ -217,13 +277,22 @@ public class MultiPaperInventoryHandler {
         }
     }
 
-    private static void removeFromInventory(ServerPlayer player, ItemStack itemToRemove, List<NonNullListFilter<ItemStack>> compartments) {
-        for (List<ItemStack> compartment : compartments) {
-            for (int slot = 0; slot < compartment.size(); slot++) {
-                final int finalSlot = slot;
-                removeItems(player, itemToRemove, () -> compartment.get(finalSlot), (item, count) -> {
+    private static void removeFromInventory(ServerPlayer player, ItemStack itemToRemove) {
+        List<ItemStack> compartment = player.getInventory().items;
+        for (int slot = 0; slot < compartment.size(); slot++) {
+            final int finalSlot = slot;
+            removeItems(player, itemToRemove, () -> compartment.get(finalSlot), (item, count) -> {
+                LOGGER.info("{}: Removing {}x of {} from inventory", player.getScoreboardName(), count, itemToRemove);
+                compartment.set(finalSlot, item);
+            });
+        }
+
+        // armor and offhand are in the entity equipment since 1.21.5
+        for (EquipmentSlot[] slots : new EquipmentSlot[][]{ARMOR_SLOTS, OFFHAND_SLOTS}) {
+            for (EquipmentSlot equipmentSlot : slots) {
+                removeItems(player, itemToRemove, () -> player.getInventory().equipment.get(equipmentSlot), (item, count) -> {
                     LOGGER.info("{}: Removing {}x of {} from inventory", player.getScoreboardName(), count, itemToRemove);
-                    compartment.set(finalSlot, item);
+                    player.getInventory().equipment.set(equipmentSlot, item);
                 });
             }
         }
@@ -295,6 +364,11 @@ public class MultiPaperInventoryHandler {
             }
         }
         modifiedInventories.clear();
+
+        for (ServerPlayer player : net.minecraft.server.MinecraftServer.getServer().getPlayerList().players) {
+            broadcastEquipmentChanges(player, "armor");
+            broadcastEquipmentChanges(player, "offhand");
+        }
     }
 
     public static void broadcastComponentChanges(ServerPlayer player, NonNullListFilter<? extends ItemStack> inventoryComponent) {
@@ -324,30 +398,40 @@ public class MultiPaperInventoryHandler {
                 CompoundTag itemsRoot = new CompoundTag();
                 itemsRoot.put("items", items);
                 MultiPaper.broadcastPacketToExternalServers(player, new PlayerInventoryUpdatePacket(player, inventoryComponent.name, itemsRoot));
-                player.detectEquipmentUpdatesPublic();
+                player.detectEquipmentUpdates();
             }
         }
     }
 
     public static void sendFullInventoryUpdate(ServerPlayer player, ExternalServerConnection... connections) {
-        for (NonNullListFilter<? extends ItemStack> inventoryComponent : new NonNullListFilter[] {
-                player.getInventory().items,
-                player.getInventory().armor,
-                player.getInventory().offhand,
-        }) {
-            ListTag items = new ListTag();
-            for (int i = 0; i < inventoryComponent.size(); i++) {
+        NonNullListFilter<ItemStack> inventoryComponent = player.getInventory().items;
+        ListTag items = new ListTag();
+        for (int i = 0; i < inventoryComponent.size(); i++) {
+            CompoundTag item = new CompoundTag();
+            item.putInt("Slot", i);
+            MultiPaper.saveItem(inventoryComponent.get(i), item);
+            items.add(item);
+        }
+        sendFull(player, inventoryComponent.name, items, connections);
+
+        for (String name : new String[]{"armor", "offhand"}) {
+            ListTag equipmentItems = new ListTag();
+            EquipmentSlot[] slots = equipmentSlots(name);
+            for (int i = 0; i < slots.length; i++) {
                 CompoundTag item = new CompoundTag();
                 item.putInt("Slot", i);
-                MultiPaper.saveItem(inventoryComponent.get(i), item);
-                items.add(item);
+                MultiPaper.saveItem(player.getInventory().equipment.get(slots[i]), item);
+                equipmentItems.add(item);
             }
+            sendFull(player, name, equipmentItems, connections);
+        }
+    }
 
-            CompoundTag itemsRoot = new CompoundTag();
-            itemsRoot.put("items", items);
-            for (ExternalServerConnection connection : connections) {
-                connection.send(new PlayerInventoryUpdatePacket((ServerPlayer) inventoryComponent.player, inventoryComponent.name, itemsRoot));
-            }
+    private static void sendFull(ServerPlayer player, String name, ListTag items, ExternalServerConnection... connections) {
+        CompoundTag itemsRoot = new CompoundTag();
+        itemsRoot.put("items", items);
+        for (ExternalServerConnection connection : connections) {
+            connection.send(new PlayerInventoryUpdatePacket(player, name, itemsRoot));
         }
     }
 

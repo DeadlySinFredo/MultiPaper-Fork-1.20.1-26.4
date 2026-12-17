@@ -20,7 +20,7 @@ public class BanListGameProfileArgument extends GameProfileArgument {
         String username = stringReader.getString().substring(cursor, stringReader.getCursor());
 
         for (UserBanListEntry entry : MinecraftServer.getServer().getPlayerList().getBans().getEntries()) {
-            if (entry.getUser() != null && entry.getUser().getName() != null && entry.getUser().getName().equalsIgnoreCase(username)) {
+            if (entry.getUser() != null && entry.getUser().name() != null && entry.getUser().name().equalsIgnoreCase(username)) {
                 return (source) -> Collections.singleton(entry.getUser());
             }
         }

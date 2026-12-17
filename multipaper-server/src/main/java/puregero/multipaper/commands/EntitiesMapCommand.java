@@ -21,7 +21,7 @@ public class EntitiesMapCommand extends MapCommandBase {
 
     @Override
     protected ChunkStatus getStatus(Player player, ChunkPos chunkPos) {
-        ServerLevel level = ((CraftPlayer) player).getHandle().serverLevel();
+        ServerLevel level = ((CraftPlayer) player).getHandle().level();
 
         ChunkEntitySlices chunk = level.moonrise$getEntityLookup().getChunk(chunkPos.x, chunkPos.z);
 

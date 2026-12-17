@@ -1,13 +1,14 @@
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -1,5 +_,6 @@
+@@ -1,6 +_,7 @@
  package org.bukkit.craftbukkit;
  
+ import ca.spottedleaf.moonrise.common.time.TickData;
 +import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap; // MultiPaper
- import com.google.common.base.Charsets;
  import com.google.common.base.Function;
  import com.google.common.base.Joiner;
-@@ -266,6 +_,13 @@
+ import com.google.common.base.Preconditions;
+@@ -261,6 +_,13 @@
  import org.yaml.snakeyaml.error.MarkedYAMLException;
  
  import net.md_5.bungee.api.chat.BaseComponent; // Spigot
@@ -19,17 +20,17 @@
 +import puregero.multipaper.externalserverprotocol.SubscribeToWorldPacket;
 +import puregero.multipaper.permissions.MultiPaperPermissions;
  
- import javax.annotation.Nullable; // Paper
- import javax.annotation.Nonnull; // Paper
-@@ -286,6 +_,7 @@
-     protected final DedicatedServer console;
-     protected final DedicatedPlayerList playerList;
-     private final Map<String, World> worlds = new LinkedHashMap<String, World>();
+ public final class CraftServer implements Server {
+     private final String serverName = io.papermc.paper.ServerBuildInfo.buildInfo().brandName();
+@@ -278,6 +_,7 @@
+     final DedicatedServer console;
+     private final DedicatedPlayerList playerList;
+     private final Map<String, World> worlds = new LinkedHashMap<>();
 +    private final Map<UUID, World> worldsByUUID = new Object2ObjectLinkedOpenHashMap<>(); // MultiPaper - optimize getWorld(UUID)
-     // private final Map<Class<?>, Registry<?>> registries = new HashMap<>(); // Paper - replace with RegistryAccess
      private YamlConfiguration configuration;
      private YamlConfiguration commandsConfiguration;
-@@ -295,7 +_,10 @@
+     private final Yaml yaml = new Yaml(new SafeConstructor(new LoaderOptions()));
+@@ -286,7 +_,10 @@
      private final PlayerMetadataStore playerMetadata = new PlayerMetadataStore();
      private final WorldMetadataStore worldMetadata = new WorldMetadataStore();
      private final Object2IntOpenHashMap<SpawnCategory> spawnCategoryLimit = new Object2IntOpenHashMap<>();
@@ -40,15 +41,15 @@
      private WarningState warningState = WarningState.DEFAULT;
      public ApiVersion minimumAPI;
      public CraftScoreboardManager scoreboardManager;
-@@ -308,6 +_,7 @@
+@@ -297,6 +_,7 @@
      private boolean overrideAllCommandBlockCommands = false;
      public boolean ignoreVanillaPermissions = false;
      private final List<CraftPlayer> playerView;
 +    private final List<CraftPlayer> localPlayerView; // Multipaper
      public int reloadCount;
      public Set<String> activeCompatibilities = Collections.emptySet();
-     private final io.papermc.paper.datapack.PaperDatapackManager datapackManager; // Paper
-@@ -415,6 +_,14 @@
+     private final io.papermc.paper.datapack.PaperDatapackManager datapackManager;
+@@ -405,6 +_,14 @@
                  return player.getBukkitEntity();
              }
          }));
@@ -62,8 +63,8 @@
 +        // MultiPaper end
          this.serverVersion = io.papermc.paper.ServerBuildInfo.buildInfo().asString(io.papermc.paper.ServerBuildInfo.StringRepresentation.VERSION_SIMPLE); // Paper - improve version
          this.structureManager = new CraftStructureManager(console.getStructureManager(), console.registryAccess());
-         this.dataPackManager = new CraftDataPackManager(this.getServer().getPackRepository());
-@@ -602,6 +_,20 @@
+         this.serverTickManager = new CraftServerTickManager(console.tickRateManager());
+@@ -593,6 +_,20 @@
              }
              list.add(file);
          }
@@ -83,18 +84,18 @@
 +        // MultiPaper end
          return list;
      }
-     // Paper end
-@@ -630,6 +_,7 @@
-             this.commandMap.registerServerAliases();
+ 
+@@ -617,6 +_,7 @@
+             // Spigot end
              DefaultPermissions.registerCorePermissions();
              CraftDefaultPermissions.registerCorePermissions();
 +            MultiPaperPermissions.registerCorePermissions(); // MultiPaper
              if (!io.papermc.paper.configuration.GlobalConfiguration.get().misc.loadPermissionsYmlBeforePlugins) this.loadCustomPermissions(); // Paper
-             this.helpMap.initializeCommands();
              this.syncCommands();
-@@ -696,10 +_,28 @@
+         }
+@@ -676,10 +_,28 @@
+         return this.console.getServerVersion();
      }
-     // Paper end
  
 +    // MultiPaper start
      @Override
@@ -121,7 +122,7 @@
  
      @Override
      @Deprecated
-@@ -714,7 +_,7 @@
+@@ -694,7 +_,7 @@
  
          String lowerName = name.toLowerCase(Locale.ROOT);
          int delta = Integer.MAX_VALUE;
@@ -130,7 +131,7 @@
              if (player.getName().toLowerCase(Locale.ROOT).startsWith(lowerName)) {
                  int curDelta = Math.abs(player.getName().length() - lowerName.length());
                  if (curDelta < delta) {
-@@ -762,7 +_,7 @@
+@@ -735,7 +_,7 @@
  
          List<Player> matchedPlayers = new ArrayList<>();
  
@@ -139,7 +140,7 @@
              String iterPlayerName = iterPlayer.getName();
  
              if (partialName.equalsIgnoreCase(iterPlayerName)) {
-@@ -987,6 +_,23 @@
+@@ -919,6 +_,23 @@
          return this.servicesManager;
      }
  
@@ -163,7 +164,7 @@
      @Override
      public List<World> getWorlds() {
          return new ArrayList<World>(this.worlds.values());
-@@ -1537,6 +_,7 @@
+@@ -1376,6 +_,7 @@
              this.getLogger().log(Level.SEVERE, null, ex);
          }
  
@@ -171,7 +172,7 @@
          this.worlds.remove(world.getName().toLowerCase(Locale.ROOT));
          this.console.removeLevel(handle);
          return true;
-@@ -1555,6 +_,7 @@
+@@ -1407,6 +_,7 @@
  
      @Override
      public World getWorld(UUID uid) {
@@ -179,7 +180,7 @@
          for (World world : this.worlds.values()) {
              if (world.getUID().equals(uid)) {
                  return world;
-@@ -1578,7 +_,9 @@
+@@ -1428,7 +_,9 @@
              System.out.println("World " + world.getName() + " is a duplicate of another world and has been prevented from loading. Please delete the uid.dat file from " + world.getName() + "'s world directory if you want to be able to load the duplicate world.");
              return;
          }
@@ -189,7 +190,7 @@
      }
  
      @Override
-@@ -2459,7 +_,7 @@
+@@ -2268,7 +_,7 @@
              }
          }
  
@@ -198,34 +199,7 @@
  
          return players.toArray(new OfflinePlayer[players.size()]);
      }
-@@ -2653,6 +_,8 @@
-             return ImmutableList.of();
-         }
- 
-+        inTabCompletion = Thread.currentThread(); // MultiPaper
-+
-         List<String> offers;
-         Player player = (Player) sender;
-         if (message.startsWith("/") || forceCommand) {
-@@ -2664,6 +_,8 @@
-         TabCompleteEvent tabEvent = new TabCompleteEvent(player, message, offers, message.startsWith("/") || forceCommand, pos != null ? io.papermc.paper.util.MCUtil.toLocation(((CraftWorld) player.getWorld()).getHandle(), BlockPos.containing(pos)) : null); // Paper - AsyncTabCompleteEvent
-         this.getPluginManager().callEvent(tabEvent);
- 
-+        inTabCompletion = null; // MultiPaper
-+
-         return tabEvent.isCancelled() ? Collections.EMPTY_LIST : tabEvent.getCompletions();
-     }
- 
-@@ -2697,7 +_,7 @@
-         List<String> completions = new ArrayList<String>();
-         PlayerChatTabCompleteEvent event = new PlayerChatTabCompleteEvent(player, message, completions);
-         String token = event.getLastToken();
--        for (Player p : this.getOnlinePlayers()) {
-+        for (Player p : this.getAllOnlinePlayers()) { // MultiPaper
-             if (player.canSee(p) && StringUtil.startsWithIgnoreCase(p.getName(), token)) {
-                 completions.add(p.getName());
-             }
-@@ -3137,14 +_,14 @@
+@@ -2819,14 +_,14 @@
  
          @Override
          public void broadcast(BaseComponent component) {

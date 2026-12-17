@@ -1,9 +1,9 @@
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -159,6 +_,12 @@
+@@ -152,6 +_,12 @@
+ import org.bukkit.event.entity.EntityPotionEffectEvent;
+ import org.bukkit.event.entity.EntityRegainHealthEvent;
  import org.bukkit.event.entity.EntityResurrectEvent;
- import org.bukkit.event.entity.EntityTeleportEvent;
- import org.bukkit.event.player.PlayerItemConsumeEvent;
 +import puregero.multipaper.ExternalServerConnection;
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.MultiPaperEffectsHandler;
@@ -12,8 +12,8 @@
 +import puregero.multipaper.externalserverprotocol.HurtEntityPacket;
  // CraftBukkit end
  
- public abstract class LivingEntity extends Entity implements Attackable {
-@@ -622,6 +_,14 @@
+ public abstract class LivingEntity extends Entity implements Attackable, WaypointTransmitter {
+@@ -594,6 +_,14 @@
          return true;
      }
  
@@ -28,12 +28,12 @@
      protected void tickDeath() {
          this.deathTime++;
          if (this.deathTime >= 20 && !this.level().isClientSide() && !this.isRemoved()) {
-@@ -1263,10 +_,12 @@
- 
+@@ -1313,9 +_,13 @@
      protected void onEffectAdded(MobEffectInstance effectInstance, @Nullable Entity entity) {
-         this.effectsDirty = true;
--        if (!this.level().isClientSide) {
-+        if (!this.level().isClientSide && !MultiPaper.isExternalPlayer(this)) { // MultiPaper
+         if (!this.level().isClientSide()) {
+             this.effectsDirty = true;
++        }
++        if (!this.level().isClientSide() && !MultiPaper.isExternalPlayer(this)) { // MultiPaper
              effectInstance.getEffect().value().addAttributeModifiers(this.getAttributes(), effectInstance.getAmplifier());
              this.sendEffectToPassengers(effectInstance);
          }
@@ -42,17 +42,17 @@
      }
  
      public void sendEffectToPassengers(MobEffectInstance effectInstance) {
-@@ -1279,7 +_,7 @@
- 
+@@ -1329,7 +_,7 @@
      protected void onEffectUpdated(MobEffectInstance effectInstance, boolean forced, @Nullable Entity entity) {
-         this.effectsDirty = true;
--        if (forced && !this.level().isClientSide) {
-+        if (forced && !this.level().isClientSide && !MultiPaper.isExternalPlayer(this)) { // MultiPaper
-             MobEffect mobEffect = effectInstance.getEffect().value();
-             mobEffect.removeAttributeModifiers(this.getAttributes());
-             mobEffect.addAttributeModifiers(this.getAttributes(), effectInstance.getAmplifier());
-@@ -1289,11 +_,13 @@
-         if (!this.level().isClientSide) {
+         if (!this.level().isClientSide()) {
+             this.effectsDirty = true;
+-            if (forced) {
++            if (forced && !MultiPaper.isExternalPlayer(this)) { // MultiPaper
+                 MobEffect mobEffect = effectInstance.getEffect().value();
+                 mobEffect.removeAttributeModifiers(this.getAttributes());
+                 mobEffect.addAttributeModifiers(this.getAttributes(), effectInstance.getAmplifier());
+@@ -1338,12 +_,15 @@
+ 
              this.sendEffectToPassengers(effectInstance);
          }
 +
@@ -60,13 +60,15 @@
      }
  
      protected void onEffectsRemoved(Collection<MobEffectInstance> effects) {
-         this.effectsDirty = true;
--        if (!this.level().isClientSide) {
-+        if (!this.level().isClientSide && !MultiPaper.isExternalPlayer(this)) { // MultiPaper
+         if (!this.level().isClientSide()) {
+             this.effectsDirty = true;
+-
++        }
++        if (!this.level().isClientSide() && !MultiPaper.isExternalPlayer(this)) { // MultiPaper
              for (MobEffectInstance mobEffectInstance : effects) {
                  mobEffectInstance.getEffect().value().removeAttributeModifiers(this.getAttributes());
  
-@@ -1306,6 +_,10 @@
+@@ -1356,6 +_,10 @@
  
              this.refreshDirtyAttributes();
          }
@@ -77,7 +79,7 @@
      }
  
      private void refreshDirtyAttributes() {
-@@ -1398,6 +_,13 @@
+@@ -1457,6 +_,13 @@
  
      @Override
      public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
@@ -91,7 +93,7 @@
          if (this.isInvulnerableTo(level, damageSource)) {
              return false;
          } else if (this.isRemoved() || this.dead || this.getHealth() <= 0.0F) { // CraftBukkit - Don't allow entities that got set to dead/killed elsewhere to get damaged and die
-@@ -3329,7 +_,7 @@
+@@ -3612,7 +_,7 @@
                  // Paper start - EntityEquipmentChangedEvent, PlayerArmorChangeEvent
                  final org.bukkit.inventory.ItemStack oldItem = CraftItemStack.asBukkitCopy(itemStack);
                  final org.bukkit.inventory.ItemStack newItem = CraftItemStack.asBukkitCopy(itemBySlot);

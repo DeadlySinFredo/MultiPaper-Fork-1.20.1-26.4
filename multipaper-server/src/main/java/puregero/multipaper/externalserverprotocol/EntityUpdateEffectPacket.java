@@ -26,7 +26,7 @@ public class EntityUpdateEffectPacket extends ExternalServerPacket {
         this.uuid = entity.getUUID();
         this.remove = remove;
 
-        CompoundTag tag = (CompoundTag) effect.save();
+        CompoundTag tag = (CompoundTag) MobEffectInstance.CODEC.encodeStart(entity.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), effect).getOrThrow();
 
         try {
             this.data = MultiPaper.nbtToBytes(tag);
@@ -57,8 +57,8 @@ public class EntityUpdateEffectPacket extends ExternalServerPacket {
                 ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
                 Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
                 CompoundTag tag = MultiPaper.nbtFromBytes(data);
-                MobEffectInstance effect = MobEffectInstance.load(tag);
-                if (entity != null) {
+                MobEffectInstance effect = MobEffectInstance.CODEC.parse(level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag).result().orElse(null);
+                if (entity != null && effect != null) {
                     MultiPaperEffectsHandler.handle(entity, effect, remove);
                 }
             } catch (IOException e) {

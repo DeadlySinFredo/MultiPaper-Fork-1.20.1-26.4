@@ -1,39 +1,46 @@
 --- a/net/minecraft/world/entity/raid/Raids.java
 +++ b/net/minecraft/world/entity/raid/Raids.java
-@@ -1,9 +_,11 @@
+@@ -1,5 +_,6 @@
  package net.minecraft.world.entity.raid;
  
 +import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap; // MultiPaper
- import com.google.common.collect.Maps;
+ import com.mojang.serialization.Codec;
+ import com.mojang.serialization.codecs.RecordCodecBuilder;
+ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+@@ -7,6 +_,7 @@
+ import it.unimi.dsi.fastutil.ints.Int2ObjectMap.Entry;
  import java.util.Iterator;
  import java.util.List;
- import java.util.Map;
 +import java.util.Optional;
- import javax.annotation.Nullable;
+ import java.util.OptionalInt;
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.Holder;
-@@ -17,16 +_,19 @@
- import net.minecraft.util.datafix.DataFixTypes;
- import net.minecraft.world.entity.ai.village.poi.PoiManager;
- import net.minecraft.world.entity.ai.village.poi.PoiRecord;
-+import net.minecraft.world.level.ChunkPos;
- import net.minecraft.world.level.GameRules;
- import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
- import net.minecraft.world.level.dimension.DimensionType;
- import net.minecraft.world.level.saveddata.SavedData;
+@@ -28,6 +_,7 @@
+ import net.minecraft.world.level.saveddata.SavedDataType;
  import net.minecraft.world.phys.Vec3;
+ import org.jspecify.annotations.Nullable;
 +import puregero.multipaper.externalserverprotocol.RaidUpdatePacket;
  
  public class Raids extends SavedData {
      private static final String RAID_FILE_ID = "raids";
-     public final Map<java.util.UUID, Integer> playerCooldowns = Maps.newHashMap(); // Purpur - Raid cooldown setting
-     public final Map<Integer, Raid> raidMap = Maps.newHashMap();
+@@ -46,6 +_,7 @@
+     public static final SavedDataType<Raids> TYPE = new SavedDataType<>("raids", Raids::new, CODEC, DataFixTypes.SAVED_DATA_RAIDS);
+     public static final SavedDataType<Raids> TYPE_END = new SavedDataType<>("raids_end", Raids::new, CODEC, DataFixTypes.SAVED_DATA_RAIDS);
+     public final Int2ObjectMap<Raid> raidMap = new Int2ObjectOpenHashMap<>();
 +    public final Long2IntOpenHashMap chunkToRaidIdMap = new Long2IntOpenHashMap(); // MultiPaper
-     private final ServerLevel level;
-     private int nextAvailableID;
+     private int nextId = 1;
      private int tick;
-@@ -45,6 +_,16 @@
-         return this.raidMap.get(id);
+ 
+@@ -61,6 +_,7 @@
+         for (Raids.RaidWithId raidWithId : raids) {
+             this.raidMap.put(raidWithId.id, raidWithId.raid);
+             raidWithId.raid.idOrNegativeOne = raidWithId.id; // Paper - expose id of raids while method is kept around as deprecated for removal
++            if (!raidWithId.raid.isStopped()) this.chunkToRaidIdMap.put(ChunkPos.asLong(raidWithId.raid.getCenter()), raidWithId.id); // MultiPaper
+         }
+ 
+         this.nextId = nextId;
+@@ -81,6 +_,16 @@
+         return OptionalInt.empty();
      }
  
 +    // MultiPaper start
@@ -46,48 +53,45 @@
 +    }
 +    // MultiPaper end
 +
-     public void tick() {
+     public void tick(ServerLevel level) {
          this.tick++;
          // Purpur start - Raid cooldown setting
-@@ -140,6 +_,8 @@
-                     if (level.purpurConfig.raidCooldownSeconds != 0) playerCooldowns.put(player.getUUID(), level.purpurConfig.raidCooldownSeconds); // Purpur - Raid cooldown setting
+@@ -163,8 +_,11 @@
+                     }if (serverLevel.purpurConfig.raidCooldownSeconds != 0) playerCooldowns.put(player.getUUID(), serverLevel.purpurConfig.raidCooldownSeconds); // Purpur - Raid cooldown setting
  
-                     if (!raid.isStarted() && !this.raidMap.containsKey(raid.getId())) {
-+                        RaidUpdatePacket.broadcastUpdate(raid); // MultiPaper
-+                        this.chunkToRaidIdMap.put(ChunkPos.asLong(raid.getCenter()), raid.getId()); // MultiPaper
-                         this.raidMap.put(raid.getId(), raid);
+                     if (!raid.isStarted() && !this.raidMap.containsValue(raid)) {
+-                        this.raidMap.put(this.getUniqueId(), raid);
+-                        raid.idOrNegativeOne = this.nextId; // Paper - expose id of raids while method is kept around as deprecated for removal
++                        int raidId = this.getUniqueId();
++                        raid.idOrNegativeOne = raidId; // Paper - expose id of raids while method is kept around as deprecated for removal
++                        this.chunkToRaidIdMap.put(ChunkPos.asLong(raid.getCenter()), raidId); // MultiPaper
++                        this.raidMap.put(raidId, raid);
++                        RaidUpdatePacket.broadcastUpdate(raid); // MultiPaper - after raidMap.put, the packet finds the raid's level through it
                      }
                      // CraftBukkit end
-@@ -153,6 +_,12 @@
+                     raid.absorbRaidOmen(player);
+@@ -177,6 +_,12 @@
      }
  
-     private Raid getOrCreateRaid(ServerLevel serverLevel, BlockPos pos) {
+     private Raid getOrCreateRaid(ServerLevel level, BlockPos pos) {
 +        // MultiPaper start - Don't overlap multiple raids on the same chunk
 +        Optional<Raid> optionalRaid = this.getActiveRaid(new ChunkPos(pos));
 +        if (optionalRaid.isPresent()) {
 +            return optionalRaid.get();
 +        }
 +        // MultiPaper end - Don't overlap multiple raids on the same chunk
-         Raid raidAt = serverLevel.getRaidAt(pos);
-         return raidAt != null ? raidAt : new Raid(this.getUniqueId(), serverLevel, pos);
+         Raid raidAt = level.getRaidAt(pos);
+         return raidAt != null ? raidAt : new Raid(pos, level.getDifficulty());
      }
-@@ -167,6 +_,7 @@
-             CompoundTag compound = list.getCompound(i);
-             Raid raid = new Raid(level, compound);
-             raids.raidMap.put(raid.getId(), raid);
-+            if (!raid.isStopped()) raids.chunkToRaidIdMap.put(ChunkPos.asLong(raid.getCenter()), raid.getId()); // MultiPaper
-         }
- 
-         return raids;
-@@ -193,6 +_,7 @@
+@@ -186,6 +_,7 @@
      }
  
      private int getUniqueId() {
 +        if (true) return new java.util.Random().nextInt(); // MultiPaper - 1 in 4 billion chance of two ids being the same, while not having to sync the next available id across servers
-         return ++this.nextAvailableID;
+         return ++this.nextId;
      }
  
-@@ -203,7 +_,7 @@
+@@ -195,7 +_,7 @@
  
          for (Raid raid1 : this.raidMap.values()) {
              double d1 = raid1.getCenter().distSqr(pos);

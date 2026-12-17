@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/chunk/storage/SectionStorage.java
 +++ b/net/minecraft/world/level/chunk/storage/SectionStorage.java
-@@ -159,7 +_,7 @@
+@@ -158,7 +_,7 @@
          return this.levelHeightAccessor.isOutsideBuildHeight(blockPosY);
      }
  

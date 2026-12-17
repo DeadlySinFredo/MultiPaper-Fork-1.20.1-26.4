@@ -1,34 +1,32 @@
 --- a/net/minecraft/world/entity/LightningBolt.java
 +++ b/net/minecraft/world/entity/LightningBolt.java
-@@ -268,11 +_,31 @@
-     }
+@@ -261,10 +_,31 @@
  
      @Override
--    protected void readAdditionalSaveData(CompoundTag compound) {
-+    protected void readAdditionalSaveData(CompoundTag nbt) {
+     protected void readAdditionalSaveData(ValueInput input) {
 +        // MultiPaper start - save lightning bolt data
-+        this.visualOnly = nbt.getBoolean("VisualOnly");
-+        this.seed = nbt.getLong("Seed");
-+        this.flashes = nbt.getInt("Flashes");
-+        this.life = nbt.getInt("Life");
++        this.visualOnly = input.getBooleanOr("VisualOnly", false);
++        this.seed = input.getLongOr("Seed", 0L);
++        this.flashes = input.getIntOr("Flashes", 0);
++        this.life = input.getIntOr("Life", 0);
 +
-+        if (nbt.hasUUID("Cause")) {
-+            this.cause = this.level().getServer().getPlayerList().getPlayer(nbt.getUUID("Cause"));
++        java.util.Optional<java.util.UUID> causeUuid = input.read("Cause", net.minecraft.core.UUIDUtil.CODEC);
++        if (causeUuid.isPresent()) {
++            this.cause = this.level().getServer().getPlayerList().getPlayer(causeUuid.get());
 +        }
 +        // MultiPaper end
      }
  
      @Override
--    protected void addAdditionalSaveData(CompoundTag compound) {
-+    protected void addAdditionalSaveData(CompoundTag nbt) {
+     protected void addAdditionalSaveData(ValueOutput output) {
 +        // MultiPaper start - save lightning bolt data
-+        nbt.putBoolean("VisualOnly", this.visualOnly);
-+        nbt.putLong("Seed", this.seed);
-+        nbt.putInt("Flashes", this.flashes);
-+        nbt.putInt("Life", this.life);
++        output.putBoolean("VisualOnly", this.visualOnly);
++        output.putLong("Seed", this.seed);
++        output.putInt("Flashes", this.flashes);
++        output.putInt("Life", this.life);
 +
 +        if (this.cause != null) {
-+            nbt.putUUID("Cause", this.cause.getUUID());
++            output.store("Cause", net.minecraft.core.UUIDUtil.CODEC, this.cause.getUUID());
 +        }
 +        // MultiPaper end
      }

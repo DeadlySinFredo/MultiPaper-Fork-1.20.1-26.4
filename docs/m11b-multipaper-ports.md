@@ -55,7 +55,7 @@ Für die Tests wird kein Image geladen: `debian:12` liegt vor, das JDK des Hosts
 | 1.20.6 | ja (143 Server, 9 API) | ja | ja | ja | ja |
 | 1.21.1 | ja (149 Server, 8 API) | ja | ja | ja | ja |
 | 1.21.4 | ja (116 Minecraft, 23 Paper-Server, 15 Paper-API; 127 neue Server-Dateien, 4 API) | ja | ja | ja | ja |
-| 1.21.11 | offen | offen | offen | offen | offen |
+| 1.21.11 | ja (111 Minecraft, 22 Paper-Server, 15 Paper-API) | ja | ja | ja | ja (Sync und Spieler; Log: Entity-ID-Race-Warnung offen) |
 | 26.1.2 | offen | offen | offen | offen | offen |
 | 26.2 | offen | offen | offen | offen | offen |
 | 26.3 | offen | offen | offen | offen | offen |
@@ -153,4 +153,31 @@ Prüfung:
 - Der Test-Client wählt `setProtocol` jetzt per Parametertyp (1.21.4: `MinecraftProtocol`, 26.x: `PacketProtocol`).
 
 Offen: dieselben Warnungen wie in 1.21.1 (Tick-Listen an noch generierende Chunks, Entity-Abmeldungen für entladene Chunks); kein Fehlerbild.
+
+Nachtrag (beim 1.21.11-Port gefunden): Moonrise schreibt Region-Dateien über `RegionFileStorage.moonrise$startWrite/finishWrite`, nicht über `write()`. Der MultiPaper-Hook in `write()` greift daher nie: Chunks, Entities und POI landen lokal statt beim Master (in `test/1214` hat der Master keinen `region`-Ordner). In 1.21.4 fiel das nicht auf, weil die Spawn-Chunks geladen blieben. Der Fix aus 1.21.11 (siehe unten) muss nach 1.21.4 zurückportiert werden.
+
+## 1.21.11: Ergebnis
+
+Upstream Purpur `ver/1.21.11` (Commit `f57bd8659b5c3cbaf03984ee5a8ecdcc0849040a`), paperweight 2.0.0-beta.19, Gradle 9.2.0 (läuft nur mit Java 21 als Gradle-JVM), Java 21, Shadow `com.gradleup.shadow` 9.0.0 für den Master.
+
+Portierung: 3-Wege-Merge der MultiPaper-Änderungen aus 1.21.4 (Basis Purpur 1.21.4) auf Purpur 1.21.11. Konflikte: 81 Minecraft-Dateien, 12 Paper-Server, 2 Paper-API; 9 Dateien sind umgezogen (u. a. `entity/animal/squid`, `entity/projectile/arrow`, `world/level/gamerules`). Wichtigste Anpassungen:
+- NBT-Getter liefern `Optional`; Entity- und Spielerdaten laufen über `ValueInput`/`ValueOutput` (`TagValueOutput`, `TagValueInput`).
+- `GameProfile` ist ein Record, Op-, Bann- und Whitelist-Einträge nutzen `NameAndId`, Ops `LevelBasedPermissionSet`.
+- `ResourceLocation` heißt `Identifier`; Spielregeln liegen in `world.level.gamerules`, der Sync hängt an `CraftEventFactory.handleGameRuleSet`.
+- Spawn: `LevelData.RespawnData` (mit Pitch) und `RespawnConfig` für Spieler; Raids werden per Codec gespeichert, `RaidUpdatePacket` überträgt den Codec-Zustand.
+- Rüstung und Offhand liegen in `EntityEquipment`; der Inventar-Sync prüft sie im Tick und sendet Änderungen.
+- Whitelist-Umschalten sitzt in `DedicatedServer.setUsingWhitelist`; der Tab-Complete-Hook in `CraftServer` entfällt (Methode gibt es nicht mehr).
+- Netty darf `MinecraftServer` nicht vor dem Bootstrap anfassen (statischer Initialisierer erzeugt `GameRules`): `MultiPaperConnection.serverCreated`.
+- Region-Schreiben: `RegionFileStorage.moonrise$startWrite/finishWrite` senden die Daten an den Master (`MultiPaper.writeRegionFileNBT`). Ohne das hielt der Master nach dem Entladen der Spawn-Suche-Chunks eine Lese-Sperre 60 s lang, und gleichzeitiges Laden auf zwei Servern hing.
+- `RequestChunkPacket` serialisiert den eingepackten Chunk (`ImposterProtoChunk` ist nicht serialisierbar); `onCurrentChunkLoaded` und der Entity-Wiederholversuch laufen über den Chunk-Executor (läuft auch während `syncLoad`).
+- Test-Client: `ClientboundAddEntityPacket` wird per Klassenname erkannt (Paket in MCProtocolLib verschoben); Client `1.21.11-1`.
+
+Prüfung:
+- `applyAllPatches` erneut: Bäume identisch (minecraft `af5832c5cc89bd2737a2d8b909a2b6ed161d3dc8`, paper-server `60d657908b6c217109616e73a67341d411d0bc77`, paper-api `3191e58619db8bc5189154df0b81ae2e45943a91`).
+- Test `test/12111k`: SYNC TEST PASSED, PLAYER TEST PASSED, keine MultiPaperIO-Zeitüberschreitungen, der Master hat jetzt `region`-Daten.
+- Test `test/12111final` (mit den Jars unten): SYNC TEST PASSED, alle Spieler-, Sicht- und Entity-Prüfungen ok; nur „keine Exceptions im Log von s1“ schlägt fehl (Warnung unten).
+
+Offen:
+- Entity-ID-Race: Laden beide Server denselben Bereich gleichzeitig, entsteht eine Kisten-Lore aus der Weltgenerierung (gleiche UUID) auf beiden mit verschiedenen Entity-IDs; der Abgleich meldet `Failed to sync entity id … for MinecartChest`. Tritt nicht auf, wenn die Server nacheinander laden; ähnlich schon in `test/1211e` (1.21.1). Ein Fix braucht, dass Proto-Chunk-Entities nur auf einem Server entstehen.
+- `PlayerDataStorage.load(Player)` und der Spielerdaten-Hook vor `placeNewPlayer` sind in 1.21.11 anders verdrahtet (Laden über `NameAndId`); im Test unauffällig, nicht tiefer geprüft.
 

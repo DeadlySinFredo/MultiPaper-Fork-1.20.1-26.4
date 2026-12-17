@@ -14,7 +14,6 @@ import org.geysermc.mcprotocollib.network.packet.Packet;
 import org.geysermc.mcprotocollib.protocol.MinecraftProtocol;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundLoginPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerInfoUpdatePacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.spawn.ClientboundAddEntityPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket;
 import org.geysermc.mcprotocollib.protocol.packet.login.clientbound.ClientboundCustomQueryPacket;
@@ -56,8 +55,15 @@ public final class Main {
                             say("PLAYERINFO " + entry.getProfile().getName());
                         }
                     }
-                } else if (packet instanceof ClientboundAddEntityPacket add) {
-                    say("ENTITY " + add.getType() + " " + names.getOrDefault(add.getUuid(), add.getUuid().toString()));
+                } else if (packet.getClass().getSimpleName().equals("ClientboundAddEntityPacket")) {
+                    // by name: the class moved packages between MCProtocolLib releases
+                    try {
+                        Object type = packet.getClass().getMethod("getType").invoke(packet);
+                        java.util.UUID uuid = (java.util.UUID) packet.getClass().getMethod("getUuid").invoke(packet);
+                        say("ENTITY " + type + " " + names.getOrDefault(uuid, uuid.toString()));
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e);
+                    }
                 } else if (packet instanceof ClientboundSystemChatPacket chat) {
                     say("CHAT " + json(chat.getContent()));
                 }

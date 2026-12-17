@@ -1,6 +1,6 @@
 package puregero.multipaper.externalserverprotocol;
 
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FilterMask;
@@ -103,7 +103,7 @@ public class AddPendingMessagePacket extends ExternalServerPacket {
         this.timeStamp = in.readInstant();
         this.salt = in.readLong();
         this.lastSeen = in.readList(MessageSignature::read);
-        this.unsignedContent = in.readNullable(buf -> Component.Serializer.fromJson(buf.readUtf(), net.minecraft.server.MinecraftServer.getServer().registryAccess()));
+        this.unsignedContent = in.readNullable(buf -> net.minecraft.network.chat.ComponentSerialization.CODEC.parse(net.minecraft.server.MinecraftServer.getServer().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), com.google.gson.JsonParser.parseString(buf.readUtf())).getOrThrow(com.google.gson.JsonParseException::new));
         this.filterMask = FilterMask.read(in);
     }
 
@@ -119,7 +119,7 @@ public class AddPendingMessagePacket extends ExternalServerPacket {
         out.writeInstant(this.timeStamp);
         out.writeLong(this.salt);
         out.writeCollection(this.lastSeen, MessageSignature::write);
-        out.writeNullable(this.unsignedContent, (buf, component) -> buf.writeUtf(Component.Serializer.toJson(component, net.minecraft.server.MinecraftServer.getServer().registryAccess())));
+        out.writeNullable(this.unsignedContent, (buf, component) -> buf.writeUtf(net.minecraft.network.chat.ComponentSerialization.CODEC.encodeStart(net.minecraft.server.MinecraftServer.getServer().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), component).getOrThrow(com.google.gson.JsonParseException::new).toString()));
         FilterMask.write(out, this.filterMask);
     }
 

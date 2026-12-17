@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/plugin/java/JavaPluginLoader.java
 +++ b/src/main/java/org/bukkit/plugin/java/JavaPluginLoader.java
-@@ -94,7 +_,7 @@
+@@ -92,7 +_,7 @@
              throw new InvalidPluginException(ex);
          }
  

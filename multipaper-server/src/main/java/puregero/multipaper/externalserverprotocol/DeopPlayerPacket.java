@@ -1,6 +1,6 @@
 package puregero.multipaper.externalserverprotocol;
 
-import com.mojang.authlib.GameProfile;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.MinecraftServer;
 import org.bukkit.Bukkit;
@@ -54,7 +54,7 @@ public class DeopPlayerPacket extends ExternalServerPacket {
             if (player != null) {
                 player.setOp(false);
             } else {
-                MinecraftServer.getServer().getPlayerList().getOps().remove(new GameProfile(uuid, name));
+                MinecraftServer.getServer().getPlayerList().getOps().remove(new NameAndId(uuid, name));
             }
             handlingPacket = false;
         });

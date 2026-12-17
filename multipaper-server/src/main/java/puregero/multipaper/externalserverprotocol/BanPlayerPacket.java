@@ -1,6 +1,6 @@
 package puregero.multipaper.externalserverprotocol;
 
-import com.mojang.authlib.GameProfile;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.players.UserBanListEntry;
@@ -39,8 +39,8 @@ public class BanPlayerPacket extends ExternalServerPacket {
     public BanPlayerPacket(FriendlyByteBuf in) {
         name = in.readBoolean() ? in.readUtf() : null;
         uuid = in.readBoolean() ? in.readUUID() : null;
-        created = in.readBoolean() ? in.readDate() : null;
-        expires = in.readBoolean() ? in.readDate() : null;
+        created = in.readBoolean() ? new Date(in.readLong()) : null;
+        expires = in.readBoolean() ? new Date(in.readLong()) : null;
         reason = in.readBoolean() ? in.readUtf() : null;
         source = in.readBoolean() ? in.readUtf() : null;
     }
@@ -59,12 +59,12 @@ public class BanPlayerPacket extends ExternalServerPacket {
 
         out.writeBoolean(created != null);
         if (created != null) {
-            out.writeDate(created);
+            out.writeLong(created.getTime());
         }
 
         out.writeBoolean(expires != null);
         if (expires != null) {
-            out.writeDate(expires);
+            out.writeLong(expires.getTime());
         }
 
         out.writeBoolean(reason != null);
@@ -82,7 +82,7 @@ public class BanPlayerPacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             handlingPacket = true;
-            MinecraftServer.getServer().getPlayerList().getBans().add(new UserBanListEntry(new GameProfile(uuid, name), created, source, expires, reason));
+            MinecraftServer.getServer().getPlayerList().getBans().add(new UserBanListEntry(new NameAndId(uuid, name), created, source, expires, reason));
             handlingPacket = false;
         });
     }

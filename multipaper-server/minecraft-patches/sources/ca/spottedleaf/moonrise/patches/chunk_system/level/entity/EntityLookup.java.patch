@@ -26,7 +26,7 @@
      @Override
      public Entity get(final int id) {
          return maskNonAccessible(this.entityById.get((long)id));
-@@ -435,8 +_,8 @@
+@@ -439,8 +_,8 @@
          ((ChunkSystemEntity)entity).moonrise$setSectionX(sectionX);
          ((ChunkSystemEntity)entity).moonrise$setSectionY(sectionY);
          ((ChunkSystemEntity)entity).moonrise$setSectionZ(sectionZ);
@@ -37,7 +37,7 @@
              LOGGER.warn("Entity " + entity + " added to world '" + WorldUtil.getWorldName(this.world) + "', but was already contained in entity chunk (" + sectionX + "," + sectionZ + ")");
          }
  
-@@ -471,12 +_,14 @@
+@@ -475,12 +_,14 @@
          final ChunkEntitySlices slices = this.getChunk(sectionX, sectionZ);
          // all entities should be in a chunk
          if (slices == null) {
@@ -52,7 +52,7 @@
                  LOGGER.warn("Failed to remove entity " + entity + " from entity slices (" + sectionX + "," + sectionZ + ")");
              }
          }
-@@ -533,13 +_,14 @@
+@@ -537,13 +_,14 @@
          this.checkThread(sectionX, sectionZ, "Cannot move entity off-main");
  
          final ChunkEntitySlices old = this.getChunk(sectionX, sectionZ);
@@ -70,7 +70,7 @@
              LOGGER.warn("Could not add entity " + entity + " to its new chunk section (" + newSectionX + "," + newSectionY + "," + newSectionZ + ") as it is already contained in the section");
          }
  
-@@ -547,7 +_,7 @@
+@@ -551,7 +_,7 @@
          ((ChunkSystemEntity)entity).moonrise$setSectionY(newSectionY);
          ((ChunkSystemEntity)entity).moonrise$setSectionZ(newSectionZ);
  

@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/entity/Entity.java
 +++ b/src/main/java/org/bukkit/entity/Entity.java
-@@ -268,6 +_,26 @@
+@@ -333,6 +_,26 @@
       */
      public int getEntityId();
  
@@ -27,7 +27,7 @@
      /**
       * Returns the entity's current fire ticks (ticks before the entity stops
       * being on fire).
-@@ -1059,6 +_,10 @@
+@@ -1185,6 +_,10 @@
  
      /**
       * Returns a set of {@link Player Players} within this entity's tracking range (players that can "see" this entity).
@@ -38,7 +38,7 @@
       *
       * @return players in tracking range
       * @deprecated slightly misleading name, use {@link #getTrackedBy()}
-@@ -1251,4 +_,20 @@
+@@ -1377,4 +_,20 @@
       */
      void setImmuneToFire(@Nullable Boolean fireImmune);
      // Purpur end - Fire Immunity API

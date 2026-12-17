@@ -22,7 +22,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
-import org.apache.commons.lang.ArrayUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.bukkit.entity.HumanEntity;
@@ -206,13 +205,12 @@ public class MultiPaperEntitiesHandler {
                 setRemovedRecursive(entity);
                 return;
             }
-            entity.preserveMotion = true;
             setFallDistance(entity, vector.y);
             if (moveEntityPacket.hasRotation()) {
-                entity.moveTo(vector.x, vector.y, vector.z, moveEntityPacket.getyRot() * 360f / 256, moveEntityPacket.getxRot() * 360f / 256);
+                entity.snapTo(vector.x, vector.y, vector.z, moveEntityPacket.getYRot(), moveEntityPacket.getXRot());
             } else {
                 // Include y-rot and x-rot, as without it, it teleports players
-                entity.moveTo(vector.x, vector.y, vector.z, entity.getYRot(), entity.getXRot());
+                entity.snapTo(vector.x, vector.y, vector.z, entity.getYRot(), entity.getXRot());
             }
             entity.onGround = moveEntityPacket.isOnGround();
         } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket positionSyncPacket) { // MultiPaper - 1.21.4 position sync
@@ -220,7 +218,7 @@ public class MultiPaperEntitiesHandler {
         } else if (packet instanceof ClientboundTeleportEntityPacket teleportEntityPacket) {
             if (!teleportEntity(entity, net.minecraft.world.entity.PositionMoveRotation.calculateAbsolute(net.minecraft.world.entity.PositionMoveRotation.of(entity), teleportEntityPacket.change(), teleportEntityPacket.relatives()), teleportEntityPacket.onGround())) return;
         } else if (packet instanceof ClientboundSetEntityMotionPacket setEntityMotionPacket) {
-            entity.setDeltaMovement(setEntityMotionPacket.getXa() / 8000.0D, setEntityMotionPacket.getYa() / 8000.0D, setEntityMotionPacket.getZa() / 8000.0D);
+            entity.setDeltaMovement(setEntityMotionPacket.getMovement());
         } else if (packet instanceof ClientboundRotateHeadPacket rotateHeadPacket) {
             entity.setYHeadRot(rotateHeadPacket.getYHeadRot() * 360f / 256);
         } else if (packet instanceof ClientboundSetEntityDataPacket setEntityDataPacket) {
@@ -262,24 +260,24 @@ public class MultiPaperEntitiesHandler {
         } else if (packet instanceof ClientboundAnimatePacket animatePacket) {
             ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
             if (trackedEntity != null) {
-                trackedEntity.broadcast(new ClientboundAnimatePacket(entity, animatePacket.getAction()));
+                trackedEntity.sendToTrackingPlayers(new ClientboundAnimatePacket(entity, animatePacket.getAction()));
             }
         } else if (packet instanceof ClientboundDamageEventPacket damageEventPacket) {
             ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
             if (trackedEntity != null) {
-                trackedEntity.broadcast(new ClientboundDamageEventPacket(entity, damageEventPacket.getSource(entity.level())));
+                trackedEntity.sendToTrackingPlayers(new ClientboundDamageEventPacket(entity, damageEventPacket.getSource(entity.level())));
             }
         } else if (packet instanceof ClientboundEntityEventPacket entityEventPacket) {
             ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
             if (trackedEntity != null) {
-                trackedEntity.broadcast(new ClientboundEntityEventPacket(entity, entityEventPacket.getEventId()));
+                trackedEntity.sendToTrackingPlayers(new ClientboundEntityEventPacket(entity, entityEventPacket.getEventId()));
             }
         } else if (packet instanceof ClientboundSetEquipmentPacket setEquipmentPacket) {
             if (entity instanceof LivingEntity livingEntity) {
                 for (Pair<EquipmentSlot, ItemStack> pair : setEquipmentPacket.getSlots()) {
                     livingEntity.setItemSlot(pair.getFirst(), pair.getSecond());
                 }
-                livingEntity.detectEquipmentUpdatesPublic();
+                livingEntity.detectEquipmentUpdates();
             }
         } else {
             LOGGER.warn("Unhandled packet " + packet);
@@ -300,13 +298,13 @@ public class MultiPaperEntitiesHandler {
         if (packet instanceof ClientboundSetPassengersPacket setPassengersPacket) {
             modifyingPassengers = true;
             for (Entity riding : entity.getPassengers()) {
-                if (!ArrayUtils.contains(entities, riding)) {
+                if (!java.util.Arrays.asList(entities).contains(riding)) {
                     riding.stopRiding();
                 }
             }
             for (Entity passenger : entities) {
                 if (!entity.getPassengers().contains(passenger)) {
-                    passenger.startRiding(entity, true);
+                    passenger.startRiding(entity, true, true);
                 }
             }
             modifyingPassengers = false;
@@ -411,9 +409,8 @@ public class MultiPaperEntitiesHandler {
             setRemovedRecursive(entity);
             return false;
         }
-        entity.preserveMotion = true;
         setFallDistance(entity, pos.y);
-        entity.moveTo(pos.x, pos.y, pos.z, change.yRot(), change.xRot());
+        entity.snapTo(pos.x, pos.y, pos.z, change.yRot(), change.xRot());
         entity.onGround = onGround;
         return true;
     }

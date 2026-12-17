@@ -14,7 +14,7 @@ import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import io.papermc.paper.util.MCUtil;
 import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -53,6 +53,10 @@ import java.util.function.Consumer;
 
 @ChannelHandler.Sharable
 public class MultiPaperConnection extends ServerBoundMessageHandler {
+    // set by MinecraftServer's constructor: before that, touching MinecraftServer from a Netty thread runs its static
+    // initialiser before Bootstrap and breaks the registries (1.21.11: MinecraftServer.DEMO_SETTINGS creates GameRules)
+    public static volatile boolean serverCreated = false;
+
 
     private static final Logger LOGGER = LogManager.getLogger(MultiPaperConnection.class.getSimpleName());
     private static final UUID thisServersUuid = UUID.randomUUID();
@@ -116,7 +120,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
 
         lastPingReceived = System.currentTimeMillis();
 
-        if (MinecraftServer.getServer() != null) {
+        if (serverCreated && MinecraftServer.getServer() != null) {
             for (ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
                 level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolders().forEach(chunkHolder -> {
                     chunkHolder.externalSubscribers.clear();
@@ -224,7 +228,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
 
     @Override
     public void handle(ServerStartedMessage message) {
-        if (MinecraftServer.getServer() == null) {
+        if (!serverCreated || MinecraftServer.getServer() == null) {
             return;
         }
 
@@ -341,7 +345,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
     @Override
     public void handle(ServerChangedChunkStatusMessage message) {
         ExternalServer server = getOrCreateServer(message.server);
-        ChunkStatus status = BuiltInRegistries.CHUNK_STATUS.getValue(ResourceLocation.parse(message.status));
+        ChunkStatus status = BuiltInRegistries.CHUNK_STATUS.getValue(Identifier.parse(message.status));
 
         if (!server.isMe()) {
             NewChunkHolder holder = MultiPaper.getChunkHolder(message.world, message.cx, message.cz);

@@ -88,9 +88,9 @@ public class SendChunkPacket extends ExternalServerPacket {
                 } else if (holder == null) {
                     LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " but no chunk is loaded here");
                 } else if (holder.getCurrentChunk() instanceof LevelChunk) {
-                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getString("Status") + "), but it is a level chunk (" + holder.getCurrentGenStatus() + ")");
+                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getStringOr("Status", "") + "), but it is a level chunk (" + holder.getCurrentGenStatus() + ")");
                 } else {
-                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getString("Status") + "), but we have a " + holder.getCurrentGenStatus() + " chunk, forcing reload from disk.");
+                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getStringOr("Status", "") + "), but we have a " + holder.getCurrentGenStatus() + " chunk, forcing reload from disk.");
                     forceChunkUnsafeUnload(world, cx, cz);
                 }
             }
@@ -100,7 +100,7 @@ public class SendChunkPacket extends ExternalServerPacket {
     }
 
     private ChunkAccess loadChunk(ServerLevel level, ChunkPos pos, CompoundTag tag) {
-        net.minecraft.world.level.chunk.ProtoChunk newChunk = net.minecraft.world.level.chunk.storage.SerializableChunkData.parse(level, level.registryAccess(), tag).read(level, level.getPoiManager(), level.getChunkSource().chunkMap.storageInfo(), pos);
+        net.minecraft.world.level.chunk.ProtoChunk newChunk = net.minecraft.world.level.chunk.storage.SerializableChunkData.parse(level, level.palettedContainerFactory(), tag).read(level, level.getPoiManager(), level.getChunkSource().chunkMap.storageInfo(), pos);
         return newChunk instanceof ImposterProtoChunk imposterProtoChunk ? imposterProtoChunk.getWrapped() : newChunk;
     }
 

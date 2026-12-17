@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/portal/PortalForcer.java
 +++ b/net/minecraft/world/level/portal/PortalForcer.java
-@@ -54,7 +_,7 @@
+@@ -55,7 +_,7 @@
              poiManager,
              type -> type.is(PoiTypes.NETHER_PORTAL),
              (BlockPos pos) -> {

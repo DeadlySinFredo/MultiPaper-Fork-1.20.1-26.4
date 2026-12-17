@@ -30,7 +30,7 @@ public final class MultiPaperPacketCodec {
 
     private static ProtocolInfo<ServerGamePacketListener> serverbound() {
         if (serverbound == null) {
-            serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(MinecraftServer.getServer().registryAccess()));
+            serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(MinecraftServer.getServer().registryAccess()), () -> true) /* context: allow creative-slot packets from any sender */;
         }
         return serverbound;
     }

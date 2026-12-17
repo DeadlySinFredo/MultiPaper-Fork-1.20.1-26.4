@@ -26,7 +26,7 @@ public class SetEndDragonFightDataPacket extends ExternalServerPacket {
 
     public SetEndDragonFightDataPacket(FriendlyByteBuf in) {
         this.world = in.readUUID();
-        this.data = in.readJsonWithCodec(EndDragonFight.Data.CODEC);
+        this.data = in.readLenientJsonWithCodec(EndDragonFight.Data.CODEC);
     }
 
     @Override

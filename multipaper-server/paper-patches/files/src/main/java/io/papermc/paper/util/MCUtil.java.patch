@@ -1,6 +1,6 @@
 --- a/src/main/java/io/papermc/paper/util/MCUtil.java
 +++ b/src/main/java/io/papermc/paper/util/MCUtil.java
-@@ -174,6 +_,16 @@
+@@ -199,6 +_,16 @@
          return (modX == 0 || modX == 15 || modZ == 0 || modZ == 15);
      }
  

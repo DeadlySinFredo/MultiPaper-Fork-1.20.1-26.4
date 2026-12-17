@@ -1,9 +1,9 @@
 --- a/net/minecraft/world/entity/ai/navigation/PathNavigation.java
 +++ b/net/minecraft/world/entity/ai/navigation/PathNavigation.java
-@@ -36,7 +_,7 @@
+@@ -37,7 +_,7 @@
+     protected final Mob mob;
      protected final Level level;
-     @Nullable
-     protected Path path;
+     protected @Nullable Path path;
 -    protected double speedModifier;
 +    public double speedModifier; // MultiPaper - make public
      protected int tick;

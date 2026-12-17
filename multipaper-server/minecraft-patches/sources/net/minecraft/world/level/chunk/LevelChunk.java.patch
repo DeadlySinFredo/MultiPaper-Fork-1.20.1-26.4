@@ -1,34 +1,34 @@
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
-@@ -7,7 +_,9 @@
- import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+@@ -10,7 +_,9 @@
  import java.util.Collections;
+ import java.util.List;
  import java.util.Map;
 +import java.util.*;
  import java.util.Map.Entry;
 +import java.util.concurrent.ConcurrentHashMap;
  import java.util.function.Consumer;
  import java.util.function.Supplier;
- import javax.annotation.Nullable;
-@@ -19,6 +_,7 @@
+ import net.minecraft.CrashReport;
+@@ -20,6 +_,7 @@
+ import net.minecraft.core.HolderLookup;
  import net.minecraft.core.SectionPos;
- import net.minecraft.core.registries.Registries;
  import net.minecraft.nbt.CompoundTag;
 +import net.minecraft.nbt.ListTag;
  import net.minecraft.network.FriendlyByteBuf;
  import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
  import net.minecraft.server.level.FullChunkStatus;
-@@ -51,6 +_,7 @@
- import net.minecraft.world.ticks.LevelChunkTicks;
+@@ -62,6 +_,7 @@
  import net.minecraft.world.ticks.TickContainerAccess;
+ import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
 +import puregero.multipaper.*;
  
- public class LevelChunk extends ChunkAccess implements ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemLevelChunk, ca.spottedleaf.moonrise.patches.starlight.chunk.StarlightChunk, ca.spottedleaf.moonrise.patches.getblock.GetBlockChunk { // Paper - rewrite chunk system // Paper - get block chunk optimisation
+ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemLevelChunk, ca.spottedleaf.moonrise.patches.starlight.chunk.StarlightChunk, ca.spottedleaf.moonrise.patches.getblock.GetBlockChunk { // Paper - rewrite chunk system // Paper - get block chunk optimisation
      static final Logger LOGGER = LogUtils.getLogger();
-@@ -82,8 +_,10 @@
-     @Nullable
-     private LevelChunk.PostLoadProcessor postLoad;
+@@ -91,8 +_,10 @@
+     private @Nullable Supplier<FullChunkStatus> fullStatus;
+     private LevelChunk.@Nullable PostLoadProcessor postLoad;
      private final Int2ObjectMap<GameEventListenerRegistry> gameEventListenerRegistrySections;
 -    private final LevelChunkTicks<Block> blockTicks;
 -    private final LevelChunkTicks<Fluid> fluidTicks;
@@ -39,53 +39,55 @@
      private LevelChunk.UnsavedListener unsavedListener = chunkPos -> {};
      // CraftBukkit start
      public boolean mustNotSave;
-@@ -107,6 +_,18 @@
+@@ -116,6 +_,17 @@
          return this.chunkAndHolder;
      }
  
 +    // MultiPaper start - chunk holder accessors used by MultiPaper, on top of moonrise
 +    public ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder getChunkHolder() {
-+        final net.minecraft.server.level.ServerChunkCache.ChunkAndHolder holder = this.chunkAndHolder;
-+        return holder == null ? null : ((ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemChunkHolder) holder.holder()).moonrise$getRealChunkHolder();
++        return this.chunkAndHolder;
 +    }
 +
 +    public net.minecraft.server.level.ChunkHolder getPlayerChunk() {
-+        final net.minecraft.server.level.ServerChunkCache.ChunkAndHolder holder = this.chunkAndHolder;
-+        return holder == null ? null : holder.holder();
++        final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder holder = this.chunkAndHolder;
++        return holder == null ? null : holder.vanillaChunkHolder;
 +    }
 +    // MultiPaper end
 +
      @Override
-     public final void moonrise$setChunkAndHolder(final net.minecraft.server.level.ServerChunkCache.ChunkAndHolder holder) {
+     public final void moonrise$setChunkHolder(final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder holder) {
          this.chunkAndHolder = holder;
-@@ -396,7 +_,13 @@
+@@ -402,7 +_,7 @@
+                 boolean flag1 = (flags & Block.UPDATE_MOVE_BY_PISTON) != 0;
+                 boolean flag2 = (flags & Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS) == 0;
+                 if (flag && blockState.hasBlockEntity() && !state.shouldChangedStateKeepBlockEntity(blockState)) {
+-                    if (!this.level.isClientSide() && flag2) {
++                    if (!this.level.isClientSide() && flag2 && MultiPaperChunkHandler.blockUpdateChunk == null) { // MultiPaper - only call removal side effects when we're not updating a chunk
+                         BlockEntity blockEntity = this.level.getBlockEntity(pos);
+                         if (blockEntity != null) {
+                             blockEntity.preRemoveSideEffects(pos, blockState);
+@@ -414,6 +_,7 @@
  
-                 boolean hasBlockEntity = blockState.hasBlockEntity();
-                 if (!this.level.isClientSide && !this.level.isBlockPlaceCancelled) { // Paper - prevent calling cleanup logic when undoing a block place upon a cancelled BlockPlaceEvent
-+                    if (MultiPaperChunkHandler.blockUpdateChunk == null) // MultiPaper - only call onremove when we're not updating a chunk
-                     blockState.onRemove(this.level, pos, state, isMoving);
-+                    // MultiPaper start - call removeBlockEntity even if we don't remove the block
-+                    else if (!blockState.is(block) && hasBlockEntity) {
-+                        this.removeBlockEntity(pos);
-+                    }
-+                    // MultiPaper end - call removeBlockEntity even if we don't remove the block
-                 } else if (!blockState.is(block) && hasBlockEntity) {
-                     this.removeBlockEntity(pos);
+                 if ((flag || block instanceof BaseRailBlock)
+                     && this.level instanceof ServerLevel serverLevel
++                    && MultiPaperChunkHandler.blockUpdateChunk == null // MultiPaper - only call removal side effects when we're not updating a chunk
+                     && ((flags & Block.UPDATE_NEIGHBORS) != 0 || flag1)) {
+                     blockState.affectNeighborsAfterRemoval(serverLevel, pos, flag1);
                  }
-@@ -569,6 +_,12 @@
+@@ -583,6 +_,12 @@
  
      @Override
      public void removeBlockEntity(BlockPos pos) {
 +        // MultiPaper start - allow removing a block entity on unloaded block entities
 +        if (blockEntitiesToLoad != null) {
-+            blockEntitiesToLoad.removeIf(tag -> pos.equals(BlockEntity.getPosFromTag((CompoundTag) tag)));
++            blockEntitiesToLoad.removeIf(tag -> pos.equals(BlockEntity.getPosFromTag(this.chunkPos, (CompoundTag) tag)));
 +        }
 +        // MultiPaper end
 +
          if (this.isInLevel()) {
              BlockEntity blockEntity = this.blockEntities.remove(pos);
              // CraftBukkit start - SPIGOT-5561: Also remove from pending map
-@@ -621,11 +_,13 @@
+@@ -636,11 +_,13 @@
      // CraftBukkit start
      public void loadCallback() {
          if (this.loadedTicketLevel) { LOGGER.error("Double calling chunk load!", new Throwable()); } // Paper
@@ -99,7 +101,7 @@
          if (server != null) {
              /*
               * If it's a new world, the first few chunks are generated inside
-@@ -677,6 +_,7 @@
+@@ -692,6 +_,7 @@
  
      @Override
      public boolean isUnsaved() {
@@ -107,7 +109,7 @@
          // Paper start - rewrite chunk system
          final long gameTime = this.level.getGameTime();
          if (((ca.spottedleaf.moonrise.patches.chunk_system.ticks.ChunkSystemLevelChunkTicks)this.blockTicks).moonrise$isDirty(gameTime)
-@@ -737,8 +_,17 @@
+@@ -751,8 +_,17 @@
          }
      }
  
