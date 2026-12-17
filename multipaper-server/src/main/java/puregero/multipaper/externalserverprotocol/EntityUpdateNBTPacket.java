@@ -91,7 +91,7 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
         Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
 
         if (entity == null) {
-            entity = EntityType.loadEntityRecursive(tag, level, net.minecraft.world.entity.EntitySpawnReason.LOAD, entity2 -> {
+            entity = EntityType.loadEntityRecursive(tag, level, new net.minecraft.world.entity.EntitySpawnRequest(net.minecraft.world.entity.EntitySpawnReason.LOAD, false), entity2 -> {
                 if (level.moonrise$getEntityLookup().isChunkLoaded(entity2.chunkPosition())) {
                     level.moonrise$getEntityLookup().addNewEntity(entity2);
                     if (entity2 instanceof Mob mob) net.minecraft.world.entity.Leashable.restoreLeashFromSave(mob);

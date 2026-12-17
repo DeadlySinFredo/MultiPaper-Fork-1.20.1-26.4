@@ -57,7 +57,7 @@ Für die Tests wird kein Image geladen: `debian:12` liegt vor, das JDK des Hosts
 | 1.21.4 | ja (116 Minecraft, 23 Paper-Server, 15 Paper-API; 127 neue Server-Dateien, 4 API) | ja | ja | ja | ja |
 | 1.21.11 | ja (111 Minecraft, 22 Paper-Server, 15 Paper-API) | ja | ja | ja | ja (Sync und Spieler; Log: Entity-ID-Race-Warnung offen) |
 | 26.1.2 | ja (111 Minecraft, 22 Paper-Server, 15 Paper-API) | ja | ja | ja | ja (Sync und Spieler; Log: Entity-ID-Race-Warnung offen) |
-| 26.2 | offen | offen | offen | offen | offen |
+| 26.2 | ja (Patches neu aus 26.1.2) | ja | ja | ja | ja (Sync und Spieler, Log ohne Exceptions) |
 | 26.3 | offen | offen | offen | offen | offen |
 | 26.4 | offen | offen | offen | offen | offen |
 
@@ -207,4 +207,25 @@ Jars (`dist/26.1.2`, SHA-256):
 - `multipaper-master-2.12.3-26.1.2.jar`: `2967f2f6c48b949b1edad2ac074c1d19bcce5821153d8cff518fc03d6ed02f4f`
 
 Offen: Ursache der fehlenden Chunk-Daten beim externen Spieler; `TimeUpdatePacket` synchronisiert nur die Standard-Uhr der Welt; `poi` beim Master nicht geprüft; Saved-Data-Cache in `MultiPaper.readData` ist nur nach Dateinamen geschlüsselt (gleiche Namen in mehreren Dimensionen).
+
+## 26.2: Ergebnis
+
+Upstream Purpur `ver/26.2` (Commit `3f5d9c0e80b56812c1694e014d44fabf540a4cad`), paperweight 2.0.0-beta.21, Gradle 9.4.1, Java 25. Purpur hat ein neues Teilprojekt `purpur-checkstyle`; MultiPaper baut es nicht mit (`tools/mkbuild1214.py` entfernt Checkstyle aus dem API-Build, die Javadoc-Tags stehen direkt drin).
+
+Portierung: 3-Wege-Merge der MultiPaper-Änderungen aus 26.1.2 auf Purpur 26.2. Konflikte: 17 Minecraft-Dateien, 3 Paper-Server, 0 Paper-API. Anpassungen:
+
+- Entity-IDs werden jetzt im Konstruktor vergeben; dort steht nun `MultiPaperEntityIdManager.next()`.
+- Paper macht einige Felder nicht mehr öffentlich; MultiPaper macht `LevelChunk.level`/`loaded`, `ServerLevel.chunkSource`, `LevelStorageAccess.levelDirectory`, `LevelChunkSection.states`, `FoodData.foodLevel`/`saturationLevel` und `Mob.goalSelector` selbst öffentlich.
+- Der Versions-Check liegt jetzt in `PaperServerInternalAPIBridge.getVersionFetcher`; `Leashable.forceDrops` gibt es nicht mehr (MultiPaper-Zeile entfällt).
+- `ClientboundSetPlayerTeamPacket.Parameters` ist ein Record; `loadEntityRecursive` nimmt eine `EntitySpawnRequest`.
+
+Neu angewendet und gegengeprüft: identisch. Test `test/262a` (MCProtocolLib 26.2): Sync-Test und alle Spielerprüfungen bestanden, beide Logs ohne Exceptions; Master hat `world/region` und `world/entities`.
+
+Jars (`dist/26.2`, SHA-256):
+
+- `multipaper-bundler-26.2-R0.1-SNAPSHOT.jar`: `67301304cdf147b47e94c69e673b1473a73b9f2fc61a28f7c6f05420d72e362c`
+- `multipaper-paperclip-26.2-R0.1-SNAPSHOT.jar`: `d19129a5f1909d88c9fcbf47898de6dd45f65f29fad3437152ec0ae10c704919`
+- `multipaper-master-2.12.3-26.2.jar`: `49e9fcec255592d1c34824a69314b3170aef3ccbc391f5e4c6d72425d30c0610`
+
+Offen wie 26.1.2; dazu: andere Aufrufer von `ServerLevel.getNextEntityId()` nutzen den Vanilla-Zähler.
 

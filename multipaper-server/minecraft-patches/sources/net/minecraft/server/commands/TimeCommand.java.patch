@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/commands/TimeCommand.java
 +++ b/net/minecraft/server/commands/TimeCommand.java
-@@ -30,6 +_,8 @@
+@@ -31,6 +_,8 @@
  import net.minecraft.world.clock.WorldClock;
  import net.minecraft.world.level.dimension.DimensionType;
  import net.minecraft.world.timeline.Timeline;
@@ -9,7 +9,7 @@
  
  public class TimeCommand {
      private static final DynamicCommandExceptionType ERROR_NO_DEFAULT_CLOCK = new DynamicCommandExceptionType(
-@@ -178,6 +_,7 @@
+@@ -179,6 +_,7 @@
          if (event.callEvent()) {
              newTotalTicks = currentTotalTicks + event.getSkipAmount();
              clockManager.setTotalTicks(clock, newTotalTicks);
@@ -17,7 +17,7 @@
          } else {
              newTotalTicks = totalTicks; // just pass it through
          }
-@@ -190,6 +_,7 @@
+@@ -191,6 +_,7 @@
          org.bukkit.event.world.ClockTimeSkipEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.createTimeSkipEvent(source, time);
          if (event.callEvent()) {
              clockManager.addTicks(clock, event.getSkipAmount());
@@ -25,7 +25,7 @@
          }
          long totalTicks = clockManager.getTotalTicks(clock);
          source.sendSuccess(() -> Component.translatable("commands.time.set.absolute", clock.getRegisteredName(), totalTicks), true);
-@@ -210,6 +_,7 @@
+@@ -211,6 +_,7 @@
          final org.bukkit.event.world.ClockTimeSkipEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.createTimeSkipEvent(source, targetTime.getAsLong() - currentTime);
          if (event.callEvent()) {
              clockManager.setTotalTicks(clock, currentTime + event.getSkipAmount());

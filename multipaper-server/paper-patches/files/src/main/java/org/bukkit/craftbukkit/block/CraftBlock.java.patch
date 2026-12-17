@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.java
 +++ b/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.java
-@@ -64,6 +_,7 @@
+@@ -65,6 +_,7 @@
  import org.bukkit.util.RayTraceResult;
  import org.bukkit.util.Vector;
  import org.jspecify.annotations.Nullable;
@@ -8,7 +8,7 @@
  
  public class CraftBlock implements Block {
      private final net.minecraft.world.level.LevelAccessor level;
-@@ -417,6 +_,20 @@
+@@ -410,6 +_,20 @@
          }
          return this.isBlockFaceIndirectlyPowered(face) ? Redstone.SIGNAL_MAX : Redstone.SIGNAL_MIN;
      }

@@ -1,11 +1,11 @@
 --- a/net/minecraft/world/damagesource/DamageSource.java
 +++ b/net/minecraft/world/damagesource/DamageSource.java
-@@ -139,7 +_,7 @@
+@@ -148,7 +_,7 @@
          return this.causingEntity == this.directEntity;
      }
  
 -    public DamageSource(
 +    public DamageSource( // MultiPaper - make public
-         final Holder<DamageType> type, final @Nullable Entity directEntity, final @Nullable Entity causingEntity, final @Nullable Vec3 damageSourcePosition
+         final Holder<DamageType> type, final @Nullable Entity directEntity, final @Nullable Entity causingEntity, final @Nullable Vec3 damageSourcePosition, final net.kyori.adventure.pointer.Pointers damageContext // Paper - Add damage context
      ) {
          this.type = type;

@@ -48,8 +48,8 @@
          if (!this.trackedPlayers.isEmpty() && this.entity instanceof ItemFrame frame /*&& this.tickCount % 10 == 0*/) { // CraftBukkit - moved tickCount below // Paper - Perf: Only tick item frames if players can see it
              ItemStack itemStack = frame.getItem();
              if (this.level.paperConfig().maps.itemFrameCursorUpdateInterval > 0 && this.tickCount % this.level.paperConfig().maps.itemFrameCursorUpdateInterval == 0 && itemStack.getItem() instanceof MapItem) { // CraftBukkit - Moved this.tickCounter % 10 logic here so item frames do not enter the other blocks // Paper - Make item frame map cursor update interval configurable
-@@ -137,11 +_,11 @@
-             this.sendDirtyEntityData();
+@@ -142,11 +_,11 @@
+             this.entity.syncPosition = false;
          }
  
 -        if (this.forceStateResync || this.tickCount % this.updateInterval == 0 || this.entity.needsSync || this.entity.getEntityData().isDirty()) { // Paper - fix desync when a player is added to the tracker
@@ -62,7 +62,7 @@
                  if (shouldSendRotation) {
                      this.synchronizer.sendToTrackingPlayers(new ClientboundMoveEntityPacket.Rot(this.entity.getId(), yRotn, xRotn, this.entity.onGround()));
                      this.lastSentYRot = yRotn;
-@@ -173,7 +_,7 @@
+@@ -178,7 +_,7 @@
                  boolean deltaTooBig = xa < -32768L || xa > 32767L || ya < -32768L || ya > 32767L || za < -32768L || za > 32767L;
                  if (this.forceStateResync || this.entity.getRequiresPrecisePosition() // Paper - fix desync when a player is added to the tracker
                      || deltaTooBig
@@ -71,7 +71,7 @@
                      || this.wasRiding
                      || this.wasOnGround != this.entity.onGround()) {
                      this.wasOnGround = this.entity.onGround();
-@@ -302,13 +_,16 @@
+@@ -307,13 +_,16 @@
  
      public void removePairing(final ServerPlayer player) {
          this.entity.stopSeenByPlayer(player);

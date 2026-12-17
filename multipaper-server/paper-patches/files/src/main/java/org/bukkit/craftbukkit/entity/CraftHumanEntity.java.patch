@@ -31,18 +31,18 @@
      }
  
      @Override
-@@ -844,6 +_,7 @@
+@@ -839,6 +_,7 @@
      @Override
      public void setSaturation(float value) {
-         this.getHandle().getFoodData().saturationLevel = value;
+         this.getHandle().getFoodData().setSaturation(value);
 +        MultiPaper.broadcastPacketToExternalServers((ServerPlayer) getHandle(), new PlayerFoodUpdatePacket(getHandle())); // MultiPaper
      }
  
      @Override
-@@ -854,6 +_,7 @@
+@@ -849,6 +_,7 @@
      @Override
      public void setFoodLevel(int value) {
-         this.getHandle().getFoodData().foodLevel = value;
+         this.getHandle().getFoodData().setFoodLevel(value);
 +        MultiPaper.broadcastPacketToExternalServers((ServerPlayer) getHandle(), new PlayerFoodUpdatePacket(getHandle())); // MultiPaper
      }
  

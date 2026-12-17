@@ -121,13 +121,13 @@ public class ScoreboardUpdatePacket extends ExternalServerPacket {
 
         if (setPlayerTeamPacket.getParameters().isPresent()) {
             ClientboundSetPlayerTeamPacket.Parameters parameters = setPlayerTeamPacket.getParameters().get();
-            team.setDisplayName(parameters.getDisplayName());
+            team.setDisplayName(parameters.displayName());
             team.unpackOptions(team.packOptions());
-            team.setNameTagVisibility(parameters.getNametagVisibility());
-            team.setCollisionRule(parameters.getCollisionRule());
-            team.setColor(parameters.getColor());
-            team.setPlayerPrefix(parameters.getPlayerPrefix());
-            team.setPlayerSuffix(parameters.getPlayerSuffix());
+            team.setNameTagVisibility(parameters.nameTagVisibility());
+            team.setCollisionRule(parameters.collisionRule());
+            team.setColor(parameters.color());
+            team.setPlayerPrefix(parameters.playerPrefix());
+            team.setPlayerSuffix(parameters.playerSuffix());
         }
     }
 

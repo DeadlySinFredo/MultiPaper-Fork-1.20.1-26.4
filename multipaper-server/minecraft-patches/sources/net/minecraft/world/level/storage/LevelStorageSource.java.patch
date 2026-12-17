@@ -8,22 +8,22 @@
  
  public class LevelStorageSource {
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -176,7 +_,13 @@
+@@ -177,7 +_,13 @@
  
          CompoundTag fileContents;
          try {
--            fileContents = NbtIo.readCompressed(dataLocation, NbtAccounter.create(NbtAccounter.DEFAULT_NBT_QUOTA * 50L)); // Paper - raise quota to account for custom data
+-            fileContents = NbtIo.readCompressed(dataLocation, NbtAccounter.unlimitedHeap());
 +            // MultiPaper start - saved data lives on the master
 +            byte[] data = puregero.multipaper.MultiPaper.readData(dataLocation.toString());
 +            if (data == null || data.length == 0) {
 +                throw new java.io.FileNotFoundException(dataLocation.toString());
 +            }
-+            fileContents = NbtIo.readCompressed(new java.io.ByteArrayInputStream(data), NbtAccounter.create(NbtAccounter.DEFAULT_NBT_QUOTA * 50L)); // Paper - raise quota to account for custom data
++            fileContents = NbtIo.readCompressed(new java.io.ByteArrayInputStream(data), NbtAccounter.unlimitedHeap());
 +            // MultiPaper end
          } catch (IOException e) {
              return DataResult.error(e::getMessage);
          }
-@@ -269,7 +_,13 @@
+@@ -276,7 +_,13 @@
      }
  
      private static CompoundTag readLevelDataTagRaw(final Path dataFile) throws IOException {
@@ -38,7 +38,7 @@
      }
  
      private LevelSummary readLevelSummary(final LevelStorageSource.LevelDirectory level, final boolean locked) {
-@@ -347,6 +_,7 @@
+@@ -354,6 +_,7 @@
      }
  
      private static @Nullable Tag readLightweightData(final Path dataFile) throws IOException {
@@ -46,7 +46,16 @@
          SkipFields parser = new SkipFields(
              new FieldSelector("Data", CompoundTag.TYPE, "Player"), new FieldSelector("Data", CompoundTag.TYPE, "WorldGenSettings")
          );
-@@ -593,6 +_,13 @@
+@@ -458,7 +_,7 @@
+ 
+     public class LevelStorageAccess implements AutoCloseable {
+         private DirectoryLock lock;
+-        private final LevelStorageSource.LevelDirectory levelDirectory;
++        public final LevelStorageSource.LevelDirectory levelDirectory; // MultiPaper - public
+         private final String levelId;
+         private final Map<LevelResource, Path> resources = Maps.newHashMap();
+ 
+@@ -600,6 +_,13 @@
              Path worldDir = this.levelDirectory.path();
  
              try {
@@ -60,7 +69,7 @@
                  Path dataFile = Files.createTempFile(worldDir, "level", ".dat");
                  NbtIo.writeCompressed(root, dataFile);
                  Path oldDataFile = this.levelDirectory.oldDataFile();
-@@ -712,7 +_,18 @@
+@@ -719,7 +_,18 @@
          }
  
          public boolean hasWorldData() {

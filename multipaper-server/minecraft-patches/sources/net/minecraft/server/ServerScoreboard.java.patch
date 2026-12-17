@@ -19,7 +19,7 @@
 +        if (Bukkit.getScoreboardManager() == null) return; // MultiPaper - Server hasn't started yet
 +        boolean mainScoreboard = this == ((CraftScoreboard) Bukkit.getScoreboardManager().getMainScoreboard()).getHandle(); // MultiPaper
 +
-         for (ServerPlayer serverPlayer : this.server.getPlayerList().players) {
+         for (ServerPlayer serverPlayer : this.server.getPlayerList().getPlayers()) {
 -            if (serverPlayer.getBukkitEntity().getScoreboard().getHandle() == this) {
 +            if (serverPlayer.getBukkitEntity().getScoreboard().getHandle() == this && !(mainScoreboard && MultiPaper.isExternalPlayer(serverPlayer))) { // MultiPaper - Don't external scoreboards that we sync to other players
                  serverPlayer.connection.send(packet);

@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
-@@ -79,6 +_,8 @@
+@@ -72,6 +_,8 @@
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
  
@@ -9,7 +9,7 @@
  public class DedicatedServer extends MinecraftServer implements ServerInterface {
      private static final Logger LOGGER = LogUtils.getLogger();
      private static final int CONVERSION_RETRY_DELAY_MS = 5000;
-@@ -282,6 +_,7 @@
+@@ -243,6 +_,7 @@
              return false;
          }
          org.purpurmc.purpur.PurpurConfig.registerCommands();
@@ -17,7 +17,7 @@
          // Purpur end - Migrate Setting to reintroduce end void rings
          // Paper start - initialize global and world-defaults configuration
          this.paperConfigurations.initializeGlobalConfiguration(this.registryAccess());
-@@ -335,6 +_,7 @@
+@@ -296,6 +_,7 @@
              this.setPort(properties.serverPort);
          }
          bindAddress = new java.net.InetSocketAddress(localAddress, this.getPort());
@@ -25,7 +25,7 @@
          }
          // Paper end - Unix domain socket support
  
-@@ -375,6 +_,8 @@
+@@ -336,6 +_,8 @@
          }
          // Purpur end - UPnP Port Forwarding
  
@@ -34,7 +34,7 @@
          // CraftBukkit start
          this.server.loadPlugins();
          this.server.enablePlugins(org.bukkit.plugin.PluginLoadOrder.STARTUP);
-@@ -483,6 +_,7 @@
+@@ -443,6 +_,7 @@
      public void setUsingWhitelist(final boolean usingWhitelist) {
          new com.destroystokyo.paper.event.server.WhitelistToggleEvent(usingWhitelist).callEvent(); // Paper - WhitelistToggleEvent
          this.settings.update(p -> p.whiteList.update(this.registryAccess(), usingWhitelist));
