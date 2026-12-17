@@ -116,7 +116,7 @@ public class SendChunkPacket extends ExternalServerPacket {
         CraftWorld craftWorld = ((CraftWorld) Bukkit.getWorld(world));
         if (craftWorld != null) {
             ServerLevel level = craftWorld.getHandle();
-            NewChunkHolder holder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(pos.longKey);
+            NewChunkHolder holder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(pos.longKey());
 
             // MultiPaper start - a deferred reload is stale once the chunk got full here (it may already be sent to players)
             if (holder != null && (holder.getCurrentChunk() instanceof net.minecraft.world.level.chunk.LevelChunk || (holder.getCurrentChunk() != null && holder.getCurrentChunk().getPersistedStatus() == net.minecraft.world.level.chunk.status.ChunkStatus.FULL))) {

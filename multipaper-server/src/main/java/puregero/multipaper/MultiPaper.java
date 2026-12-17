@@ -19,7 +19,7 @@ import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.saveddata.maps.MapIndex;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
-import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.SavedDataStorage;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.bukkit.Bukkit;
@@ -130,7 +130,7 @@ public class MultiPaper {
         if (hasBeen1Seconds) last1Seconds = System.currentTimeMillis();
 
         Bukkit.getWorlds().forEach(world -> {
-            DimensionDataStorage persistentData = ((CraftWorld) world).getHandle().getDataStorage();
+            SavedDataStorage persistentData = ((CraftWorld) world).getHandle().getDataStorage();
             try {
                 persistentData.cache.forEach((key, optional) -> optional.ifPresent(value -> {
                     if (value instanceof MapIndex || (value instanceof MapItemSavedData && hasBeen1Seconds)) {
@@ -316,7 +316,7 @@ public class MultiPaper {
     }
 
     public static boolean isChunkExternal(ServerLevel level, BlockPos pos) {
-        return isChunkExternal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)));
+        return isChunkExternal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4)));
     }
 
     public static boolean isChunkExternal(NewChunkHolder newChunkHolder) {
@@ -332,7 +332,7 @@ public class MultiPaper {
     }
 
     public static boolean isChunkLocal(ServerLevel level, BlockPos pos) {
-        return isChunkLocal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)));
+        return isChunkLocal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4)));
     }
 
     public static boolean isChunkLocal(NewChunkHolder newChunkHolder) {
@@ -418,11 +418,11 @@ public class MultiPaper {
     }
  
     public static CompoundTag readRegionFileNBT(File path, ChunkPos chunkPos) throws IOException {
-        return readRegionFileNBT(getWorld(path), path.getName(), chunkPos.x, chunkPos.z);
+        return readRegionFileNBT(getWorld(path), path.getName(), chunkPos.x(), chunkPos.z());
     }
 
     public static CompoundTag readRegionFileNBT(ServerLevel serverLevel, String path, ChunkPos chunkPos) throws IOException {
-        return readRegionFileNBT(serverLevel.getWorld().getName(), path, chunkPos.x, chunkPos.z);
+        return readRegionFileNBT(serverLevel.getWorld().getName(), path, chunkPos.x(), chunkPos.z());
     }
 
     public static CompoundTag readRegionFileNBT(String world, String path, int cx, int cz) throws IOException {
@@ -432,11 +432,11 @@ public class MultiPaper {
     }
  
     public static void writeRegionFileNBT(File path, ChunkPos chunkPos, CompoundTag compoundTag) throws IOException {
-        writeRegionFileNBT(getWorld(path), path.getName(), chunkPos.x, chunkPos.z, compoundTag);
+        writeRegionFileNBT(getWorld(path), path.getName(), chunkPos.x(), chunkPos.z(), compoundTag);
     }
 
     public static void writeRegionFileNBT(ServerLevel serverLevel, String path, ChunkPos chunkPos, CompoundTag compoundTag) throws IOException {
-        writeRegionFileNBT(serverLevel.getWorld().getName(), path, chunkPos.x, chunkPos.z, compoundTag);
+        writeRegionFileNBT(serverLevel.getWorld().getName(), path, chunkPos.x(), chunkPos.z(), compoundTag);
     }
 
     public static void writeRegionFileNBT(String world, String path, int cx, int cz, CompoundTag compoundTag) throws IOException {
@@ -526,6 +526,17 @@ public class MultiPaper {
     }
 
     private static String getWorld(File path) {
+        // 26.1 layout: <world>/dimensions/<namespace>/<dimension>/<region|entities|poi>; map the dimension to its Bukkit world name
+        File dimension = path.getParentFile();
+        File namespace = dimension == null ? null : dimension.getParentFile();
+        if (namespace != null && namespace.getParentFile() != null && namespace.getParentFile().getName().equals("dimensions")) {
+            String id = namespace.getName() + ":" + dimension.getName();
+            for (ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
+                if (level.dimension().identifier().toString().equals(id)) {
+                    return level.getWorld().getName();
+                }
+            }
+        }
         do {
             path = path.getParentFile();
         } while (path.getName().startsWith("DIM"));
@@ -628,11 +639,11 @@ public class MultiPaper {
     }
 
     public static NewChunkHolder getChunkHolder(Entity entity) {
-        return getChunkHolder((ServerLevel) entity.level(), entity.chunkPosition().x, entity.chunkPosition().z);
+        return getChunkHolder((ServerLevel) entity.level(), entity.chunkPosition().x(), entity.chunkPosition().z());
     }
 
     public static void chunkChangedStatus(ServerLevel level, ChunkPos pos, ChunkStatus status) {
-        getConnection().send(new ChunkChangedStatusMessage(level.getWorld().getName(), pos.x, pos.z, BuiltInRegistries.CHUNK_STATUS.getKey(status).toString()));
+        getConnection().send(new ChunkChangedStatusMessage(level.getWorld().getName(), pos.x(), pos.z(), BuiltInRegistries.CHUNK_STATUS.getKey(status).toString()));
     }
 
     public static void setPort(int port) {

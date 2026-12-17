@@ -21,10 +21,10 @@
      public final String name;
      private final EntityDimensions size;
  
--    public EnderDragonPart(EnderDragon parentMob, String name, float width, float height) {
-+    public EnderDragonPart(EnderDragon parentMob, String name, float width, float height, String uuidSuffix) { // MultiPaper
+-    public EnderDragonPart(final EnderDragon parentMob, final String name, final float w, final float h) {
++    public EnderDragonPart(final EnderDragon parentMob, final String name, final float w, final float h, final String uuidSuffix) { // MultiPaper
          super(parentMob.getType(), parentMob.level());
-         this.size = EntityDimensions.scalable(width, height);
+         this.size = EntityDimensions.scalable(w, h);
          this.refreshDimensions();
          this.parentMob = parentMob;
          this.name = name;

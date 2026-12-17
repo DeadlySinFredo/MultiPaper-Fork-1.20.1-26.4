@@ -28,6 +28,6 @@
                  .then(
 -                    Commands.argument("targets", GameProfileArgument.gameProfile())
 +                    Commands.argument("targets", new BanListGameProfileArgument()) // MultiPaper - also get gameprofiles from the ban list
-                         .suggests(
-                             (commandContext, suggestionsBuilder) -> SharedSuggestionProvider.suggest(
-                                 commandContext.getSource().getServer().getPlayerList().getBans().getUserList(), suggestionsBuilder
+                         .suggests((c, p) -> SharedSuggestionProvider.suggest(c.getSource().getServer().getPlayerList().getBans().getUserList(), p))
+                         .executes(c -> pardonPlayers(c.getSource(), GameProfileArgument.getGameProfiles(c, "targets")))
+                 )

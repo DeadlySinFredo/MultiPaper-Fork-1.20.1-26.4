@@ -7,26 +7,26 @@
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.MultiPaperEntitiesHandler;
 +
- public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerProvider, GeneratingChunkMap, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemChunkMap { // Paper - rewrite chunk system
+ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerProvider, GeneratingChunkMap {
      private static final ChunkResult<List<ChunkAccess>> UNLOADED_CHUNK_LIST_RESULT = ChunkResult.error("Unloaded chunks found in range");
      private static final CompletableFuture<ChunkResult<List<ChunkAccess>>> UNLOADED_CHUNK_LIST_FUTURE = CompletableFuture.completedFuture(
-@@ -179,6 +_,8 @@
+@@ -172,6 +_,8 @@
      }
-     // Paper end - rewrite chunk system
+     // Paper end
  
 +    public final it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ChunkHolder> needsChangeBroadcasting = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>(); // MultiPaper - chunks outside the ticking list that need to broadcast changes (to other servers)
 +
      public ChunkMap(
-         ServerLevel level,
-         LevelStorageSource.LevelStorageAccess levelStorageAccess,
-@@ -755,6 +_,16 @@
+         final ServerLevel level,
+         final LevelStorageSource.LevelStorageAccess levelStorage,
+@@ -749,6 +_,16 @@
          for (int i = 0; i < size; ++i) {
              final LevelChunk levelChunk = raw[i];
  
 +            // MultiPaper start - Don't tick this chunk if we don't own it
 +            final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = ((ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemLevelChunk)levelChunk).moonrise$getChunkHolder();
 +            if (newChunkHolder != null) {
-+                boolean isTicking = this.distanceManager.inEntityTickingRange(levelChunk.getPos().toLong());
++                boolean isTicking = this.distanceManager.inEntityTickingRange(levelChunk.getPos().pack());
 +                if (isTicking && !newChunkHolder.hasExternalLockRequest) MultiPaper.lockChunk(newChunkHolder);
 +                if (!isTicking && newChunkHolder.hasExternalLockRequest) MultiPaper.unlockChunk(newChunkHolder, levelChunk, newChunkHolder.getEntityChunk());
 +            }
@@ -36,16 +36,16 @@
              if (!this.isChunkNearPlayer((ChunkMap)(Object)this, levelChunk.getPos(), levelChunk)) {
                  continue;
              }
-@@ -897,7 +_,7 @@
+@@ -891,7 +_,7 @@
      }
  
-     private boolean skipPlayer(ServerPlayer player) {
+     private boolean skipPlayer(final ServerPlayer player) {
 -        return player.isSpectator() && !this.level.getGameRules().get(GameRules.SPECTATORS_GENERATE_CHUNKS);
 +        return MultiPaper.isExternalPlayer(player) || (player.isSpectator() && !this.level.getGameRules().get(GameRules.SPECTATORS_GENERATE_CHUNKS)); // MultiPaper - skip external players
      }
  
-     void updatePlayerStatus(ServerPlayer player, boolean track) {
-@@ -1043,6 +_,7 @@
+     void updatePlayerStatus(final ServerPlayer player, final boolean added) {
+@@ -1037,6 +_,7 @@
  
      // Paper start - optimise entity tracker
      private void newTrackerTick() {
@@ -53,10 +53,18 @@
          final ca.spottedleaf.moonrise.patches.chunk_system.level.entity.server.ServerEntityLookup entityLookup = (ca.spottedleaf.moonrise.patches.chunk_system.level.entity.server.ServerEntityLookup)((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getEntityLookup();;
  
          final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.world.entity.Entity> trackerEntities = entityLookup.trackerEntities;
-@@ -1316,15 +_,26 @@
+@@ -1047,6 +_,7 @@
+             if (tracker == null) {
+                 continue;
+             }
++            if (((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkData() == null) continue; // MultiPaper - an external player can be tracked before its chunk data exists
+             ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity)tracker).moonrise$tick(((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkData().nearbyPlayers);
+             if (((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity)tracker).moonrise$hasPlayers()
+                 || ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkStatus().isOrAfter(FullChunkStatus.ENTITY_TICKING)) {
+@@ -1312,15 +_,26 @@
  
          @Override
-         public void sendToTrackingPlayers(Packet<? super ClientGamePacketListener> packet) {
+         public void sendToTrackingPlayers(final Packet<? super ClientGamePacketListener> packet) {
 +            // MultiPaper start - Are we ticking this entity?
 +            ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(entity);
 +            if (!MultiPaper.isExternalPlayer(MultiPaperEntitiesHandler.getControllingPassenger(entity)) &&
@@ -66,28 +74,28 @@
 +            }
 +            // MultiPaper end
 +
-             for (ServerPlayerConnection serverPlayerConnection : this.seenBy) {
--                serverPlayerConnection.send(packet);
-+                if (!MultiPaper.isExternalPlayer(serverPlayerConnection.getPlayer())) { // MultiPaper - only send to local players
-+                    serverPlayerConnection.send(packet);
+             for (ServerPlayerConnection connection : this.seenBy) {
+-                connection.send(packet);
++                if (!MultiPaper.isExternalPlayer(connection.getPlayer())) { // MultiPaper - only send to local players
++                    connection.send(packet);
 +                }
              }
          }
  
          @Override
-         public void sendToTrackingPlayersAndSelf(Packet<? super ClientGamePacketListener> packet) {
+         public void sendToTrackingPlayersAndSelf(final Packet<? super ClientGamePacketListener> packet) {
              this.sendToTrackingPlayers(packet);
--            if (this.entity instanceof ServerPlayer serverPlayer) {
-+            if (this.entity instanceof ServerPlayer serverPlayer && MultiPaper.isRealPlayer(this.entity)) { // MultiPaper - only send to real player
-                 serverPlayer.connection.send(packet);
+-            if (this.entity instanceof ServerPlayer player) {
++            if (this.entity instanceof ServerPlayer player && MultiPaper.isRealPlayer(this.entity)) { // MultiPaper - only send to real player
+                 player.connection.send(packet);
              }
          }
-@@ -1356,7 +_,7 @@
+@@ -1352,7 +_,7 @@
  
-         public void updatePlayer(ServerPlayer player) {
+         public void updatePlayer(final ServerPlayer player) {
              org.spigotmc.AsyncCatcher.catchOp("player tracker update"); // Spigot
 -            if (player != this.entity) {
 +            if (player != this.entity && MultiPaper.isRealPlayer(player)) { // MultiPaper - don't track for external players
                  // Paper start - remove allocation of Vec3D here
-                 // Vec3 vec3 = player.position().subtract(this.entity.position());
-                 double vec3_dx = player.getX() - this.entity.getX();
+                 // Vec3 deltaToPlayer = player.position().subtract(this.entity.position());
+                 double deltaToPlayerX = player.getX() - this.entity.getX();

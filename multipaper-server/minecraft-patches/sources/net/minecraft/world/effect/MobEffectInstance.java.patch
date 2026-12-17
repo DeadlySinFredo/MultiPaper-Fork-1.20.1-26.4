@@ -1,9 +1,9 @@
 --- a/net/minecraft/world/effect/MobEffectInstance.java
 +++ b/net/minecraft/world/effect/MobEffectInstance.java
-@@ -168,6 +_,7 @@
+@@ -176,6 +_,7 @@
      }
  
-     public boolean isShorterDurationThan(MobEffectInstance other) {
+     public boolean isShorterDurationThan(final MobEffectInstance other) {
 +        if (true) return other.isInfiniteDuration() || (!this.isInfiniteDuration() && this.duration <= other.duration); // MultiPaper - Override the effect even if they're the same duration
          return !this.isInfiniteDuration() && (this.duration < other.duration || other.isInfiniteDuration());
      }

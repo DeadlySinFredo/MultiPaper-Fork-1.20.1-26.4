@@ -1,6 +1,6 @@
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO.java
-@@ -767,6 +_,11 @@
+@@ -766,6 +_,11 @@
      public static Cancellable loadDataAsync(final ServerLevel world, final int chunkX, final int chunkZ,
                                              final RegionFileType type, final BiConsumer<CompoundTag, Throwable> onComplete,
                                              final boolean intendingToBlock, final Priority priority) {
@@ -12,7 +12,7 @@
          final RegionDataController taskController = getControllerFor(world, type);
  
          final ImmediateCallbackCompletion callbackInfo = new ImmediateCallbackCompletion();
-@@ -874,6 +_,11 @@
+@@ -873,6 +_,11 @@
          }, true, priority);
  
          try {

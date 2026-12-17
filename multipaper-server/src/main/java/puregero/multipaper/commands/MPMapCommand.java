@@ -15,7 +15,7 @@ public class MPMapCommand extends MapCommandBase {
 
     @Override
     protected ChunkStatus getStatus(Player player, ChunkPos chunkPos) {
-        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(player.getWorld().getName(), chunkPos.x, chunkPos.z);
+        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(player.getWorld().getName(), chunkPos.x(), chunkPos.z());
 
         String name = newChunkHolder == null || newChunkHolder.externalOwner == null ? null : newChunkHolder.externalOwner.getName();
         NamedTextColor color = newChunkHolder == null ? NamedTextColor.DARK_GRAY : (newChunkHolder.externalOwner == null ? NamedTextColor.WHITE : (newChunkHolder.externalOwner.isMe() ? NamedTextColor.AQUA : NamedTextColor.RED));

@@ -5,10 +5,10 @@
      // Paper end - Track codec depth
  
 +    public long maxNbtSize = 2097152L; // MultiPaper
-     public FriendlyByteBuf(ByteBuf source) {
+     public FriendlyByteBuf(final ByteBuf source) {
          this.adventure$locale = PacketEncoder.ADVENTURE_LOCALE.get(); // Paper - track player's locale for server-side translations
          this.source = source;
-@@ -569,7 +_,13 @@
+@@ -547,7 +_,13 @@
      }
  
      public @Nullable CompoundTag readNbt() {
@@ -22,4 +22,4 @@
 +        // MultiPaper end
      }
  
-     public static @Nullable CompoundTag readNbt(ByteBuf buffer) {
+     public static @Nullable CompoundTag readNbt(final ByteBuf input) {

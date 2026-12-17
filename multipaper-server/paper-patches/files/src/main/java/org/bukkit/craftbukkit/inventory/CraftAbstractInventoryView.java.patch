@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/craftbukkit/inventory/CraftAbstractInventoryView.java
 +++ b/src/main/java/org/bukkit/craftbukkit/inventory/CraftAbstractInventoryView.java
-@@ -117,6 +_,12 @@
+@@ -71,6 +_,12 @@
              return rawSlot;
          }
  

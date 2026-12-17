@@ -15,7 +15,7 @@
  import java.util.Map.Entry;
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.Direction;
-@@ -18,6 +_,7 @@
+@@ -19,6 +_,7 @@
  import net.minecraft.world.item.ItemStack;
  import net.minecraft.world.item.context.BlockPlaceContext;
  import net.minecraft.world.level.BlockGetter;
@@ -23,7 +23,7 @@
  import net.minecraft.world.level.Level;
  import net.minecraft.world.level.SignalGetter;
  import net.minecraft.world.level.block.Block;
-@@ -33,6 +_,7 @@
+@@ -34,6 +_,7 @@
  import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  import net.minecraft.world.level.block.state.properties.BooleanProperty;
  import net.minecraft.world.level.block.state.properties.PistonType;
@@ -31,7 +31,7 @@
  import net.minecraft.world.level.gameevent.GameEvent;
  import net.minecraft.world.level.material.PushReaction;
  import net.minecraft.world.level.pathfinder.PathComputationType;
-@@ -42,6 +_,11 @@
+@@ -43,6 +_,11 @@
  import net.minecraft.world.phys.shapes.Shapes;
  import net.minecraft.world.phys.shapes.VoxelShape;
  import org.jspecify.annotations.Nullable;
@@ -43,88 +43,89 @@
  
  public class PistonBaseBlock extends DirectionalBlock {
      public static final MapCodec<PistonBaseBlock> CODEC = RecordCodecBuilder.mapCodec(
-@@ -367,6 +_,9 @@
-                 blockStates[i++] = blockState1;
-             }
- 
-+            HashSet<ChunkPos> takeControlOfChunks = new HashSet<>(); // MultiPaper
-+            takeControlOfChunks.add(new ChunkPos(pos)); // MultiPaper
-+
-             for (int i1 = toPush.size() - 1; i1 >= 0; i1--) {
-                 // Paper start - fix a variety of piston desync dupes
-                 boolean allowDesync = io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.allowPistonDuplication;
-@@ -377,21 +_,27 @@
-                 blockPos2 = blockPos2.relative(direction);
-                 map.remove(blockPos2);
-                 BlockState blockState2 = Blocks.MOVING_PISTON.defaultBlockState().setValue(FACING, facing);
--                level.setBlock(blockPos2, blockState2, Block.UPDATE_NONE | Block.UPDATE_MOVE_BY_PISTON);
-+
-+                takeControlOfChunks.add(new ChunkPos(blockPos2)); // MultiPaper
-+
-+                // level.setBlock(blockPos2, blockState2, Block.UPDATE_NONE | Block.UPDATE_MOVE_BY_PISTON); // MultiPaper - handled ourselves
-                 // Paper start - fix a variety of piston desync dupes
-                 if (!allowDesync) {
-                     blockState1 = level.getBlockState(oldPos);
-                     map.replace(oldPos, blockState1);
-                 }
--                level.setBlockEntity(MovingPistonBlock.newMovingBlockEntity(blockPos2, blockState2, allowDesync ? list.get(i1) : blockState1, facing, extending, false));
-+
-+                PistonMoveBlockStartPacket.startBlockMove((ServerLevel) level, oldPos, blockPos2, facing, extending); // MultiPaper
-+                // level.setBlockEntity(MovingPistonBlock.newMovingBlockEntity(blockPos2, blockState2, allowDesync ? list.get(i1) : blockState1, facing, extending, false)); // MultiPaper - handled ourselves
-                 if (!allowDesync) {
--                    level.setBlock(oldPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_MOVE_BY_PISTON | Block.UPDATE_SKIP_ON_PLACE); // set air to prevent later physics updates from seeing this block
-+                    // level.setBlock(oldPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_MOVE_BY_PISTON | Block.UPDATE_SKIP_ON_PLACE); // set air to prevent later physics updates from seeing this block // MultiPaper - handled ourselves
-                 }
-                 // Paper end - fix a variety of piston desync dupes
-                 blockStates[i++] = blockState1;
-             }
- 
-             if (extending) {
-+                takeControlOfChunks.add(new ChunkPos(blockPos)); // MultiPaper
-                 PistonType pistonType = this.isSticky ? PistonType.STICKY : PistonType.DEFAULT;
-                 BlockState blockState3 = Blocks.PISTON_HEAD
-                     .defaultBlockState()
-@@ -404,7 +_,10 @@
-                 map.remove(blockPos);
-                 level.setBlock(blockPos, blockState1, Block.UPDATE_NONE | Block.UPDATE_MOVE_BY_PISTON);
-                 level.setBlockEntity(MovingPistonBlock.newMovingBlockEntity(blockPos, blockState1, blockState3, facing, true, true));
-+                ((ServerLevel) level).getChunkSource().blockChanged(blockPos); // MultiPaper
-             }
-+
-+            takeControlOfChunks((ServerLevel) level, takeControlOfChunks); // MultiPaper
- 
-             BlockState blockState4 = Blocks.AIR.defaultBlockState();
- 
-@@ -442,9 +_,38 @@
-                 level.updateNeighborsAt(blockPos, Blocks.PISTON_HEAD, orientation);
-             }
- 
-+            // MultiPaper start - broadcast changes to sync other servers
-+            LevelChunk chunk = level.getChunkIfLoaded(pos);
-+            if (chunk != null) {
-+                chunk.getPlayerChunk().broadcastChangesToOtherServers(chunk);
-+            }
-+
-+            if (extending) {
-+                LevelChunk facingChunk = level.getChunkIfLoaded(blockPos);
-+                if (facingChunk != null) {
-+                    facingChunk.getPlayerChunk().broadcastChangesToOtherServers(facingChunk);
-+                }
-+            }
-+            // MultiPaper end
-+
-             return true;
+@@ -386,6 +_,9 @@
+             toUpdate[updateIndex++] = state;
          }
+ 
++        HashSet<ChunkPos> takeControlOfChunks = new HashSet<>(); // MultiPaper
++        takeControlOfChunks.add(ChunkPos.containing(pistonPos)); // MultiPaper
++
+         for (int i = toPush.size() - 1; i >= 0; i--) {
+             // Paper start - fix a variety of piston desync dupes
+             boolean allowDesync = io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.allowPistonDuplication;
+@@ -396,23 +_,27 @@
+             pos = pos.relative(pushDirection);
+             deleteAfterMove.remove(pos);
+             BlockState actualState = Blocks.MOVING_PISTON.defaultBlockState().setValue(FACING, direction);
+-            level.setBlock(pos, actualState, Block.UPDATE_NONE | Block.UPDATE_MOVE_BY_PISTON);
++
++            takeControlOfChunks.add(ChunkPos.containing(pos)); // MultiPaper
++
++            // level.setBlock(pos, actualState, Block.UPDATE_NONE | Block.UPDATE_MOVE_BY_PISTON); // MultiPaper - handled ourselves
+             // Paper start - fix a variety of piston desync dupes
+             if (!allowDesync) {
+                 blockState = level.getBlockState(oldPos);
+                 deleteAfterMove.replace(oldPos, blockState);
+             }
+-            level.setBlockEntity(
+-                MovingPistonBlock.newMovingBlockEntity(pos, actualState, allowDesync ? toPushShapes.get(i) : blockState, direction, extending, false)
+-            );
++
++            PistonMoveBlockStartPacket.startBlockMove((ServerLevel) level, oldPos, pos, direction, extending); // MultiPaper
++            // level.setBlockEntity(MovingPistonBlock.newMovingBlockEntity(pos, actualState, allowDesync ? toPushShapes.get(i) : blockState, direction, extending, false)); // MultiPaper - handled ourselves
+             if (!allowDesync) {
+-                level.setBlock(oldPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_MOVE_BY_PISTON | Block.UPDATE_SKIP_ON_PLACE); // set air to prevent later physics updates from seeing this block
++                // level.setBlock(oldPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_MOVE_BY_PISTON | Block.UPDATE_SKIP_ON_PLACE); // set air to prevent later physics updates from seeing this block // MultiPaper - handled ourselves
+             }
+             // Paper end - fix a variety of piston desync dupes
+             toUpdate[updateIndex++] = blockState;
+         }
+ 
+         if (extending) {
++            takeControlOfChunks.add(ChunkPos.containing(armPos)); // MultiPaper
+             PistonType type = this.isSticky ? PistonType.STICKY : PistonType.DEFAULT;
+             BlockState state = Blocks.PISTON_HEAD.defaultBlockState().setValue(PistonHeadBlock.FACING, direction).setValue(PistonHeadBlock.TYPE, type);
+             BlockState blockState = Blocks.MOVING_PISTON
+@@ -422,7 +_,10 @@
+             deleteAfterMove.remove(armPos);
+             level.setBlock(armPos, blockState, Block.UPDATE_NONE | Block.UPDATE_MOVE_BY_PISTON);
+             level.setBlockEntity(MovingPistonBlock.newMovingBlockEntity(armPos, blockState, state, direction, true, true));
++            ((ServerLevel) level).getChunkSource().blockChanged(armPos); // MultiPaper
+         }
++
++        takeControlOfChunks((ServerLevel) level, takeControlOfChunks); // MultiPaper
+ 
+         BlockState air = Blocks.AIR.defaultBlockState();
+ 
+@@ -460,8 +_,37 @@
+             level.updateNeighborsAt(armPos, Blocks.PISTON_HEAD, orientation);
+         }
+ 
++        // MultiPaper start - broadcast changes to sync other servers
++        LevelChunk chunk = level.getChunkIfLoaded(pistonPos);
++        if (chunk != null) {
++            chunk.getPlayerChunk().broadcastChangesToOtherServers(chunk);
++        }
++
++        if (extending) {
++            LevelChunk facingChunk = level.getChunkIfLoaded(armPos);
++            if (facingChunk != null) {
++                facingChunk.getPlayerChunk().broadcastChangesToOtherServers(facingChunk);
++            }
++        }
++        // MultiPaper end
++
+         return true;
      }
 +
 +    // MultiPaper start
 +    private void takeControlOfChunks(ServerLevel level, HashSet<ChunkPos> takeControlOfChunks) {
-+        if (takeControlOfChunks.stream().anyMatch(pos -> MultiPaper.isChunkExternal(MultiPaper.getChunkHolder(level, pos.x, pos.z)))
-+                && takeControlOfChunks.stream().allMatch(pos -> MultiPaper.getChunkHolder(level, pos.x, pos.z).hasExternalLockRequest)) {
++        if (takeControlOfChunks.stream().anyMatch(pos -> MultiPaper.isChunkExternal(MultiPaper.getChunkHolder(level, pos.x(), pos.z())))
++                && takeControlOfChunks.stream().allMatch(pos -> MultiPaper.getChunkHolder(level, pos.x(), pos.z()).hasExternalLockRequest)) {
 +            MultiPaper.getConnection().sendAndAwaitReply(
 +                    new RequestChunkOwnershipMessage(
 +                            level.getWorld().getName(),
-+                            takeControlOfChunks.stream().map(pos -> new ChunkKey(level.getWorld().getName(), pos.x, pos.z)).toArray(ChunkKey[]::new)
++                            takeControlOfChunks.stream().map(pos -> new ChunkKey(level.getWorld().getName(), pos.x(), pos.z())).toArray(ChunkKey[]::new)
 +                    ),
 +                    BooleanMessageReply.class
 +            );
@@ -133,4 +134,4 @@
 +    // MultiPaper end
  
      @Override
-     protected BlockState rotate(BlockState state, Rotation rotation) {
+     protected BlockState rotate(final BlockState state, final Rotation rotation) {

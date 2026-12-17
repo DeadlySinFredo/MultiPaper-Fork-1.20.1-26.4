@@ -4,14 +4,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.ContainerListener;
 import net.minecraft.world.item.ItemStack;
 import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.scheduler.CraftScheduler;
 import org.bukkit.scheduler.BukkitTask;
 import puregero.multipaper.externalserverprotocol.PlayerInventoryUpdatePacket;
 
-public class MultiPaperEnderChestHandler implements ContainerListener {
+public class MultiPaperEnderChestHandler {
 
     private static boolean broadcastChanges = true;
 
@@ -23,7 +22,6 @@ public class MultiPaperEnderChestHandler implements ContainerListener {
         this.player = player;
     }
 
-    @Override
     public void containerChanged(Container container) {
         if (container.getContainerSize() != sentItems.length) {
             sentItems = new ItemStack[container.getContainerSize()];

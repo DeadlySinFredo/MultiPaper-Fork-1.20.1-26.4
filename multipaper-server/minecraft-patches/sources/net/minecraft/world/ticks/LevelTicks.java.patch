@@ -13,27 +13,27 @@
 +import puregero.multipaper.MultiPaper;
  
  public class LevelTicks<T> implements LevelTickAccess<T> {
-     private static final Comparator<LevelChunkTicks<?>> CONTAINER_DRAIN_ORDER = (levelChunkTicks, levelChunkTicks1) -> ScheduledTick.INTRA_TICK_DRAIN_ORDER
-@@ -44,7 +_,10 @@
+     private static final Comparator<LevelChunkTicks<?>> CONTAINER_DRAIN_ORDER = (o1, o2) -> ScheduledTick.INTRA_TICK_DRAIN_ORDER.compare(o1.peek(), o2.peek());
+@@ -43,7 +_,10 @@
          }
      };
  
--    public LevelTicks(LongPredicate tickCheck) {
+-    public LevelTicks(final LongPredicate tickCheck) {
 +    public ServerLevel level; // MultiPaper - add level
 +
-+    public LevelTicks(ServerLevel level, LongPredicate tickCheck) { // MultiPaper - add level
++    public LevelTicks(final ServerLevel level, final LongPredicate tickCheck) { // MultiPaper - add level
 +        this.level = level; // MultiPaper - add level
          this.tickCheck = tickCheck;
      }
  
-@@ -109,6 +_,10 @@
-                 LevelChunkTicks<T> levelChunkTicks = this.allContainers.get(longKey);
-                 if (levelChunkTicks == null) {
-                     objectIterator.remove();
+@@ -108,6 +_,10 @@
+                 LevelChunkTicks<T> candidateContainer = this.allContainers.get(chunkPos);
+                 if (candidateContainer == null) {
+                     it.remove();
 +                // MultiPaper start - Don't tick chunks that aren't owned by us
-+                } else if (levelChunkTicks.count() > 0 && !MultiPaper.isChunkLocal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(longKey))) {
-+                    levelChunkTicks.getAll().forEach(tick -> tick.triggerTick++);
++                } else if (candidateContainer.count() > 0 && !MultiPaper.isChunkLocal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(chunkPos))) {
++                    candidateContainer.getAll().forEach(tick -> tick.triggerTick++);
 +                // MultiPaper end - Don't tick chunks that aren't owned by us
                  } else {
-                     ScheduledTick<T> scheduledTick = levelChunkTicks.peek();
+                     ScheduledTick<T> scheduledTick = candidateContainer.peek();
                      if (scheduledTick == null) {

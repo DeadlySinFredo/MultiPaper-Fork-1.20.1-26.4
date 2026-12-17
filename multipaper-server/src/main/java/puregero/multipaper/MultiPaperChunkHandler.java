@@ -211,7 +211,7 @@ public class MultiPaperChunkHandler {
         BlockState oldState = chunk.setBlockState(pos, blockState, net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE); // not moving, don't place (1.21.5+ flags)
         holder.vanillaChunkHolder.blockChanged(pos);
 
-        if (oldState != null && blockState != oldState && (blockState.getLightBlock() != oldState.getLightBlock() || blockState.getLightEmission() != oldState.getLightEmission() || blockState.useShapeForLightOcclusion() || oldState.useShapeForLightOcclusion())) {
+        if (oldState != null && blockState != oldState && (blockState.getLightDampening() != oldState.getLightDampening() || blockState.getLightEmission() != oldState.getLightEmission() || blockState.useShapeForLightOcclusion() || oldState.useShapeForLightOcclusion())) {
             //chunk.level.getProfiler().push("queueCheckLightExternalUpdate"); // MultiPaper - Purpur 1.20.6 has no profiler
             chunk.level.getChunkSource().getLightEngine().checkBlock(pos);
             //chunk.level.getProfiler().pop(); // MultiPaper - Purpur 1.20.6 has no profiler

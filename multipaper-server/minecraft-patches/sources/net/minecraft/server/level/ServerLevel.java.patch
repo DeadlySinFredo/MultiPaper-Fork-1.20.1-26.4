@@ -8,7 +8,7 @@
  import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
  import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
  import it.unimi.dsi.fastutil.longs.LongSet;
-@@ -105,6 +_,8 @@
+@@ -104,6 +_,8 @@
  import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
  import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
  import net.minecraft.world.entity.player.Player;
@@ -17,7 +17,7 @@
  import net.minecraft.world.entity.raid.Raid;
  import net.minecraft.world.entity.raid.Raids;
  import net.minecraft.world.flag.FeatureFlagSet;
-@@ -180,6 +_,12 @@
+@@ -181,6 +_,12 @@
  import net.minecraft.world.waypoints.WaypointTransmitter;
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
@@ -28,9 +28,9 @@
 +import puregero.multipaper.externalserverprotocol.SpawnUpdatePacket;
 +import puregero.multipaper.externalserverprotocol.TimeUpdatePacket;
  
- public class ServerLevel extends Level implements ServerEntityGetter, WorldGenLevel, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevelReader, ca.spottedleaf.moonrise.patches.chunk_tick_iteration.ChunkTickServerLevel { // Paper - rewrite chunk system // Paper - chunk tick iteration
+ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGetter, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevelReader, ca.spottedleaf.moonrise.patches.chunk_tick_iteration.ChunkTickServerLevel { // Paper - rewrite chunk system // Paper - chunk tick iteration
      public static final BlockPos END_SPAWN_POINT = new BlockPos(100, 50, 0);
-@@ -203,8 +_,8 @@
+@@ -204,8 +_,8 @@
      private final SleepStatus sleepStatus;
      private int emptyTime;
      private final PortalForcer portalForcer;
@@ -39,33 +39,33 @@
 +    private final LevelTicks<Block> blockTicks = new LevelTicks<>(this, this::isPositionTickingWithEntitiesLoaded); // MultiPaper - add level
 +    private final LevelTicks<Fluid> fluidTicks = new LevelTicks<>(this, this::isPositionTickingWithEntitiesLoaded); // MultiPaper - add level
      private final PathTypeCache pathTypesByPosCache = new PathTypeCache();
-     final Set<Mob> navigatingMobs = new ObjectOpenHashSet<>();
-     volatile boolean isUpdatingNavigations;
-@@ -212,6 +_,7 @@
+     private final Set<Mob> navigatingMobs = new ObjectOpenHashSet<>();
+     private volatile boolean isUpdatingNavigations;
+@@ -213,6 +_,7 @@
      private final ObjectLinkedOpenHashSet<BlockEventData> blockEvents = new ObjectLinkedOpenHashSet<>();
      private final List<BlockEventData> blockEventsToReschedule = new ArrayList<>(64);
      private boolean handlingTick;
 +    public final MultiPaperInactiveTracker inactiveTracker = new MultiPaperInactiveTracker(this); // MultiPaper
      private final List<CustomSpawner> customSpawners;
-     private @Nullable EndDragonFight dragonFight;
-     final Int2ObjectMap<EnderDragonPart> dragonParts = new Int2ObjectOpenHashMap<>();
-@@ -796,6 +_,7 @@
-                 // this.setDayTime(l - l % 24000L); // Paper - diff on change to above - event param
+     private @Nullable EnderDragonFight dragonFight;
+     private final Int2ObjectMap<EnderDragonPart> dragonParts = new Int2ObjectOpenHashMap<>();
+@@ -830,6 +_,7 @@
+ 
                  if (event.callEvent()) {
-                     this.setDayTime(this.getDayTime() + event.getSkipAmount());
+                     this.clockManager().setTotalTicks(defaultClock.get(), currentTime + event.getSkipAmount());
 +                    MultiPaper.broadcastPacketToExternalServers(new TimeUpdatePacket(this, true)); // MultiPaper
                  }
-                 // Paper end - call time skip event if gamerule is enabled
+                 // Paper end - per-world time
              }
-@@ -856,6 +_,7 @@
+@@ -890,6 +_,7 @@
              this.entityTickList
                  .forEach(
                      entity -> {
 +                        if (!MultiPaperEntitiesHandler.tickEntity(entity)) return; // MultiPaper - should we tick this entity?
                          if (!entity.isRemoved()) {
                              if (!tickRateManager.isEntityFrozen(entity)) {
-                                 profilerFiller.push("checkDespawn");
-@@ -958,7 +_,7 @@
+                                 profiler.push("checkDespawn");
+@@ -963,7 +_,7 @@
  
      private void wakeUpAllPlayers() {
          this.sleepStatus.removeAllSleepers();
@@ -74,23 +74,23 @@
      }
  
      // Paper start - optimise random ticking
-@@ -1447,6 +_,7 @@
-         profilerFiller.incrementCounter("tickNonPassenger");
+@@ -1463,6 +_,7 @@
+         profiler.incrementCounter("tickNonPassenger");
          final boolean isActive = io.papermc.paper.entity.activation.ActivationRange.checkIfActive(entity); // Paper - EAR 2
          if (isActive) { // Paper - EAR 2
 +        inactiveTracker.track(entity); // MultiPaper
          entity.tick();
          entity.postTick(); // CraftBukkit
          } else {entity.inactiveTick();} // Paper - EAR 2
-@@ -1476,6 +_,7 @@
-             profilerFiller.incrementCounter("tickPassenger");
+@@ -1492,6 +_,7 @@
+             profiler.incrementCounter("tickPassenger");
              // Paper start - EAR 2
              if (isActive) {
-+            inactiveTracker.track(passengerEntity); // MultiPaper
-             passengerEntity.rideTick();
-             passengerEntity.postTick(); // CraftBukkit
++            inactiveTracker.track(entity); // MultiPaper
+             entity.rideTick();
+             entity.postTick(); // CraftBukkit
              } else {
-@@ -1720,6 +_,7 @@
+@@ -1717,6 +_,7 @@
                  return false;
              }
              // CraftBukkit end
@@ -98,20 +98,20 @@
  
              return this.moonrise$getEntityLookup().addNewEntity(entity); // Paper - rewrite chunk system
          }
-@@ -1953,6 +_,12 @@
+@@ -1964,6 +_,12 @@
              return;
          }
          // CraftBukkit end
 +        // MultiPaper start - run neighbour updates later if we're handling block changes
 +        if (MultiPaperChunkHandler.blockUpdateChunk != null) {
-+            MCUtil.ensureMain(() -> this.updateNeighborsAt(pos, block));
++            MCUtil.ensureMain(() -> this.updateNeighborsAt(pos, sourceBlock));
 +            return;
 +        }
 +        // MultiPaper end - run neighbour updates later if we're handling block changes
          if (captureBlockStates) { return; } // Paper - Cancel all physics during placement
-         this.updateNeighborsAt(pos, block, ExperimentalRedstoneUtils.initialOrientation(this, null, null));
+         this.updateNeighborsAt(pos, sourceBlock, ExperimentalRedstoneUtils.initialOrientation(this, null, null));
      }
-@@ -2271,6 +_,22 @@
+@@ -2306,6 +_,22 @@
          return entity != null ? entity : this.dragonParts.get(id);
      }
  
@@ -134,7 +134,7 @@
      @Override
      public Collection<EnderDragonPart> dragonParts() {
          return this.dragonParts.values();
-@@ -2372,6 +_,7 @@
+@@ -2415,6 +_,7 @@
          if (!this.serverLevelData.getRespawnData().positionEquals(respawnData)) {
              org.bukkit.Location previousLocation = this.getWorld().getSpawnLocation();
              this.serverLevelData.setSpawn(respawnData);

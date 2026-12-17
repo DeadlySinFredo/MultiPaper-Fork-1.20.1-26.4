@@ -1,15 +1,15 @@
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
-@@ -76,6 +_,8 @@
+@@ -79,6 +_,8 @@
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
  
 +import puregero.multipaper.MultiPaper;
 +
  public class DedicatedServer extends MinecraftServer implements ServerInterface {
-     static final Logger LOGGER = LogUtils.getLogger();
+     private static final Logger LOGGER = LogUtils.getLogger();
      private static final int CONVERSION_RETRY_DELAY_MS = 5000;
-@@ -266,6 +_,7 @@
+@@ -282,6 +_,7 @@
              return false;
          }
          org.purpurmc.purpur.PurpurConfig.registerCommands();
@@ -17,15 +17,15 @@
          // Purpur end - Migrate Setting to reintroduce end void rings
          // Paper start - initialize global and world-defaults configuration
          this.paperConfigurations.initializeGlobalConfiguration(this.registryAccess());
-@@ -319,6 +_,7 @@
+@@ -335,6 +_,7 @@
              this.setPort(properties.serverPort);
          }
-         bindAddress = new java.net.InetSocketAddress(inetAddress, this.getPort());
+         bindAddress = new java.net.InetSocketAddress(localAddress, this.getPort());
 +        MultiPaper.setPort(this.getPort()); // MultiPaper
          }
          // Paper end - Unix domain socket support
  
-@@ -359,6 +_,8 @@
+@@ -375,6 +_,8 @@
          }
          // Purpur end - UPnP Port Forwarding
  
@@ -34,10 +34,10 @@
          // CraftBukkit start
          this.server.loadPlugins();
          this.server.enablePlugins(org.bukkit.plugin.PluginLoadOrder.STARTUP);
-@@ -466,6 +_,7 @@
-     public void setUsingWhitelist(boolean usingWhitelist) {
+@@ -483,6 +_,7 @@
+     public void setUsingWhitelist(final boolean usingWhitelist) {
          new com.destroystokyo.paper.event.server.WhitelistToggleEvent(usingWhitelist).callEvent(); // Paper - WhitelistToggleEvent
-         this.settings.update(dedicatedServerProperties -> dedicatedServerProperties.whiteList.update(this.registryAccess(), usingWhitelist));
+         this.settings.update(p -> p.whiteList.update(this.registryAccess(), usingWhitelist));
 +        if (!puregero.multipaper.externalserverprotocol.WhitelistTogglePacket.updatingWhitelistToggle) puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.WhitelistTogglePacket(usingWhitelist)); // MultiPaper
      }
  

@@ -56,7 +56,7 @@ Für die Tests wird kein Image geladen: `debian:12` liegt vor, das JDK des Hosts
 | 1.21.1 | ja (149 Server, 8 API) | ja | ja | ja | ja |
 | 1.21.4 | ja (116 Minecraft, 23 Paper-Server, 15 Paper-API; 127 neue Server-Dateien, 4 API) | ja | ja | ja | ja |
 | 1.21.11 | ja (111 Minecraft, 22 Paper-Server, 15 Paper-API) | ja | ja | ja | ja (Sync und Spieler; Log: Entity-ID-Race-Warnung offen) |
-| 26.1.2 | offen | offen | offen | offen | offen |
+| 26.1.2 | ja (111 Minecraft, 22 Paper-Server, 15 Paper-API) | ja | ja | ja | ja (Sync und Spieler; Log: Entity-ID-Race-Warnung offen) |
 | 26.2 | offen | offen | offen | offen | offen |
 | 26.3 | offen | offen | offen | offen | offen |
 | 26.4 | offen | offen | offen | offen | offen |
@@ -182,4 +182,29 @@ Prüfung:
 Offen:
 - Entity-ID-Race: Laden beide Server denselben Bereich gleichzeitig, entsteht eine Kisten-Lore aus der Weltgenerierung (gleiche UUID) auf beiden mit verschiedenen Entity-IDs; der Abgleich meldet `Failed to sync entity id … for MinecartChest`. Tritt nicht auf, wenn die Server nacheinander laden; ähnlich schon in `test/1211e` (1.21.1). Ein Fix braucht, dass Proto-Chunk-Entities nur auf einem Server entstehen.
 - `PlayerDataStorage.load(Player)` und der Spielerdaten-Hook vor `placeNewPlayer` sind in 1.21.11 anders verdrahtet (Laden über `NameAndId`); im Test unauffällig, nicht tiefer geprüft.
+
+## 26.1.2: Ergebnis
+
+Upstream Purpur `ver/26.1.2` (Commit `405ad831d5eb783cb0c8a21a36387f1633dd3eb4`), paperweight 2.0.0-beta.21, Gradle 9.4.1, Java 25 (Toolchain und `release` 25; der Master bleibt bei `release` 17). Minecraft 26.1 kommt ohne Verschleierung: die Jar-Tasks heißen `createBundlerJar` und `createPaperclipJar` (kein `Mojmap` mehr). Der Testcontainer (`debian:12`) braucht ein JDK mit älterer glibc: Temurin 25 aus `~/.gradle/jdks` statt des Arch-OpenJDK 25.
+
+Portierung: 3-Wege-Merge der MultiPaper-Änderungen aus 1.21.11 (Basis Purpur 1.21.11) auf Purpur 26.1.2. Konflikte: 72 Minecraft-Dateien, 3 Paper-Server, 0 Paper-API. Vier Dateien gibt es nicht mehr: `EndDragonFight` heißt jetzt `EnderDragonFight` (SavedData mit Codec), `DimensionDataStorage` heißt `SavedDataStorage`, `LegacyStructureDataHandler` ist weg (Hook entfällt), `WorldUUID` ist durch `PaperWorldLoader` ersetzt (UID kommt vom Master). Wichtigste Anpassungen:
+
+- `ChunkPos` ist ein Record (`x()`, `z()`, `pack()`, `containing()`, `unpack()`); `ServerLevel.levelStorageAccess` ist weg, MultiPaper nutzt den Bukkit-Weltnamen.
+- Neues Ordnerlayout `world/dimensions/<namespace>/<dimension>/…`: `MultiPaper.getWorld(File)` bildet den Dimensionsordner auf den Bukkit-Weltnamen ab (sonst passten Region-Schreibzugriffe und Chunk-Sperren beim Master nicht zusammen). `LevelStorageSource.readExistingSavedData` und die Migrationsprüfung (`WorldFolderMigration.hasCurrentPaperData`) lesen über den Master; vorher startete der zweite Server eine Weltmigration und brach mit `Overworld settings missing` ab.
+- Wetter liegt in `WeatherData` (SavedData je Welt): Hook in `setRaining`/`setThundering`, `MultiPaperRainHandler` und `WeatherUpdatePacket` arbeiten darauf. Zeit läuft über Welt-Uhren: `TimeUpdatePacket` nutzt `getDefaultClockTime()` und `clockManager().setTotalTicks`, die Spielzeit über `serverLevelData`.
+- Angriffe kommen in einem eigenen Paket (`ServerboundAttackPacket`); `handleAttack` leitet sie wie Interaktionen an den Besitzer-Server weiter. `ServerboundInteractPacket` ist ein Record ohne Action.
+- `SimpleContainer` hat keine Listener mehr: `PlayerEnderChestContainer.setChanged()` ruft den `MultiPaperEnderChestHandler`.
+- `ChunkMap.newTrackerTick` überspringt Entities ohne Chunk-Daten; ein externer Spieler auf s2 ließ den Server sonst abstürzen (NPE auf `moonrise$getChunkData()`). Ursache offen.
+
+Neu angewendet und gegengeprüft: die Bäume sind identisch (Minecraft-Baum und Paper-Bäume nach `applyAllPatches` unverändert).
+
+Test `test/2612d` (Velocity 4.4.1, MCProtocolLib 26.1-1): Sync-Test bestanden; Spielertest: Join über Velocity auf s1 und s2, Tab-Liste und Spieler-Entity in beide Richtungen, Schwein von s1 bei bob auf s2 sichtbar, alles ok. Der Master hat `world/region` und `world/entities`, 0 Lese-Timeouts. Einziger Fehlschlag: im Log von s1 die bekannte Entity-ID-Race-Warnung (`Failed to sync entity id 8192 for MinecartChest`), siehe 1.21.11; wird nur dokumentiert (Entscheidung in M11a).
+
+Jars (`dist/26.1.2`, SHA-256):
+
+- `multipaper-bundler-26.1.2-R0.1-SNAPSHOT.jar`: `2d97a4c19fd34bb6ac458564d80c102ef25a770f81eee934646f0561ca098efe`
+- `multipaper-paperclip-26.1.2-R0.1-SNAPSHOT.jar`: `1aa07a4caf9555187074af9b452a864c3a06082d4fd03af8890a283ccfaac041`
+- `multipaper-master-2.12.3-26.1.2.jar`: `2967f2f6c48b949b1edad2ac074c1d19bcce5821153d8cff518fc03d6ed02f4f`
+
+Offen: Ursache der fehlenden Chunk-Daten beim externen Spieler; `TimeUpdatePacket` synchronisiert nur die Standard-Uhr der Welt; `poi` beim Master nicht geprüft; Saved-Data-Cache in `MultiPaper.readData` ist nur nach Dateinamen geschlüsselt (gleiche Namen in mehreren Dimensionen).
 

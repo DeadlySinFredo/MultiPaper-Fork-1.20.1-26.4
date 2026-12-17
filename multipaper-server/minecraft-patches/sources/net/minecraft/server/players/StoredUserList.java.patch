@@ -8,14 +8,14 @@
  
  public abstract class StoredUserList<K, V extends StoredUserEntry<K>> {
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -127,16 +_,21 @@
-         JsonArray jsonArray = new JsonArray();
-         this.map.values().stream().map(storedEntry -> Util.make(new JsonObject(), storedEntry::serialize)).forEach(jsonArray::add);
+@@ -129,16 +_,21 @@
+         JsonArray result = new JsonArray();
+         this.map.values().stream().map(entry -> Util.make(new JsonObject(), entry::serialize)).forEach(result::add);
  
 -        try (BufferedWriter writer = Files.newWriter(this.file, StandardCharsets.UTF_8)) {
--            GSON.toJson(jsonArray, GSON.newJsonWriter(writer));
+-            GSON.toJson(result, GSON.newJsonWriter(writer));
 -        }
-+        MultiPaper.writeJson(this.file.getName(), GSON.toJson(jsonArray)); // MultiPaper - don't touch files
++        MultiPaper.writeJson(this.file.getName(), GSON.toJson(result)); // MultiPaper - don't touch files
      }
  
      public void load() throws IOException {
@@ -31,8 +31,8 @@
 +
 +            try {
                  this.map.clear();
--                JsonArray jsonArray = GSON.fromJson(reader, JsonArray.class);
-+                JsonArray jsonArray = GSON.fromJson(json, JsonArray.class); // MultiPaper
-                 if (jsonArray == null) {
+-                JsonArray contents = GSON.fromJson(reader, JsonArray.class);
++                JsonArray contents = GSON.fromJson(json, JsonArray.class); // MultiPaper
+                 if (contents == null) {
                      return;
                  }

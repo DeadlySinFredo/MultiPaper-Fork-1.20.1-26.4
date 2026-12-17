@@ -8,15 +8,15 @@
  import com.google.common.annotations.VisibleForTesting;
  import com.mojang.datafixers.DataFixer;
  import com.mojang.logging.LogUtils;
-@@ -54,6 +_,7 @@
- import net.minecraft.world.level.storage.LevelStorageSource;
+@@ -53,6 +_,7 @@
+ import net.minecraft.world.level.storage.SavedDataStorage;
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
 +import puregero.multipaper.MultiPaper;
  
  public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moonrise.patches.chunk_system.world.ChunkSystemServerChunkCache { // Paper - rewrite chunk system
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -172,6 +_,7 @@
+@@ -171,6 +_,7 @@
  
          java.util.Objects.checkFromToIndex(0, size, raw.length);
          for (int i = 0; i < size; ++i) {
@@ -24,7 +24,7 @@
              world.tickChunk(raw[i], randomTickSpeed);
  
              // call mid-tick tasks for chunk system
-@@ -524,6 +_,18 @@
+@@ -529,6 +_,18 @@
          }
  
          this.chunkHoldersToBroadcast.clear();
@@ -43,7 +43,7 @@
          profiler.pop();
      }
  
-@@ -613,6 +_,20 @@
+@@ -620,6 +_,20 @@
              }
          }
      }
@@ -62,5 +62,5 @@
 +    }
 +    // MultiPaper end
  
-     private void getFullChunk(long chunkPos, Consumer<LevelChunk> fullChunkGetter) {
+     private void getFullChunk(final long chunkKey, final Consumer<LevelChunk> output) {
          // Paper start - rewrite chunk system

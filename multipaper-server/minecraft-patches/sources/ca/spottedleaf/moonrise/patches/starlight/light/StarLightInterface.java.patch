@@ -11,11 +11,11 @@
 @@ -746,6 +_,18 @@
      public static final class ServerLightQueue extends LightQueue {
  
-         private final ConcurrentLong2ReferenceChainedHashTable<ServerChunkTasks> chunkTasks = new ConcurrentLong2ReferenceChainedHashTable<>();
+         private final ConcurrentChainedLong2ReferenceHashTable<ServerChunkTasks> chunkTasks = new ConcurrentChainedLong2ReferenceHashTable<>();
 +
 +        // MultiPaper start - wait for the light of a chunk before sending it
 +        public java.util.concurrent.CompletableFuture<Void> getChunkFuture(final net.minecraft.world.level.ChunkPos chunkPos) {
-+            final ServerChunkTasks tasks = this.chunkTasks.get(CoordinateUtils.getChunkKey(chunkPos.x, chunkPos.z));
++            final ServerChunkTasks tasks = this.chunkTasks.get(CoordinateUtils.getChunkKey(chunkPos.x(), chunkPos.z()));
 +            if (tasks == null) {
 +                return java.util.concurrent.CompletableFuture.completedFuture(null);
 +            }

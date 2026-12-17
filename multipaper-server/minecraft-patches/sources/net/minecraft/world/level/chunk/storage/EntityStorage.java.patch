@@ -8,11 +8,11 @@
  
  public class EntityStorage implements EntityPersistentStorage<Entity> {
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -92,6 +_,7 @@
-             if (this.emptyChunks.add(pos.toLong())) {
+@@ -89,6 +_,7 @@
+             if (this.emptyChunks.add(pos.pack())) {
                  this.reportSaveFailureIfPresent(this.simpleRegionStorage.write(pos, IOWorker.STORE_EMPTY), pos);
              }
-+            this.emptyChunks.remove(pos.toLong()); // MultiPaper - don't cache empty chunks
++            this.emptyChunks.remove(pos.pack()); // MultiPaper - don't cache empty chunks
          } else {
-             try (ProblemReporter.ScopedCollector scopedCollector = new ProblemReporter.ScopedCollector(ChunkAccess.problemPath(pos), LOGGER)) {
-                 ListTag listTag = new ListTag();
+             try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(ChunkAccess.problemPath(pos), LOGGER)) {
+                 ListTag entities = new ListTag();

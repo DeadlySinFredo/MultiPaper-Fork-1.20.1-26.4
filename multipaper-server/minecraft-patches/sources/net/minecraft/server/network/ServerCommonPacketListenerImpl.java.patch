@@ -1,17 +1,17 @@
 --- a/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
-@@ -426,7 +_,8 @@
+@@ -419,7 +_,8 @@
  
              );
  
 -            if (this.cserver.getServer().isRunning()) {
-+            boolean shouldKick = this.shouldKick(disconnectionDetails.reason()); // MultiPaper
++            boolean shouldKick = this.shouldKick(details.reason()); // MultiPaper
 +            if (this.cserver.getServer().isRunning() && shouldKick) { // MultiPaper
                  this.cserver.getPluginManager().callEvent(event);
              }
  
-@@ -453,7 +_,14 @@
-         this.disconnect0(new DisconnectionDetails(reason, disconnectionDetails.report(), disconnectionDetails.bugReportLink(), java.util.Optional.ofNullable(leaveMessage), disconnectionDetails.disconnectionReason()));
+@@ -446,7 +_,14 @@
+         this.disconnect0(new DisconnectionDetails(reason, details.report(), details.bugReportLink(), java.util.Optional.ofNullable(leaveMessage), details.disconnectionReason()));
      }
  
 +    // MultiPaper start - don't run kick event or send a kick for external disconnects
@@ -20,8 +20,8 @@
 +    }
 +    // MultiPaper end
 +
-     private void disconnect0(DisconnectionDetails disconnectionDetails) {
-+        if (this.shouldKick(disconnectionDetails.reason())) // MultiPaper
-         this.connection
-                 .send(
-                         new ClientboundDisconnectPacket(disconnectionDetails.reason()),
+     private void disconnect0(final DisconnectionDetails details) {
++        if (this.shouldKick(details.reason())) // MultiPaper
+         this.connection.send(new ClientboundDisconnectPacket(details.reason()), PacketSendListener.thenRun(() -> this.connection.disconnect(details)));
+         this.connection.setReadOnly();
+         this.connection.handleConnectionDisconnectOnNextTick = true; // Paper - Force kill connection ticking. Let this close the connection

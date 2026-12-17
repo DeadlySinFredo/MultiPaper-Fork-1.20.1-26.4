@@ -1,7 +1,6 @@
 package puregero.multipaper;
 
 import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -29,7 +28,7 @@ public class MultiPaperEntityInteractHandler {
         return null;
     }
 
-    public static boolean handleEntityInteract(ServerPlayer player, Entity entity, ServerboundInteractPacket packet) {
+    public static boolean handleEntityInteract(ServerPlayer player, Entity entity, net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ServerGamePacketListener> packet) {
         if (entity.isFake()) return false;
         ExternalServerConnection owner = getOwner(entity);
         if (owner != null) {

@@ -82,7 +82,7 @@ public class RaidUpdatePacket extends ExternalServerPacket {
                     level.getRaids().raidMap.put(id, raid);
 
                     if (!raid.isStopped()) {
-                        level.getRaids().chunkToRaidIdMap.put(ChunkPos.asLong(raid.getCenter()), id);
+                        level.getRaids().chunkToRaidIdMap.put(ChunkPos.pack(raid.getCenter()), id);
                     }
                 }
             } catch (IOException e) {

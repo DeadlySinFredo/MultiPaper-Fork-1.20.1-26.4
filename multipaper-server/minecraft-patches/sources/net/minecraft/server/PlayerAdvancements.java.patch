@@ -18,22 +18,26 @@
  
  public class PlayerAdvancements {
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -110,8 +_,12 @@
+@@ -112,10 +_,14 @@
      }
  
-     private void load(ServerAdvancementManager manager) {
+     private void load(final ServerAdvancementManager manager) {
 -        if (Files.isRegularFile(this.playerSavePath)) {
--            try (Reader bufferedReader = Files.newBufferedReader(this.playerSavePath, StandardCharsets.UTF_8)) {
+-            try (Reader reader = Files.newBufferedReader(this.playerSavePath, StandardCharsets.UTF_8)) {
+-                JsonElement json = StrictJsonParser.parse(reader);
+-                PlayerAdvancements.Data data = this.codec.parse(JsonOps.INSTANCE, json).getOrThrow(JsonParseException::new);
 +        // MultiPaper start
 +        String json = ExternalPlayer.loadedAdvancements.remove(player.getUUID());
 +        if (json == null) json = MultiPaper.readAdvancements(player.level().getServer().storageSource.levelDirectory.path().getFileName().toString(), player.getStringUUID());
 +        if ((json != null && !json.isEmpty()) || Files.isRegularFile(this.playerSavePath)) {
 +        // MultiPaper end
-+            try (Reader bufferedReader = new StringReader(json)) { // MultiPaper
-                 JsonElement jsonElement = StrictJsonParser.parse(bufferedReader);
-                 PlayerAdvancements.Data data = this.codec.parse(JsonOps.INSTANCE, jsonElement).getOrThrow(JsonParseException::new);
++            try (Reader reader = new StringReader(json)) { // MultiPaper
++                JsonElement jsonElement = StrictJsonParser.parse(reader);
++                PlayerAdvancements.Data data = this.codec.parse(JsonOps.INSTANCE, jsonElement).getOrThrow(JsonParseException::new);
                  this.applyFrom(manager, data);
-@@ -126,11 +_,27 @@
+             } catch (IOException | JsonIOException e) {
+                 LOGGER.error("Couldn't access player advancements in {}", this.playerSavePath, e);
+@@ -128,11 +_,27 @@
          this.registerListeners(manager);
      }
  
@@ -47,31 +51,31 @@
 +
      public void save() {
          if (org.spigotmc.SpigotConfig.disableAdvancementSaving) return; // Spigot
--        JsonElement jsonElement = this.codec.encodeStart(JsonOps.INSTANCE, this.asData()).getOrThrow();
-+        JsonElement jsonElement = generateJson();
+-        JsonElement json = this.codec.encodeStart(JsonOps.INSTANCE, this.asData()).getOrThrow();
++        JsonElement json = generateJson();
 +        // MultiPaper end
  
          try {
 +            // MultiPaper start
 +            if (true) {
-+                MultiPaper.writeAdvancements(player.level().getServer().storageSource.levelDirectory.path().getFileName().toString(), player.getStringUUID(), PlayerAdvancements.GSON.toJson(jsonElement));
++                MultiPaper.writeAdvancements(player.level().getServer().storageSource.levelDirectory.path().getFileName().toString(), player.getStringUUID(), PlayerAdvancements.GSON.toJson(json));
 +                return;
 +            }
 +            // MultiPaper end
 +
              FileUtil.createDirectoriesSafe(this.playerSavePath.getParent());
  
-             try (Writer bufferedWriter = Files.newBufferedWriter(this.playerSavePath, StandardCharsets.UTF_8)) {
-@@ -177,10 +_,11 @@
+             try (Writer outputWriter = Files.newBufferedWriter(this.playerSavePath, StandardCharsets.UTF_8)) {
+@@ -179,10 +_,11 @@
                  return false;
              }
              // Paper end - Add PlayerAdvancementCriterionGrantEvent
-+            AdvancementGrantProgressPacket.onAdvancementGrantProgress(this.player, advancement, criterionKey); // MultiPaper
-             this.unregisterListeners(advancement);
-             this.progressChanged.add(advancement);
-             flag = true;
--            if (!isDone && orStartProgress.isDone()) {
-+            if (!isDone && orStartProgress.isDone() && MultiPaper.isRealPlayer(player)) { // MultiPaper - only broadcast advancement message for our players
++            AdvancementGrantProgressPacket.onAdvancementGrantProgress(this.player, holder, criterion); // MultiPaper
+             this.unregisterListeners(holder);
+             this.progressChanged.add(holder);
+             result = true;
+-            if (!wasDone && progress.isDone()) {
++            if (!wasDone && progress.isDone() && MultiPaper.isRealPlayer(player)) { // MultiPaper - only broadcast advancement message for our players
                  // Paper start - Add Adventure message to PlayerAdvancementDoneEvent
-                 final net.kyori.adventure.text.Component message = advancement.value().display().flatMap(info -> {
+                 final net.kyori.adventure.text.Component message = holder.value().display().flatMap(info -> {
                      return java.util.Optional.ofNullable(

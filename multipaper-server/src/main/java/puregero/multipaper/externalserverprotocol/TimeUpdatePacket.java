@@ -23,7 +23,7 @@ public class TimeUpdatePacket extends ExternalServerPacket {
     public TimeUpdatePacket(Level level, boolean force) {
         this.world = level.getWorld().getName();
         this.gameTime = level.getGameTime();
-        this.dayTime = level.getDayTime();
+        this.dayTime = level.getDefaultClockTime(); // MultiPaper - 26.1 world clocks
         this.force = force;
     }
 
@@ -49,8 +49,8 @@ public class TimeUpdatePacket extends ExternalServerPacket {
             ServerLevel level = ((CraftWorld) bukkitWorld).getHandle();
             if (force || level.getGameTime() < gameTime - 20) {
                 // We're more than a second behind, update us
-                ((PrimaryLevelData) level.levelData).setGameTime(gameTime);
-                ((PrimaryLevelData) level.levelData).setDayTime(dayTime);
+                level.serverLevelData.setGameTime(gameTime); // MultiPaper - 26.1 per-level data
+                level.dimensionType().defaultClock().ifPresent(clock -> level.clockManager().setTotalTicks(clock, dayTime));
             }
         }
     }

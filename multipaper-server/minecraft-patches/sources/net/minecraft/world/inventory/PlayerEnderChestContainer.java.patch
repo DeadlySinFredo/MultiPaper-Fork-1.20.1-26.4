@@ -1,0 +1,21 @@
+--- a/net/minecraft/world/inventory/PlayerEnderChestContainer.java
++++ b/net/minecraft/world/inventory/PlayerEnderChestContainer.java
+@@ -31,6 +_,18 @@
+         // CraftBukkit end
+     }
+ 
++    // MultiPaper start - SimpleContainer has no listeners any more, so tell the ender chest handler here
++    public puregero.multipaper.@Nullable MultiPaperEnderChestHandler multiPaperHandler;
++
++    @Override
++    public void setChanged() {
++        super.setChanged();
++        if (this.multiPaperHandler != null) {
++            this.multiPaperHandler.containerChanged(this);
++        }
++    }
++    // MultiPaper end
++
+     // Purpur start - Barrels and enderchests 6 rows
+     @Override
+     public int getContainerSize() {

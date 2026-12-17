@@ -5,9 +5,9 @@
  
 +import io.papermc.paper.util.MCUtil; // MultiPaper
  import com.google.common.collect.Lists;
- import java.util.ArrayList;
- import net.minecraft.advancements.CriteriaTriggers;
-@@ -114,6 +_,7 @@
+ import com.mojang.logging.LogUtils;
+ import java.util.List;
+@@ -127,6 +_,7 @@
      public MerchantOffers getOffers() {
          if (this.level() instanceof ServerLevel serverLevel) {
              if (this.offers == null) {

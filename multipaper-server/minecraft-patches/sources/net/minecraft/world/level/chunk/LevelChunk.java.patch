@@ -25,7 +25,7 @@
 +import puregero.multipaper.*;
  
  public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemLevelChunk, ca.spottedleaf.moonrise.patches.starlight.chunk.StarlightChunk, ca.spottedleaf.moonrise.patches.getblock.GetBlockChunk { // Paper - rewrite chunk system // Paper - get block chunk optimisation
-     static final Logger LOGGER = LogUtils.getLogger();
+     private static final Logger LOGGER = LogUtils.getLogger();
 @@ -91,8 +_,10 @@
      private @Nullable Supplier<FullChunkStatus> fullStatus;
      private LevelChunk.@Nullable PostLoadProcessor postLoad;
@@ -57,27 +57,27 @@
      @Override
      public final void moonrise$setChunkHolder(final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder holder) {
          this.chunkAndHolder = holder;
-@@ -402,7 +_,7 @@
-                 boolean flag1 = (flags & Block.UPDATE_MOVE_BY_PISTON) != 0;
-                 boolean flag2 = (flags & Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS) == 0;
-                 if (flag && blockState.hasBlockEntity() && !state.shouldChangedStateKeepBlockEntity(blockState)) {
--                    if (!this.level.isClientSide() && flag2) {
-+                    if (!this.level.isClientSide() && flag2 && MultiPaperChunkHandler.blockUpdateChunk == null) { // MultiPaper - only call removal side effects when we're not updating a chunk
-                         BlockEntity blockEntity = this.level.getBlockEntity(pos);
-                         if (blockEntity != null) {
-                             blockEntity.preRemoveSideEffects(pos, blockState);
-@@ -414,6 +_,7 @@
+@@ -404,7 +_,7 @@
+         boolean movedByPiston = (flags & Block.UPDATE_MOVE_BY_PISTON) != 0;
+         boolean sideEffects = (flags & Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS) == 0;
+         if (blockChanged && oldState.hasBlockEntity() && !state.shouldChangedStateKeepBlockEntity(oldState)) {
+-            if (!this.level.isClientSide() && sideEffects) {
++            if (!this.level.isClientSide() && sideEffects && MultiPaperChunkHandler.blockUpdateChunk == null) { // MultiPaper - only call removal side effects when we're not updating a chunk
+                 BlockEntity blockEntity = this.level.getBlockEntity(pos);
+                 if (blockEntity != null) {
+                     blockEntity.preRemoveSideEffects(pos, oldState);
+@@ -416,6 +_,7 @@
  
-                 if ((flag || block instanceof BaseRailBlock)
-                     && this.level instanceof ServerLevel serverLevel
-+                    && MultiPaperChunkHandler.blockUpdateChunk == null // MultiPaper - only call removal side effects when we're not updating a chunk
-                     && ((flags & Block.UPDATE_NEIGHBORS) != 0 || flag1)) {
-                     blockState.affectNeighborsAfterRemoval(serverLevel, pos, flag1);
-                 }
-@@ -583,6 +_,12 @@
+         if ((blockChanged || newBlock instanceof BaseRailBlock)
+             && this.level instanceof ServerLevel serverLevel
++            && MultiPaperChunkHandler.blockUpdateChunk == null // MultiPaper - only call removal side effects when we're not updating a chunk
+             && ((flags & Block.UPDATE_NEIGHBORS) != 0 || movedByPiston)) {
+             oldState.affectNeighborsAfterRemoval(serverLevel, pos, movedByPiston);
+         }
+@@ -578,6 +_,12 @@
  
      @Override
-     public void removeBlockEntity(BlockPos pos) {
+     public void removeBlockEntity(final BlockPos pos) {
 +        // MultiPaper start - allow removing a block entity on unloaded block entities
 +        if (blockEntitiesToLoad != null) {
 +            blockEntitiesToLoad.removeIf(tag -> pos.equals(BlockEntity.getPosFromTag(this.chunkPos, (CompoundTag) tag)));
@@ -85,9 +85,9 @@
 +        // MultiPaper end
 +
          if (this.isInLevel()) {
-             BlockEntity blockEntity = this.blockEntities.remove(pos);
+             BlockEntity removeThis = this.blockEntities.remove(pos);
              // CraftBukkit start - SPIGOT-5561: Also remove from pending map
-@@ -636,11 +_,13 @@
+@@ -631,11 +_,13 @@
      // CraftBukkit start
      public void loadCallback() {
          if (this.loadedTicketLevel) { LOGGER.error("Double calling chunk load!", new Throwable()); } // Paper
@@ -101,7 +101,7 @@
          if (server != null) {
              /*
               * If it's a new world, the first few chunks are generated inside
-@@ -692,6 +_,7 @@
+@@ -687,6 +_,7 @@
  
      @Override
      public boolean isUnsaved() {
@@ -109,23 +109,20 @@
          // Paper start - rewrite chunk system
          final long gameTime = this.level.getGameTime();
          if (((ca.spottedleaf.moonrise.patches.chunk_system.ticks.ChunkSystemLevelChunkTicks)this.blockTicks).moonrise$isDirty(gameTime)
-@@ -751,8 +_,17 @@
+@@ -748,7 +_,16 @@
          }
      }
  
--    public void setLoaded(boolean loaded) {
--        this.loaded = loaded;
 +    // MultiPaper start - temporary debug logs for checking if a chunk can be loaded twice
 +    private boolean hasBeenLoadedBefore = false;
-+    public void setLoaded(boolean loadedToWorld) {
-+        if (loaded) {
+     public void setLoaded(final boolean loaded) {
++        if (this.loaded) {
 +            if (hasBeenLoadedBefore) {
-+                new Exception("Loading a chunk that's already been loaded " + level.getWorld().getName() + "," + chunkPos.x + "," + chunkPos.z).printStackTrace();
++                new Exception("Loading a chunk that's already been loaded " + level.getWorld().getName() + "," + chunkPos.x() + "," + chunkPos.z()).printStackTrace();
 +            }
 +            hasBeenLoadedBefore = true;
 +        }
 +    // MultiPaper end - temporary debug logs for checking if a chunk can be loaded twice
-+        this.loaded = loadedToWorld;
+         this.loaded = loaded;
      }
  
-     public Level getLevel() {
