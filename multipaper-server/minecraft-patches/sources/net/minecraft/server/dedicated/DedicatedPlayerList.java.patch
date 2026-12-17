@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/dedicated/DedicatedPlayerList.java
 +++ b/net/minecraft/server/dedicated/DedicatedPlayerList.java
-@@ -23,16 +_,19 @@
+@@ -21,16 +_,19 @@
      @Override
      public void loadAndSaveFiles() {
          // Paper end - fix converting txt to json file
@@ -23,22 +23,6 @@
 +        // }
 +        // MultiPaper end
 +
-     }
- 
-     @Override
-@@ -44,13 +_,13 @@
-     @Override
-     public void op(GameProfile profile) {
-         super.op(profile);
--        this.saveOps();
-+        // this.saveOps(); // MultiPaper - don't double save the op list
-     }
- 
-     @Override
-     public void deop(GameProfile profile) {
-         super.deop(profile);
--        this.saveOps();
-+        // this.saveOps(); // MultiPaper - don't double save the op list
      }
  
      @Override

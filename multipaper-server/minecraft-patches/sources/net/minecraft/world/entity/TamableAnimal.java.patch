@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/TamableAnimal.java
 +++ b/net/minecraft/world/entity/TamableAnimal.java
-@@ -303,6 +_,13 @@
+@@ -282,6 +_,13 @@
      }
  
      private boolean canTeleportTo(BlockPos pos) {

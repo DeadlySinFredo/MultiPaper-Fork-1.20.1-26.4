@@ -22,14 +22,14 @@ public class PlayerListNameUpdatePacket extends ExternalServerPacket {
 
     public PlayerListNameUpdatePacket(FriendlyByteBuf in) {
         uuid = in.readUUID();
-        listName = in.readBoolean() ? Component.Serializer.fromJson(in.readUtf(), net.minecraft.server.MinecraftServer.getServer().registryAccess()) : null; // null: default name
+        listName = in.readBoolean() ? net.minecraft.network.chat.ComponentSerialization.CODEC.parse(MinecraftServer.getServer().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), com.google.gson.JsonParser.parseString(in.readUtf())).getOrThrow(com.google.gson.JsonParseException::new) : null; // null: default name
     }
 
     @Override
     public void write(FriendlyByteBuf out) {
         out.writeUUID(uuid);
         out.writeBoolean(listName != null);
-        if (listName != null) out.writeUtf(Component.Serializer.toJson(listName, net.minecraft.server.MinecraftServer.getServer().registryAccess()));
+        if (listName != null) out.writeUtf(net.minecraft.network.chat.ComponentSerialization.CODEC.encodeStart(MinecraftServer.getServer().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), listName).getOrThrow(com.google.gson.JsonParseException::new).toString());
     }
 
     @Override
@@ -40,7 +40,7 @@ public class PlayerListNameUpdatePacket extends ExternalServerPacket {
             if (player != null) {
                 player.listName = listName;
 
-                for (ServerPlayer receiver : player.server.getPlayerList().players) {
+                for (ServerPlayer receiver : MinecraftServer.getServer().getPlayerList().players) {
                     if (MultiPaper.isRealPlayer(receiver) && receiver.getBukkitEntity().canSee(player.getBukkitEntity())) {
                         receiver.connection.send(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, player));
                     }

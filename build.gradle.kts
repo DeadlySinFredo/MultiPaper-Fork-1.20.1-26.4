@@ -1,7 +1,7 @@
 plugins {
     java
-    id("com.github.johnrengelman.shadow") version "8.1.1" apply false
-    id("io.papermc.paperweight.patcher") version "2.0.0-beta.14"
+    id("com.gradleup.shadow") version "9.0.0" apply false
+    id("io.papermc.paperweight.patcher") version "2.0.0-beta.19"
 }
 
 val paperMavenPublicUrl = "https://repo.papermc.io/repository/maven-public/"
@@ -49,7 +49,7 @@ allprojects {
 subprojects {
     tasks.withType<JavaCompile> {
         options.encoding = Charsets.UTF_8.name()
-        // The master and its protocol stay on Java 17: shadow 8.1.1 cannot read Java 21 class files.
+        // The master and its protocol stay on Java 17, as in the 1.20.x builds (shadow 8.1.1 could not read Java 21 class files).
         options.release = if (project.name.startsWith("multipaper-master")) 17 else 21
         options.isFork = true
         options.forkOptions.memoryMaximumSize = "4G"

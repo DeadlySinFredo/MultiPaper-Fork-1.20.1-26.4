@@ -1,8 +1,8 @@
 --- a/net/minecraft/server/commands/PardonCommand.java
 +++ b/net/minecraft/server/commands/PardonCommand.java
-@@ -2,15 +_,20 @@
+@@ -1,9 +_,12 @@
+ package net.minecraft.server.commands;
  
- import com.mojang.authlib.GameProfile;
  import com.mojang.brigadier.CommandDispatcher;
 +import com.mojang.brigadier.StringReader;
  import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -13,8 +13,9 @@
  import net.minecraft.commands.CommandSourceStack;
  import net.minecraft.commands.Commands;
  import net.minecraft.commands.SharedSuggestionProvider;
- import net.minecraft.commands.arguments.GameProfileArgument;
+@@ -11,6 +_,8 @@
  import net.minecraft.network.chat.Component;
+ import net.minecraft.server.players.NameAndId;
  import net.minecraft.server.players.UserBanList;
 +import net.minecraft.server.players.UserBanListEntry;
 +import puregero.multipaper.BanListGameProfileArgument;
@@ -23,10 +24,10 @@
      private static final SimpleCommandExceptionType ERROR_NOT_BANNED = new SimpleCommandExceptionType(Component.translatable("commands.pardon.failed"));
 @@ -20,7 +_,7 @@
              Commands.literal("pardon")
-                 .requires(source -> source.hasPermission(3))
+                 .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
                  .then(
 -                    Commands.argument("targets", GameProfileArgument.gameProfile())
 +                    Commands.argument("targets", new BanListGameProfileArgument()) // MultiPaper - also get gameprofiles from the ban list
                          .suggests(
-                             (context, builder) -> SharedSuggestionProvider.suggest(
-                                 context.getSource().getServer().getPlayerList().getBans().getUserList(), builder
+                             (commandContext, suggestionsBuilder) -> SharedSuggestionProvider.suggest(
+                                 commandContext.getSource().getServer().getPlayerList().getBans().getUserList(), suggestionsBuilder

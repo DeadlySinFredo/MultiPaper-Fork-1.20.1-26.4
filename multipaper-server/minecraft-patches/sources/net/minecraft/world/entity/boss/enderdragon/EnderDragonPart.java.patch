@@ -1,19 +1,19 @@
---- a/net/minecraft/world/entity/boss/EnderDragonPart.java
-+++ b/net/minecraft/world/entity/boss/EnderDragonPart.java
+--- a/net/minecraft/world/entity/boss/enderdragon/EnderDragonPart.java
++++ b/net/minecraft/world/entity/boss/enderdragon/EnderDragonPart.java
 @@ -1,5 +_,9 @@
- package net.minecraft.world.entity.boss;
+ package net.minecraft.world.entity.boss.enderdragon;
  
 +import java.nio.charset.StandardCharsets;
 +import java.security.MessageDigest;
 +import java.security.NoSuchAlgorithmException;
 +import java.util.UUID;
- import javax.annotation.Nullable;
- import net.minecraft.nbt.CompoundTag;
  import net.minecraft.network.protocol.Packet;
+ import net.minecraft.network.protocol.game.ClientGamePacketListener;
+ import net.minecraft.network.syncher.SynchedEntityData;
 @@ -13,19 +_,47 @@
- import net.minecraft.world.entity.Pose;
- import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
- import net.minecraft.world.item.ItemStack;
+ import net.minecraft.world.level.storage.ValueInput;
+ import net.minecraft.world.level.storage.ValueOutput;
+ import org.jspecify.annotations.Nullable;
 +import net.minecraft.util.Mth; // MultiPaper
  
  public class EnderDragonPart extends Entity {

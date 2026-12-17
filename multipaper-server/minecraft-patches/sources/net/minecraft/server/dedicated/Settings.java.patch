@@ -10,6 +10,6 @@
 +        }
 +        // MultiPaper end
 +
-         if ((this.options != null) && (this.options.has(name))) {
+         if (this.options != null && this.options.has(name)) {
              return String.valueOf(this.options.valueOf(name));
          }

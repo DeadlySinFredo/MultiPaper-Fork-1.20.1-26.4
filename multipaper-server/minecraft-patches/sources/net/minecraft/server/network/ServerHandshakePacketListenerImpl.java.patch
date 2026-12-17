@@ -7,9 +7,9 @@
 +import puregero.multipaper.ExternalServerConnection;
 +import puregero.multipaper.MultiPaper;
  
- // CraftBukkit start
- import java.net.InetAddress;
-@@ -40,6 +_,17 @@
+ public class ServerHandshakePacketListenerImpl implements ServerHandshakePacketListener {
+     private static final Component IGNORE_STATUS_REASON = Component.translatable("disconnect.ignoring_status_request");
+@@ -35,6 +_,17 @@
  
      @Override
      public void handleIntention(ClientIntentionPacket packet) {
@@ -27,7 +27,7 @@
          this.connection.hostname = packet.hostName() + ":" + packet.port(); // CraftBukkit  - set hostname
          switch (packet.intention()) {
              case LOGIN:
-@@ -156,12 +_,13 @@
+@@ -153,12 +_,13 @@
              String[] split = packet.hostName().split("\00");
              if (!handledByEvent && proxyLogicEnabled) { // Paper
                  // if (org.spigotmc.SpigotConfig.bungee) { // Paper - comment out, we check above!

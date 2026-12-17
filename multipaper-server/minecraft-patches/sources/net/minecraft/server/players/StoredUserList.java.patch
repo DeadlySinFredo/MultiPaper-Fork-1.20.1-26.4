@@ -1,14 +1,14 @@
 --- a/net/minecraft/server/players/StoredUserList.java
 +++ b/net/minecraft/server/players/StoredUserList.java
-@@ -21,6 +_,7 @@
- import net.minecraft.Util;
- import net.minecraft.util.GsonHelper;
+@@ -23,6 +_,7 @@
+ import net.minecraft.util.Util;
+ import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
 +import puregero.multipaper.MultiPaper;
  
  public abstract class StoredUserList<K, V extends StoredUserEntry<K>> {
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -101,16 +_,21 @@
+@@ -127,16 +_,21 @@
          JsonArray jsonArray = new JsonArray();
          this.map.values().stream().map(storedEntry -> Util.make(new JsonObject(), storedEntry::serialize)).forEach(jsonArray::add);
  

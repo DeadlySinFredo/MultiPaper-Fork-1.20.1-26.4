@@ -1,30 +1,31 @@
 --- a/net/minecraft/world/level/block/entity/BlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BlockEntity.java
-@@ -20,13 +_,14 @@
+@@ -20,6 +_,7 @@
+ import net.minecraft.network.chat.ComponentSerialization;
  import net.minecraft.network.protocol.Packet;
  import net.minecraft.network.protocol.game.ClientGamePacketListener;
- import net.minecraft.resources.ResourceLocation;
-+import net.minecraft.server.level.ServerLevel;
- import net.minecraft.world.item.ItemStack;
- import net.minecraft.world.level.Level;
- import net.minecraft.world.level.block.state.BlockState;
++import net.minecraft.resources.Identifier;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.util.ProblemReporter;
+ import net.minecraft.util.debug.DebugValueSource;
+@@ -37,7 +_,7 @@
  import org.slf4j.Logger;
  
- public abstract class BlockEntity {
+ public abstract class BlockEntity implements DebugValueSource {
 -    static boolean ignoreBlockEntityUpdates; // Paper - Perf: Optimize Hoppers
 +    public static boolean ignoreBlockEntityUpdates; // Paper - Perf: Optimize Hoppers // MultiPaper - set public
      // CraftBukkit start - data containers
      private static final org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry DATA_TYPE_REGISTRY = new org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry();
-     public org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer persistentDataContainer;
-@@ -39,6 +_,7 @@
+     public final org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer persistentDataContainer;
+@@ -50,6 +_,7 @@
      protected boolean remove;
      private BlockState blockState;
      private DataComponentMap components = DataComponentMap.EMPTY;
-+    public final ResourceLocation minecraftKey; // MultiPaper
++    public final Identifier minecraftKey; // MultiPaper
  
      public BlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
          this.type = type;
-@@ -46,6 +_,7 @@
+@@ -57,6 +_,7 @@
          this.validateBlockState(blockState);
          this.blockState = blockState;
          this.persistentDataContainer = new org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer(DATA_TYPE_REGISTRY); // Paper - always init
@@ -32,7 +33,7 @@
      }
  
      private void validateBlockState(BlockState state) {
-@@ -220,6 +_,7 @@
+@@ -242,6 +_,7 @@
      }
  
      protected static void setChanged(Level level, BlockPos pos, BlockState state) {

@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/Leashable.java
 +++ b/net/minecraft/world/entity/Leashable.java
-@@ -140,7 +_,7 @@
+@@ -128,7 +_,7 @@
              entity.setLeashData(null);
              entity.onLeashRemoved();
              if (entity.level() instanceof ServerLevel serverLevel) {
@@ -9,7 +9,7 @@
                      entity.forceDrops = true; // CraftBukkit
                      entity.spawnAtLocation(serverLevel, Items.LEAD);
                      entity.forceDrops = false; // CraftBukkit
-@@ -152,6 +_,15 @@
+@@ -142,6 +_,15 @@
              }
          }
      }

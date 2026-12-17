@@ -29,7 +29,7 @@ public class MultiPaperEnderChestHandler implements ContainerListener {
             sentItems = new ItemStack[container.getContainerSize()];
         }
 
-        if (isScheduled == null && broadcastChanges && player.server.getPlayerList().getPlayer(player.getUUID()) == player) {
+        if (isScheduled == null && broadcastChanges && net.minecraft.server.MinecraftServer.getServer().getPlayerList().getPlayer(player.getUUID()) == player) {
             // Wait till they join to broadcast changes
             isScheduled = ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
                 isScheduled = null;

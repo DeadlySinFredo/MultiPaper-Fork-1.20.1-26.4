@@ -1,16 +1,16 @@
 --- a/net/minecraft/server/PlayerAdvancements.java
 +++ b/net/minecraft/server/PlayerAdvancements.java
-@@ -12,6 +_,7 @@
- import com.mojang.serialization.Codec;
+@@ -11,6 +_,7 @@
  import com.mojang.serialization.JsonOps;
  import java.io.IOException;
+ import java.io.Reader;
 +import java.io.StringReader;
  import java.io.Writer;
  import java.nio.charset.StandardCharsets;
  import java.nio.file.Files;
 @@ -44,6 +_,9 @@
- import net.minecraft.util.datafix.DataFixTypes;
- import net.minecraft.world.level.GameRules;
+ import net.minecraft.world.level.gamerules.GameRules;
+ import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
 +import puregero.multipaper.ExternalPlayer;
 +import puregero.multipaper.MultiPaper;
@@ -18,22 +18,22 @@
  
  public class PlayerAdvancements {
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -111,8 +_,12 @@
+@@ -110,8 +_,12 @@
      }
  
      private void load(ServerAdvancementManager manager) {
 -        if (Files.isRegularFile(this.playerSavePath)) {
--            try (JsonReader jsonReader = new JsonReader(Files.newBufferedReader(this.playerSavePath, StandardCharsets.UTF_8))) {
+-            try (Reader bufferedReader = Files.newBufferedReader(this.playerSavePath, StandardCharsets.UTF_8)) {
 +        // MultiPaper start
 +        String json = ExternalPlayer.loadedAdvancements.remove(player.getUUID());
-+        if (json == null) json = MultiPaper.readAdvancements(player.server.storageSource.levelDirectory.path().getFileName().toString(), player.getStringUUID());
++        if (json == null) json = MultiPaper.readAdvancements(player.level().getServer().storageSource.levelDirectory.path().getFileName().toString(), player.getStringUUID());
 +        if ((json != null && !json.isEmpty()) || Files.isRegularFile(this.playerSavePath)) {
 +        // MultiPaper end
-+            try (JsonReader jsonReader = new JsonReader(new StringReader(json))) { // MultiPaper
-                 jsonReader.setLenient(false);
-                 JsonElement jsonElement = Streams.parse(jsonReader);
++            try (Reader bufferedReader = new StringReader(json)) { // MultiPaper
+                 JsonElement jsonElement = StrictJsonParser.parse(bufferedReader);
                  PlayerAdvancements.Data data = this.codec.parse(JsonOps.INSTANCE, jsonElement).getOrThrow(JsonParseException::new);
-@@ -128,11 +_,27 @@
+                 this.applyFrom(manager, data);
+@@ -126,11 +_,27 @@
          this.registerListeners(manager);
      }
  
@@ -54,7 +54,7 @@
          try {
 +            // MultiPaper start
 +            if (true) {
-+                MultiPaper.writeAdvancements(player.server.storageSource.levelDirectory.path().getFileName().toString(), player.getStringUUID(), PlayerAdvancements.GSON.toJson(jsonElement));
++                MultiPaper.writeAdvancements(player.level().getServer().storageSource.levelDirectory.path().getFileName().toString(), player.getStringUUID(), PlayerAdvancements.GSON.toJson(jsonElement));
 +                return;
 +            }
 +            // MultiPaper end
@@ -62,7 +62,7 @@
              FileUtil.createDirectoriesSafe(this.playerSavePath.getParent());
  
              try (Writer bufferedWriter = Files.newBufferedWriter(this.playerSavePath, StandardCharsets.UTF_8)) {
-@@ -179,10 +_,11 @@
+@@ -177,10 +_,11 @@
                  return false;
              }
              // Paper end - Add PlayerAdvancementCriterionGrantEvent

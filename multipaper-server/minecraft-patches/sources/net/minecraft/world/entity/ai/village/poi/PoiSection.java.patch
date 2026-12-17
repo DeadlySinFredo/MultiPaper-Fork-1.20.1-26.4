@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/ai/village/poi/PoiSection.java
 +++ b/net/minecraft/world/entity/ai/village/poi/PoiSection.java
-@@ -128,7 +_,7 @@
+@@ -134,7 +_,7 @@
          return this.getPoiRecord(pos).map(PoiRecord::getPoiType);
      }
  

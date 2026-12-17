@@ -1,10 +1,11 @@
 --- a/net/minecraft/world/ticks/LevelTicks.java
 +++ b/net/minecraft/world/ticks/LevelTicks.java
-@@ -23,10 +_,12 @@
+@@ -22,11 +_,13 @@
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.SectionPos;
  import net.minecraft.core.Vec3i;
 +import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.util.Util;
  import net.minecraft.util.profiling.Profiler;
  import net.minecraft.util.profiling.ProfilerFiller;
  import net.minecraft.world.level.ChunkPos;

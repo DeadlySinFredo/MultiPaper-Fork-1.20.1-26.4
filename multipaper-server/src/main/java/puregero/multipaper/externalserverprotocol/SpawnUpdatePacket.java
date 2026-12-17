@@ -16,17 +16,21 @@ public class SpawnUpdatePacket extends ExternalServerPacket {
     private final String world;
     private final BlockPos pos;
     private final float angle;
+    private final float pitch;
 
     public SpawnUpdatePacket(ServerLevel level) {
         this.world = level.getWorld().getName();
-        this.pos = level.levelData.getSpawnPos();
-        this.angle = level.levelData.getSpawnAngle();
+        net.minecraft.world.level.storage.LevelData.RespawnData respawnData = level.getRespawnData();
+        this.pos = respawnData.pos();
+        this.angle = respawnData.yaw();
+        this.pitch = respawnData.pitch();
     }
 
     public SpawnUpdatePacket(FriendlyByteBuf in) {
         world = in.readUtf();
         pos = BlockPos.of(in.readLong());
         angle = in.readFloat();
+        pitch = in.readFloat();
     }
 
     @Override
@@ -34,6 +38,7 @@ public class SpawnUpdatePacket extends ExternalServerPacket {
         out.writeUtf(world);
         out.writeLong(pos.asLong());
         out.writeFloat(angle);
+        out.writeFloat(pitch);
     }
 
     @Override
@@ -42,7 +47,7 @@ public class SpawnUpdatePacket extends ExternalServerPacket {
             World bukkitWorld = Bukkit.getWorld(world);
             if (bukkitWorld instanceof CraftWorld craftWorld) {
                 updatingSpawn = true;
-                craftWorld.getHandle().setDefaultSpawnPos(pos, angle);
+                craftWorld.getHandle().setRespawnData(net.minecraft.world.level.storage.LevelData.RespawnData.of(craftWorld.getHandle().dimension(), pos, angle, pitch));
                 updatingSpawn = false;
             }
         });

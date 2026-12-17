@@ -1,15 +1,15 @@
 --- a/net/minecraft/world/entity/ai/village/poi/PoiManager.java
 +++ b/net/minecraft/world/entity/ai/village/poi/PoiManager.java
-@@ -37,6 +_,8 @@
- import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
+@@ -39,6 +_,8 @@
  import net.minecraft.world.level.chunk.storage.SectionStorage;
  import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
+ import org.jspecify.annotations.Nullable;
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.externalserverprotocol.SetPoiPacket;
  
  public class PoiManager extends SectionStorage<PoiSection, PoiSection.Packed> implements ca.spottedleaf.moonrise.patches.chunk_system.level.poi.ChunkSystemPoiManager { // Paper - rewrite chunk system
      public static final int MAX_VILLAGE_DISTANCE = 6;
-@@ -101,7 +_,7 @@
+@@ -103,7 +_,7 @@
      }
  
      @Override
@@ -18,11 +18,14 @@
          final int chunkX = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionX(pos);
          final int chunkY = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionY(pos);
          final int chunkZ = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionZ(pos);
-@@ -194,10 +_,12 @@
+@@ -195,11 +_,14 @@
+     }
  
-     public void add(BlockPos pos, Holder<PoiType> type) {
-         this.getOrCreate(SectionPos.asLong(pos)).add(pos, type);
+     public @Nullable PoiRecord add(BlockPos pos, Holder<PoiType> type) {
+-        return this.getOrCreate(SectionPos.asLong(pos)).add(pos, type);
++        PoiRecord poiRecord = this.getOrCreate(SectionPos.asLong(pos)).add(pos, type);
 +        SetPoiPacket.broadcastUpdate(world, pos); // MultiPaper
++        return poiRecord;
      }
  
      public void remove(BlockPos pos) {
@@ -31,7 +34,7 @@
      }
  
      public long getCountInRange(Predicate<Holder<PoiType>> typePredicate, BlockPos pos, int distance, PoiManager.Occupancy status) {
-@@ -297,6 +_,7 @@
+@@ -299,6 +_,7 @@
              // Paper end - re-route to faster logic
              .map(poiRecord -> {
                  poiRecord.acquireTicket();
@@ -39,7 +42,7 @@
                  return poiRecord.getPos();
              });
      }
-@@ -327,9 +_,11 @@
+@@ -329,9 +_,11 @@
      }
  
      public boolean release(BlockPos pos) {
@@ -52,7 +55,7 @@
      }
  
      public boolean exists(BlockPos pos, Predicate<Holder<PoiType>> typePredicate) {
-@@ -369,6 +_,7 @@
+@@ -370,6 +_,7 @@
  
      @Override
      public void setDirty(long sectionPos) { // Paper - public

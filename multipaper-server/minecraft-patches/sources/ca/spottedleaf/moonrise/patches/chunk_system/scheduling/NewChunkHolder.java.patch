@@ -33,7 +33,7 @@
      // load/unload state
  
      // chunk data state
-@@ -158,6 +_,7 @@
+@@ -160,6 +_,7 @@
              if (result != null) {
                  this.entityDataLoadTaskWaiters = null;
                  this.pendingEntityChunk = result.left() == null ? EMPTY_ENTITY_CHUNK : result.left();
@@ -41,7 +41,7 @@
                  if (result.right() != null) {
                      LOGGER.error("Unhandled entity data load exception, data data will be lost: ", result.right());
                  }
-@@ -449,6 +_,24 @@
+@@ -451,6 +_,24 @@
  
      private ChunkAccess currentChunk;
  
@@ -66,7 +66,7 @@
      // generation status state
  
      /**
-@@ -696,6 +_,12 @@
+@@ -698,6 +_,12 @@
  
      // must hold scheduling lock
      // returns string reason for why chunk should remain loaded, null otherwise
@@ -79,8 +79,8 @@
      public final String isSafeToUnload() {
          // is ticket level below threshold?
          if (this.oldTicketLevel <= ChunkHolderManager.MAX_TICKET_LEVEL) {
-@@ -888,13 +_,14 @@
-         }
+@@ -866,13 +_,14 @@
+         return this.unloadState = (chunk != null || entityChunk != null || poiChunk != null) ? new UnloadState(this, chunk, entityChunk, poiChunk) : null;
      }
  
 -    void unloadStage2(final UnloadState state) {
@@ -96,29 +96,29 @@
  
          // unload chunk data
          if (chunk != null) {
-@@ -912,10 +_,13 @@
-             if (chunk instanceof LevelChunk levelChunk) {
-                 this.world.unload(levelChunk);
+@@ -891,11 +_,13 @@
              }
-+
+ 
+             this.asyncCompleteUnloadTask(MoonriseRegionFileIO.RegionFileType.CHUNK_DATA, chunkWrite[0]);
 +            MultiPaperChunkHandler.onChunkUnload(this, chunk, entityChunk); // MultiPaper
          }
  
          // unload entity data
          if (entityChunk != null) {
+             final Completable<CompoundTag>[] entityWrite = new Completable[1];
 +            if (!doNotSaveChunk) // MultiPaper - add option to not save chunk
-             this.saveEntities(entityChunk, true);
-             // yes this is a hack to pass the compound tag through...
-             final CompoundTag lastEntityUnload = this.lastEntityUnload;
-@@ -935,6 +_,7 @@
+             this.saveEntities(entityChunk, true, entityWrite);
+ 
+             if (entityChunk.unload()) {
+@@ -912,6 +_,7 @@
              // we need to delay the callback until after determining transience, otherwise a potential loader could
              // set entityChunk before we do
-             this.entityDataUnload.completable().complete(lastEntityUnload);
+             this.asyncCompleteUnloadTask(MoonriseRegionFileIO.RegionFileType.ENTITY_DATA, entityWrite[0]);
 +            MultiPaperEntitiesHandler.onEntitiesUnload(this); // MultiPaper
          }
  
          // unload poi data
-@@ -1191,6 +_,7 @@
+@@ -1169,6 +_,7 @@
                  for (int dx = -NEIGHBOUR_RADIUS; dx <= NEIGHBOUR_RADIUS; ++dx) {
                      final NewChunkHolder holder = (dx | dz) == 0 ? this : this.scheduler.chunkHolderManager.getChunkHolder(dx + this.chunkX, dz + this.chunkZ);
                      if (loaded) {
@@ -126,7 +126,7 @@
                          if (holder.setNeighbourFullLoaded(-dx, -dz)) {
                              changedFullStatus.add(holder);
                          }
-@@ -1497,6 +_,7 @@
+@@ -1464,6 +_,7 @@
          final ChunkCompletion completion = new ChunkCompletion(newChunk, newStatus);
          CHUNK_COMPLETION_ARRAY_HANDLE.setVolatile(this.chunkCompletions, newStatus.getIndex(), completion);
          this.lastChunkCompletion = completion;
@@ -134,16 +134,16 @@
  
          final ChunkStatus requestedGenStatus = this.requestedGenStatus;
  
-@@ -1575,6 +_,8 @@
+@@ -1542,6 +_,8 @@
  
              this.scheduleNeighbours(needsScheduling, scheduleList);
          }
 +
-+        if (onCurrentChunkLoaded != null) onCurrentChunkLoaded.completeAsync(() -> currentChunk, world.getServer()::scheduleOnMain); // MultiPaper - listen for loading of the current chunk
++        if (onCurrentChunkLoaded != null) onCurrentChunkLoaded.completeAsync(() -> currentChunk, world.getChunkSource().mainThreadProcessor::scheduleOnMain); // MultiPaper - listen for loading of the current chunk; the chunk executor also runs while the main thread waits in syncLoad, so another server's request cannot stall behind it
      }
  
      private void scheduleNeighbours(final List<NewChunkHolder> needsScheduling, final List<ChunkProgressionTask> scheduleList) {
-@@ -1747,6 +_,8 @@
+@@ -1708,6 +_,8 @@
              return false;
          }
          try {
@@ -152,27 +152,47 @@
              final SerializableChunkData chunkData = SerializableChunkData.copyOf(this.world, chunk);
              PlatformHooks.get().chunkSyncSave(this.world, chunk, chunkData);
  
-@@ -1796,7 +_,7 @@
+@@ -1766,29 +_,16 @@
+                     // we have no entities to add to the existing chunk
                      return false;
                  }
-                 try {
--                    mergeFrom = MoonriseRegionFileIO.loadData(this.world, this.chunkX, this.chunkZ, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA, Priority.BLOCKING);
-+                    mergeFrom = new CompoundTag(); // mergeFrom = MoonriseRegionFileIO.loadData(this.world, this.chunkX, this.chunkZ, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA, Priority.BLOCKING); // MultiPaper - Process transient entity chunks on the master
-                 } catch (final Exception ex) {
-                     LOGGER.error("Cannot merge transient entities for chunk (" + this.chunkX + "," + this.chunkZ + ") in world '" + WorldUtil.getWorldName(this.world) + "', data on disk will be replaced", ex);
+-                final Completable<CompoundTag> mergeFrom = MoonriseRegionFileIO.loadDataAsync(
+-                    this.world, this.chunkX, this.chunkZ, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA, false, Priority.NORMAL
+-                );
+-
+-                final Completable<CompoundTag> toWrite = mergeFrom.handle((final CompoundTag onDisk, final Throwable thr) -> {
+-                    if (thr != null) {
+-                        LOGGER.error("Cannot merge transient entities for chunk (" + NewChunkHolder.this.chunkX + "," + NewChunkHolder.this.chunkZ + ") in world '" + WorldUtil.getWorldName(NewChunkHolder.this.world) + "', data on disk will be replaced", thr);
+-                        return save;
+-                    } else {
+-                        ChunkEntitySlices.copyEntities(onDisk, save);
+-                        return save;
+-                    }
+-                });
+-
+-                MoonriseRegionFileIO.scheduleSave(
+-                    this.world, this.chunkX, this.chunkZ, toWrite, null, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA, Priority.NORMAL
+-                );
++                // MultiPaper start - Process transient entity chunks on the master, do not merge with the data on disk
++                save.putBoolean("multipaper.transient", true);
++                MultiPaperEntitiesHandler.willWriteEntities(this);
++                MoonriseRegionFileIO.scheduleSave(this.world, this.chunkX, this.chunkZ, save, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA);
+                 this.lastEntitySaveNull = false;
+                 if (entitySave != null) {
+-                    entitySave[0] = toWrite;
++                    entitySave[0] = Completable.completed(save);
                  }
-@@ -1809,12 +_,14 @@
-                     return false;
-                 } else {
-                     ChunkEntitySlices.copyEntities(mergeFrom, save);
-+                    save.putBoolean("multipaper.transient", true); // MultiPaper - Process transient entity chunks on the master
-                 }
+-
+                 return true;
++                // MultiPaper end
              }
-             if (save == null && this.lastEntitySaveNull) {
+ 
+             final CompoundTag save = entities.save();
+@@ -1796,6 +_,7 @@
                  return false;
              }
  
 +            MultiPaperEntitiesHandler.willWriteEntities(this); // MultiPaper
              MoonriseRegionFileIO.scheduleSave(this.world, this.chunkX, this.chunkZ, save, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA);
              this.lastEntitySaveNull = save == null;
-             if (unloading) {
+             if (entitySave != null) {

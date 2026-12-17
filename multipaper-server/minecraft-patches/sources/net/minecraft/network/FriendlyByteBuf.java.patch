@@ -8,10 +8,10 @@
      public FriendlyByteBuf(ByteBuf source) {
          this.adventure$locale = PacketEncoder.ADVENTURE_LOCALE.get(); // Paper - track player's locale for server-side translations
          this.source = source;
-@@ -545,7 +_,13 @@
+@@ -569,7 +_,13 @@
+     }
  
-     @Nullable
-     public CompoundTag readNbt() {
+     public @Nullable CompoundTag readNbt() {
 -        return readNbt(this);
 +        // MultiPaper start - configurable max nbt size
 +        Tag nbtbase = this.readNbt(NbtAccounter.create(maxNbtSize));
@@ -22,4 +22,4 @@
 +        // MultiPaper end
      }
  
-     @Nullable
+     public static @Nullable CompoundTag readNbt(ByteBuf buffer) {

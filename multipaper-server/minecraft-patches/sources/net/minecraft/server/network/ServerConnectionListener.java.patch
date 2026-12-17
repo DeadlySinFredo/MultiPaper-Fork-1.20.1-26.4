@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/network/ServerConnectionListener.java
 +++ b/net/minecraft/server/network/ServerConnectionListener.java
-@@ -65,7 +_,7 @@
+@@ -49,7 +_,7 @@
      }
  
      // Paper start - prevent blocking on adding a new connection while the server is ticking
@@ -9,9 +9,9 @@
      private static final boolean disableFlushConsolidation = Boolean.getBoolean("Paper.disableFlushConsolidate"); // Paper - Optimize network
  
      private final void addPending() {
-@@ -178,7 +_,7 @@
+@@ -145,7 +_,7 @@
                          )
-                         .group(eventLoopGroup)
+                         .group(eventLoopGroupHolder.eventLoopGroup())
                          .localAddress(address) // Paper - Unix domain socket support
 -                        .option(ChannelOption.AUTO_READ, false) // CraftBukkit
 +                        .option(ChannelOption.AUTO_READ, true) // CraftBukkit // MultiPaper - set auto read to true

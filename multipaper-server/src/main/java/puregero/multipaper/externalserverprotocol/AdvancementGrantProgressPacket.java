@@ -2,7 +2,7 @@ package puregero.multipaper.externalserverprotocol;
 
 import net.minecraft.advancements.Advancement;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import puregero.multipaper.ExternalServerConnection;
@@ -43,7 +43,7 @@ public class AdvancementGrantProgressPacket extends ExternalServerPacket {
             updatingAdvancements = true;
             ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) {
-                player.getAdvancements().award(player.getServer().getAdvancements().get(ResourceLocation.parse(advancement)), criterion);
+                player.getAdvancements().award(MinecraftServer.getServer().getAdvancements().get(Identifier.parse(advancement)), criterion);
             }
             updatingAdvancements = false;
         });

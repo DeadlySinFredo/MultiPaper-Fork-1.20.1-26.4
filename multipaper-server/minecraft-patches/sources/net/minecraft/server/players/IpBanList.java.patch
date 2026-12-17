@@ -9,23 +9,21 @@
 +
  import java.io.File;
  import java.net.SocketAddress;
- import javax.annotation.Nullable;
-@@ -42,4 +_,18 @@
+ import net.minecraft.server.notifications.NotificationService;
+@@ -50,6 +_,8 @@
+                 this.notificationService.ipBanned(entry);
+             }
  
-         return string;
-     }
++            BanIpPacket.broadcast(entry.getUser(), entry.created, entry.expires, entry.reason, entry.source); // MultiPaper
 +
-+    // MultiPaper start
-+    @Override
-+    public void add(IpBanListEntry entry) {
-+        super.add(entry);
-+        BanIpPacket.broadcast(entry.getUser(), entry.created, entry.expires, entry.reason, entry.source);
-+    }
-+
-+    @Override
-+    public void remove(String key) {
-+        super.remove(key);
-+        PardonIpPacket.broadcast(key);
-+    }
-+    // MultiPaper end
- }
+             return true;
+         } else {
+             return false;
+@@ -60,6 +_,7 @@
+     public boolean remove(String user) {
+         if (super.remove(user)) {
+             this.notificationService.ipUnbanned(user);
++            PardonIpPacket.broadcast(user); // MultiPaper
+             return true;
+         } else {
+             return false;

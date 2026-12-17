@@ -1,14 +1,14 @@
 --- a/purpur-server/build.gradle.kts
 +++ b/purpur-server/build.gradle.kts
-@@ -22,6 +_,7 @@
-     // gitFilePatches = true
+@@ -25,6 +_,7 @@
  
+     // Purpur start - Rebrand
      val purpur = forks.register("purpur") {
 +        rootDirectory = upstreamsDirectory().map { it.dir("purpur") }
          upstream.patchDir("paperServer") {
              upstreamPath = "paper-server"
              excludes = setOf("src/minecraft", "patches", "build.gradle.kts")
-@@ -29,7 +_,22 @@
+@@ -32,7 +_,22 @@
              outputDir = rootDirectory.dir("paper-server")
          }
      }
@@ -29,10 +29,10 @@
 +        }
 +    }
 +    activeFork = multipaper // MultiPaper
+     // Purpur end - Rebrand
  
      spigot {
-         buildDataRef = "3edaf46ec1eed4115ce1b18d2846cded42577e42"
-@@ -115,10 +_,14 @@
+@@ -122,10 +_,14 @@
      main {
          java { srcDir("../paper-server/src/main/java") }
          resources { srcDir("../paper-server/src/main/resources") }
@@ -46,22 +46,22 @@
 +        resources { srcDir("../purpur-server/src/test/resources") } // MultiPaper
      }
  }
- 
-@@ -142,7 +_,10 @@
+ val log4jPlugins = sourceSets.create("log4jPlugins") {
+@@ -154,7 +_,10 @@
  }
  
  dependencies {
--    implementation(project(":purpur-api"))
+-    implementation(project(":purpur-api")) // Purpur
 +    implementation(project(":multipaper-api")) // MultiPaper
 +    implementation(project(":multipaper-mastermessagingprotocol")) // MultiPaper
 +    implementation("com.github.luben:zstd-jni:1.5.2-2") // MultiPaper
-+    implementation("io.methvin:directory-watcher:0.15.0") // MultiPaper
-     implementation("ca.spottedleaf:concurrentutil:0.0.3")
++    implementation("io.methvin:directory-watcher:0.15.0") // MultiPaper // Purpur
+     implementation("ca.spottedleaf:concurrentutil:0.0.8")
      implementation("org.jline:jline-terminal-ffm:3.27.1") // use ffm on java 22+
      implementation("org.jline:jline-terminal-jni:3.27.1") // fall back to jni on java 21
-@@ -211,19 +_,19 @@
+@@ -224,19 +_,19 @@
          val build = System.getenv("BUILD_NUMBER") ?: null
-         val buildTime = if (build != null) Instant.now() else Instant.EPOCH
+         val buildTime = if (build != null) Instant.now() else Instant.EPOCH // Purpur
          val gitHash = git.exec(providers, "rev-parse", "--short=7", "HEAD").get().trim()
 -        val implementationVersion = "$mcVersion-${build ?: "DEV"}-$gitHash"
 +        val implementationVersion = "MultiPaper-$mcVersion-${build ?: "DEV"}-$gitHash"

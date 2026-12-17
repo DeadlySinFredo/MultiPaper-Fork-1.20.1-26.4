@@ -2,7 +2,6 @@ package puregero.multipaper.externalserverprotocol;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -63,20 +62,20 @@ public class PlayerInventoryUpdatePacket extends ExternalServerPacket {
                 return;
             }
 
-            ListTag items = tag.getList("items", Tag.TAG_COMPOUND);
+            ListTag items = tag.getListOrEmpty("items");
             items.forEach(i -> {
                 CompoundTag item = (CompoundTag) i;
                 ItemStack itemStack = MultiPaper.loadItem(item);
 
                 ItemStack replacingItem = null;
                 if (item.contains("Replacing")) {
-                    replacingItem = MultiPaper.loadItem(item.getCompound("Replacing"));
+                    replacingItem = MultiPaper.loadItem(item.getCompoundOrEmpty("Replacing"));
                 }
 
-                MultiPaperInventoryHandler.updateInventory(player, component, item.getInt("Slot"), replacingItem, itemStack);
+                MultiPaperInventoryHandler.updateInventory(player, component, item.getIntOr("Slot", 0), replacingItem, itemStack);
             });
 
-            player.detectEquipmentUpdatesPublic();
+            player.detectEquipmentUpdates();
         });
     }
 }

@@ -37,8 +37,8 @@ public class MultiPaperVersionFetcher implements VersionFetcher {
 
     @Nonnull
     @Override
-    public Component getVersionMessage(@Nonnull String serverVersion) {
-        String[] parts = serverVersion.split("[-\\s]");
+    public Component getVersionMessage() {
+        String[] parts = org.bukkit.Bukkit.getVersion().split("[-\\s]");
         final Component updateMessage = getUpdateStatusMessage("PureGero/MultiPaper", GITHUB_BRANCH_NAME, parts[2]);
         final Component history = getHistory();
 

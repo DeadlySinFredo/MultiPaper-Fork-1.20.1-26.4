@@ -1,14 +1,14 @@
---- a/net/minecraft/world/entity/projectile/ThrownTrident.java
-+++ b/net/minecraft/world/entity/projectile/ThrownTrident.java
-@@ -22,6 +_,7 @@
- import net.minecraft.world.phys.BlockHitResult;
+--- a/net/minecraft/world/entity/projectile/arrow/ThrownTrident.java
++++ b/net/minecraft/world/entity/projectile/arrow/ThrownTrident.java
+@@ -26,6 +_,7 @@
  import net.minecraft.world.phys.EntityHitResult;
  import net.minecraft.world.phys.Vec3;
+ import org.jspecify.annotations.Nullable;
 +import puregero.multipaper.MultiPaper;
  
  public class ThrownTrident extends AbstractArrow {
      private static final EntityDataAccessor<Byte> ID_LOYALTY = SynchedEntityData.defineId(ThrownTrident.class, EntityDataSerializers.BYTE);
-@@ -192,6 +_,7 @@
+@@ -205,6 +_,7 @@
  
      @Override
      public void playerTouch(Player entity) {

@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/LevelAccessor.java
 +++ b/net/minecraft/world/level/LevelAccessor.java
-@@ -18,12 +_,15 @@
+@@ -15,13 +_,16 @@
  import net.minecraft.world.level.block.Block;
  import net.minecraft.world.level.block.state.BlockState;
  import net.minecraft.world.level.chunk.ChunkSource;
@@ -12,14 +12,15 @@
  import net.minecraft.world.phys.Vec3;
  import net.minecraft.world.ticks.ScheduledTick;
  import net.minecraft.world.ticks.TickPriority;
+ import org.jspecify.annotations.Nullable;
 +import puregero.multipaper.MultiPaperExternalBlocksHandler;
  
- public interface LevelAccessor extends CommonLevelAccessor, LevelTimeAccess, ScheduledTickAccess {
-     @Override
-@@ -41,6 +_,34 @@
+ public interface LevelAccessor extends CommonLevelAccessor, LevelReader, ScheduledTickAccess {
+     long nextSubTickCount();
+@@ -34,6 +_,34 @@
      @Override
      default <T> ScheduledTick<T> createTick(BlockPos pos, T type, int delay) {
-         return new ScheduledTick<>(type, pos, this.getLevelData().getGameTime() + delay, this.nextSubTickCount());
+         return new ScheduledTick<>(type, pos, this.getGameTime() + delay, this.nextSubTickCount());
 +    }
 +
 +    @Override

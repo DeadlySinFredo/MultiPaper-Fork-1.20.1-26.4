@@ -86,7 +86,7 @@ public class MultiPaperConfigurationLoader {
         return ObjectMapper.factoryBuilder()
                 .addConstraint(Constraint.class, new Constraint.Factory())
                 .addConstraint(Constraints.Min.class, Number.class, new Constraints.Min.Factory())
-                .addDiscoverer(new InnerClassFieldDiscoverer(Collections.emptyMap()));
+                .addDiscoverer(InnerClassFieldDiscoverer.globalConfig(java.util.List.of())); // no field processors, as before
     }
 
     private static UnaryOperator<ConfigurationOptions> applyObjectMapperFactory(final ObjectMapper.Factory factory) {

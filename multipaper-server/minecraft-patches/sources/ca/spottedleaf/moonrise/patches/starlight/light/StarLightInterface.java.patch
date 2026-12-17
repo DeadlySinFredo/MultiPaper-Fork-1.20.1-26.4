@@ -1,14 +1,14 @@
 --- a/ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface.java
 +++ b/ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface.java
-@@ -54,6 +_,7 @@
-     private final ArrayDeque<BlockStarLightEngine> cachedBlockPropagators;
+@@ -51,6 +_,7 @@
+     private static final ThreadLocal<BlockStarLightEngine> BLOCK_PROPAGATOR = new ThreadLocal<>();
  
      private final LightQueue lightQueue;
 +    public LightQueue getLightQueue() { return this.lightQueue; } // MultiPaper
  
      private final LayerLightEventListener skyReader;
      private final LayerLightEventListener blockReader;
-@@ -741,6 +_,18 @@
+@@ -746,6 +_,18 @@
      public static final class ServerLightQueue extends LightQueue {
  
          private final ConcurrentLong2ReferenceChainedHashTable<ServerChunkTasks> chunkTasks = new ConcurrentLong2ReferenceChainedHashTable<>();

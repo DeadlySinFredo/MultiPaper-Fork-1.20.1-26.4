@@ -8,15 +8,23 @@
  import com.google.common.annotations.VisibleForTesting;
  import com.mojang.datafixers.DataFixer;
  import com.mojang.logging.LogUtils;
-@@ -51,6 +_,7 @@
- import net.minecraft.world.level.storage.DimensionDataStorage;
+@@ -54,6 +_,7 @@
  import net.minecraft.world.level.storage.LevelStorageSource;
+ import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
 +import puregero.multipaper.MultiPaper;
  
  public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moonrise.patches.chunk_system.world.ChunkSystemServerChunkCache { // Paper - rewrite chunk system
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -542,6 +_,18 @@
+@@ -172,6 +_,7 @@
+ 
+         java.util.Objects.checkFromToIndex(0, size, raw.length);
+         for (int i = 0; i < size; ++i) {
++            if (puregero.multipaper.MultiPaper.isChunkLocal(raw[i])) // MultiPaper - Don't tick this chunk if we don't own it
+             world.tickChunk(raw[i], randomTickSpeed);
+ 
+             // call mid-tick tasks for chunk system
+@@ -524,6 +_,18 @@
          }
  
          this.chunkHoldersToBroadcast.clear();
@@ -35,26 +43,8 @@
          profiler.pop();
      }
  
-@@ -559,6 +_,17 @@
-             final ServerChunkCache.ChunkAndHolder chunkAndHolder = raw[i];
-             final LevelChunk levelChunk = chunkAndHolder.chunk();
- 
-+            // MultiPaper start - Don't tick this chunk if we don't own it
-+            final ChunkHolder multipaperHolder = chunkAndHolder.holder();
-+            if (multipaperHolder != null) {
-+                ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = ((ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemChunkHolder) multipaperHolder).moonrise$getRealChunkHolder();
-+                boolean isTicking = chunkMap.getDistanceManager().inEntityTickingRange(levelChunk.getPos().longKey);
-+                if (isTicking && !newChunkHolder.hasExternalLockRequest) MultiPaper.lockChunk(newChunkHolder);
-+                if (!isTicking && newChunkHolder.hasExternalLockRequest) MultiPaper.unlockChunk(newChunkHolder, levelChunk, newChunkHolder.getEntityChunk());
-+            }
-+            if (!MultiPaper.isChunkLocal(levelChunk)) continue;
-+            // MultiPaper end - Don't tick this chunk if we don't own it
-+
-             if (!this.isChunkNearPlayer(chunkMap, levelChunk.getPos(), levelChunk)) {
-                 continue;
+@@ -613,6 +_,20 @@
              }
-@@ -630,6 +_,20 @@
-             this.level.tickCustomSpawners(this.spawnEnemies, this.spawnFriendlies);
          }
      }
 +

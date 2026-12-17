@@ -1,14 +1,14 @@
---- a/net/minecraft/world/entity/vehicle/AbstractMinecart.java
-+++ b/net/minecraft/world/entity/vehicle/AbstractMinecart.java
-@@ -41,6 +_,7 @@
- import net.minecraft.world.level.block.state.properties.RailShape;
+--- a/net/minecraft/world/entity/vehicle/minecart/AbstractMinecart.java
++++ b/net/minecraft/world/entity/vehicle/minecart/AbstractMinecart.java
+@@ -45,6 +_,7 @@
  import net.minecraft.world.phys.AABB;
  import net.minecraft.world.phys.Vec3;
+ import org.jspecify.annotations.Nullable;
 +import puregero.multipaper.MultiPaper;
  
  public abstract class AbstractMinecart extends VehicleEntity {
      private static final Vec3 LOWERED_PASSENGER_ATTACHMENT = new Vec3(0.0, 0.0, 0.0);
-@@ -313,7 +_,28 @@
+@@ -335,7 +_,28 @@
          }
  
          this.firstTick = false;
@@ -19,7 +19,7 @@
 +
 +    // MultiPaper start
 +    public void getPushedByExternalPlayers() {
-+        java.util.List<net.minecraft.world.entity.Entity> list = this.level().getEntities(this, this.getBoundingBox(), net.minecraft.world.entity.EntitySelector.pushable(this, level().paperConfig().collisions.fixClimbingBypassingCrammingRule));
++        java.util.List<net.minecraft.world.entity.Entity> list = this.level().getEntities(this, this.getBoundingBox(), net.minecraft.world.entity.EntitySelector.pushableBy(this));
 +
 +        if (!list.isEmpty()) {
 +            this.numCollisions = Math.max(0, this.numCollisions - this.level().paperConfig().collisions.maxEntityCollisions);
