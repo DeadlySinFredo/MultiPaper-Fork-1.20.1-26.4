@@ -1,0 +1,55 @@
+--- a/net/minecraft/world/entity/projectile/Projectile.java
++++ b/net/minecraft/world/entity/projectile/Projectile.java
+@@ -33,6 +_,9 @@
+ import net.minecraft.world.phys.EntityHitResult;
+ import net.minecraft.world.phys.HitResult;
+ import net.minecraft.world.phys.Vec3;
++import puregero.multipaper.ExternalServerConnection;
++import puregero.multipaper.MultiPaperEntityInteractHandler;
++import puregero.multipaper.externalserverprotocol.ProjectileHitEntityPacket;
+ 
+ public abstract class Projectile extends Entity implements TraceableEntity {
+     @Nullable
+@@ -44,6 +_,7 @@
+     @Nullable
+     private Entity lastDeflectedBy;
+     protected boolean hitCancelled = false; // CraftBukkit
++    private boolean hasHitEntity; // MultiPaper
+ 
+     Projectile(EntityType<? extends Projectile> entityType, Level level) {
+         super(entityType, level);
+@@ -120,7 +_,7 @@
+     protected void readAdditionalSaveData(CompoundTag compound) {
+         if (compound.hasUUID("Owner")) {
+             this.setOwnerThroughUUID(compound.getUUID("Owner"));
+-            if (this instanceof ThrownEnderpearl && this.level().paperConfig().fixes.disableUnloadedChunkEnderpearlExploit && this.level().paperConfig().misc.legacyEnderPearlBehavior) { this.ownerUUID = null; } // Paper - Reset pearls when they stop being ticked; Don't store shooter name for pearls to block enderpearl travel exploit
++            // if (this instanceof ThrownEnderpearl && this.level().paperConfig().fixes.disableUnloadedChunkEnderpearlExploit && this.level().paperConfig().misc.legacyEnderPearlBehavior) { this.ownerUUID = null; } // Paper - Reset pearls when they stop being ticked; Don't store shooter name for pearls to block enderpearl travel exploit // MultiPaper - This breaks enderpearls being synced between servers
+         }
+ 
+         this.leftOwner = compound.getBoolean("LeftOwner");
+@@ -365,6 +_,7 @@
+     protected void onItemBreak(Item item) {
+     }
+ 
++    public void onHit0(HitResult hitResult) { this.onHit(hitResult); }  // MultiPaper - expose onHit
+     protected void onHit(HitResult result) {
+         HitResult.Type type = result.getType();
+         if (type == HitResult.Type.ENTITY) {
+@@ -374,6 +_,17 @@
+                 projectile.deflect(ProjectileDeflection.AIM_DEFLECT, this.getOwner(), this.getOwner(), true);
+             }
+ 
++            // MultiPaper start - handle entity hits on their server
++            if (hasHitEntity) {
++                return; // Prevent infinite hits of the entity if an external server ignores the projectile hit packet
++            }
++            hasHitEntity = true;
++            ExternalServerConnection entityOwner = MultiPaperEntityInteractHandler.getOwner(entity);
++            if (entityOwner != null) {
++                entityOwner.send(new ProjectileHitEntityPacket(this, entity, result.getLocation()));
++                return;
++            }
++            // MultiPaper end
+             this.onHitEntity(entityHitResult);
+             this.level().gameEvent(GameEvent.PROJECTILE_LAND, result.getLocation(), GameEvent.Context.of(this, null));
+         } else if (type == HitResult.Type.BLOCK) {

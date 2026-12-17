@@ -1,0 +1,11 @@
+--- a/src/main/java/org/bukkit/event/player/PlayerChatEvent.java
++++ b/src/main/java/org/bukkit/event/player/PlayerChatEvent.java
+@@ -27,7 +_,7 @@
+         super(player);
+         this.message = message;
+         this.format = "<%1$s> %2$s";
+-        this.recipients = new HashSet<Player>(player.getServer().getOnlinePlayers());
++        this.recipients = new HashSet<Player>(player.getServer().getAllOnlinePlayers()); // MultiPaper
+     }
+ 
+     public PlayerChatEvent(@NotNull final Player player, @NotNull final String message, @NotNull final String format, @NotNull final Set<Player> recipients) {

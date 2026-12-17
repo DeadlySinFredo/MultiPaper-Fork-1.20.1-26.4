@@ -1,0 +1,9 @@
+--- a/net/minecraft/world/level/block/entity/ComparatorBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/ComparatorBlockEntity.java
+@@ -30,5 +_,6 @@
+ 
+     public void setOutputSignal(int output) {
+         this.output = output;
++        setChanged(); // MultiPaper
+     }
+ }

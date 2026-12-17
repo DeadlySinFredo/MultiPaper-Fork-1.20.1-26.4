@@ -1,0 +1,81 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
+@@ -23,6 +_,7 @@
+ import net.minecraft.world.phys.Vec3;
+ import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
++import puregero.multipaper.ExternalPlayer;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+ import java.util.Iterator;
+@@ -97,6 +_,17 @@
+         return visibility.isAccessible() ? entity : null;
+     }
+ 
++    // MultiPaper start
++    @org.jetbrains.annotations.Nullable
++    public Entity getEntityIgnoringAccessible(UUID uuid) {
++        return this.entityByUUID.get(uuid);
++    }
++
++    public boolean isChunkLoaded(net.minecraft.world.level.ChunkPos chunkPos) {
++        return getChunk(chunkPos.x, chunkPos.z) != null;
++    }
++    // MultiPaper end
++
+     @Override
+     public Entity get(final int id) {
+         return maskNonAccessible(this.entityById.get((long)id));
+@@ -435,8 +_,8 @@
+         ((ChunkSystemEntity)entity).moonrise$setSectionX(sectionX);
+         ((ChunkSystemEntity)entity).moonrise$setSectionY(sectionY);
+         ((ChunkSystemEntity)entity).moonrise$setSectionZ(sectionZ);
+-        final ChunkEntitySlices slices = this.getOrCreateChunk(sectionX, sectionZ);
+-        if (!slices.addEntity(entity, sectionY)) {
++        final ChunkEntitySlices slices = entity instanceof ExternalPlayer ? this.getChunk(sectionX, sectionZ) : this.getOrCreateChunk(sectionX, sectionZ); // MultiPaper - don't create the chunk for externals players
++        if (slices != null && !slices.addEntity(entity, sectionY)) { // MultiPaper - don't create the chunk for externals players
+             LOGGER.warn("Entity " + entity + " added to world '" + WorldUtil.getWorldName(this.world) + "', but was already contained in entity chunk (" + sectionX + "," + sectionZ + ")");
+         }
+ 
+@@ -471,12 +_,14 @@
+         final ChunkEntitySlices slices = this.getChunk(sectionX, sectionZ);
+         // all entities should be in a chunk
+         if (slices == null) {
++            if (!(entity instanceof ExternalPlayer)) // MultiPaper - don't create the chunk for externals players
+             LOGGER.warn("Cannot remove entity " + entity + " from null entity slices (" + sectionX + "," + sectionZ + ")");
+         } else {
+             if (slices.isPreventingStatusUpdates()) {
+                 throw new IllegalStateException("Attempting to remove entity " + entity + " from entity slices (" + sectionX + "," + sectionZ + ") that is receiving status updates");
+             }
+             if (!slices.removeEntity(entity, sectionY)) {
++                if (!(entity instanceof ExternalPlayer)) // MultiPaper - don't create the chunk for externals players
+                 LOGGER.warn("Failed to remove entity " + entity + " from entity slices (" + sectionX + "," + sectionZ + ")");
+             }
+         }
+@@ -533,13 +_,14 @@
+         this.checkThread(sectionX, sectionZ, "Cannot move entity off-main");
+ 
+         final ChunkEntitySlices old = this.getChunk(sectionX, sectionZ);
+-        final ChunkEntitySlices slices = this.getOrCreateChunk(newSectionX, newSectionZ);
++        final ChunkEntitySlices slices = entity instanceof ExternalPlayer ? this.getChunk(newSectionX, newSectionZ) : this.getOrCreateChunk(newSectionX, newSectionZ); // MultiPaper - don't create the chunk for externals players
+ 
+-        if (!old.removeEntity(entity, sectionY)) {
++        if (old != null && !old.removeEntity(entity, sectionY)) { // MultiPaper - don't create the chunk for externals players
++            if (!(entity instanceof ExternalPlayer)) // MultiPaper - don't create the chunk for externals players
+             LOGGER.warn("Could not remove entity " + entity + " from its old chunk section (" + sectionX + "," + sectionY + "," + sectionZ + ") since it was not contained in the section");
+         }
+ 
+-        if (!slices.addEntity(entity, newSectionY)) {
++        if (slices != null && !slices.addEntity(entity, newSectionY)) { // MultiPaper - don't create the chunk for externals players
+             LOGGER.warn("Could not add entity " + entity + " to its new chunk section (" + newSectionX + "," + newSectionY + "," + newSectionZ + ") as it is already contained in the section");
+         }
+ 
+@@ -547,7 +_,7 @@
+         ((ChunkSystemEntity)entity).moonrise$setSectionY(newSectionY);
+         ((ChunkSystemEntity)entity).moonrise$setSectionZ(newSectionZ);
+ 
+-        if (old.isEmpty()) {
++        if (old != null && old.isEmpty()) { // MultiPaper - external players may have no old chunk
+             this.onEmptySlices(sectionX, sectionZ);
+         }
+ 

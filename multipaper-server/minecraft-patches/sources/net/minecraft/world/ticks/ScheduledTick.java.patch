@@ -1,0 +1,38 @@
+--- a/net/minecraft/world/ticks/ScheduledTick.java
++++ b/net/minecraft/world/ticks/ScheduledTick.java
+@@ -5,7 +_,16 @@
+ import javax.annotation.Nullable;
+ import net.minecraft.core.BlockPos;
+ 
+-public record ScheduledTick<T>(T type, BlockPos pos, long triggerTick, TickPriority priority, long subTickOrder) {
++// MultiPaper start - transform ScheduledTick from a record into a class
++public class ScheduledTick<T> {
++
++    public T type; public T type() { return type; }
++    public long triggerTick; public long triggerTick() { return triggerTick; }
++    public BlockPos pos; public BlockPos pos() { return pos; }
++    public TickPriority priority; public TickPriority priority() { return priority; }
++    public long subTickOrder; public long subTickOrder() { return subTickOrder; }
++// MultiPaper end
++
+     public static final Comparator<ScheduledTick<?>> DRAIN_ORDER = (scheduledTick, scheduledTick1) -> {
+         int i = Long.compare(scheduledTick.triggerTick, scheduledTick1.triggerTick);
+         if (i != 0) {
+@@ -35,14 +_,15 @@
+         this(type, pos, triggerTick, TickPriority.NORMAL, subTickOrder);
+     }
+ 
++    // MultiPaper start - transform ScheduledTick from a record into a class
+     public ScheduledTick(T type, BlockPos pos, long triggerTick, TickPriority priority, long subTickOrder) {
+-        pos = pos.immutable();
+         this.type = type;
+-        this.pos = pos;
++        this.pos = pos.immutable();
+         this.triggerTick = triggerTick;
+         this.priority = priority;
+         this.subTickOrder = subTickOrder;
+     }
++    // MultiPaper end
+ 
+     public static <T> ScheduledTick<T> probe(T type, BlockPos pos) {
+         return new ScheduledTick<>(type, pos, 0L, TickPriority.NORMAL, 0L);

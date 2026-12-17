@@ -1,0 +1,64 @@
+--- a/net/minecraft/stats/ServerStatsCounter.java
++++ b/net/minecraft/stats/ServerStatsCounter.java
+@@ -19,6 +_,7 @@
+ import java.util.Optional;
+ import java.util.Set;
+ import java.util.Map.Entry;
++import java.util.UUID;
+ import net.minecraft.SharedConstants;
+ import net.minecraft.Util;
+ import net.minecraft.core.registries.BuiltInRegistries;
+@@ -32,6 +_,8 @@
+ import net.minecraft.world.entity.player.Player;
+ import org.apache.commons.io.FileUtils;
+ import org.slf4j.Logger;
++import puregero.multipaper.ExternalPlayer;
++import puregero.multipaper.MultiPaper;
+ 
+ public class ServerStatsCounter extends StatsCounter {
+     private static final Logger LOGGER = LogUtils.getLogger();
+@@ -42,11 +_,18 @@
+     public ServerStatsCounter(MinecraftServer server, File file) {
+         this.server = server;
+         this.file = file;
+-        if (file.isFile()) {
++        // MultiPaper start
++        String json = null, uuid = this.file.getName().split("\\.")[0];
++        try {
++            json = ExternalPlayer.loadedStats.remove(UUID.fromString(uuid));
++        } catch (IllegalArgumentException e) {
++            LOGGER.warn("Invalid UUID was passed, possible a plugin doing weird stuff?, you can safely ignore this if you are using such plugins: {}", e.getMessage());
++        }
++        if (json == null) json = MultiPaper.readStats(server.storageSource.levelDirectory.path().getFileName().toString(), uuid);
++        if (json != null && !json.isEmpty() /*file.isFile()*/) {
++        // MultiPaper end
+             try {
+-                this.parseLocal(server.getFixerUpper(), FileUtils.readFileToString(file));
+-            } catch (IOException var4) {
+-                LOGGER.error("Couldn't read statistics file {}", file, var4);
++                this.parseLocal(server.getFixerUpper(), json /*FileUtils.readFileToString(file)*/); // MultiPaper
+             } catch (JsonParseException var5) {
+                 LOGGER.error("Couldn't parse statistics file {}", file, var5);
+             }
+@@ -66,11 +_,7 @@
+ 
+     public void save() {
+         if (org.spigotmc.SpigotConfig.disableStatSaving) return; // Spigot
+-        try {
+-            FileUtils.writeStringToFile(this.file, this.toJson());
+-        } catch (IOException var2) {
+-            LOGGER.error("Couldn't save stats", (Throwable)var2);
+-        }
++        MultiPaper.writeStats(server.storageSource.levelDirectory.path().getFileName().toString(), this.file.getName().split("\\.")[0], this.toJson()); // MultiPaper
+     }
+ 
+     @Override
+@@ -159,7 +_,7 @@
+         return compoundTag;
+     }
+ 
+-    protected String toJson() {
++    public String toJson() { // MultiPaper - make public
+         Map<StatType<?>, JsonObject> map = Maps.newHashMap();
+ 
+         for (it.unimi.dsi.fastutil.objects.Object2IntMap.Entry<Stat<?>> entry : this.stats.object2IntEntrySet()) {

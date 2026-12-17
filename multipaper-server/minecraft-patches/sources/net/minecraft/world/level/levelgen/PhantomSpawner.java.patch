@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/levelgen/PhantomSpawner.java
++++ b/net/minecraft/world/level/levelgen/PhantomSpawner.java
+@@ -61,6 +_,7 @@
+                                         BlockPos blockPos1 = blockPos.above(20 + randomSource.nextInt(15))
+                                             .east(-10 + randomSource.nextInt(21))
+                                             .south(-10 + randomSource.nextInt(21));
++                                        if (!level.hasChunkAt(blockPos1)) continue; // MultiPaper - don't load chunks when spawning phantoms
+                                         BlockState blockState = level.getBlockState(blockPos1);
+                                         FluidState fluidState = level.getFluidState(blockPos1);
+                                         if (NaturalSpawner.isValidEmptySpawnBlock(level, blockPos1, blockState, fluidState, EntityType.PHANTOM)) {

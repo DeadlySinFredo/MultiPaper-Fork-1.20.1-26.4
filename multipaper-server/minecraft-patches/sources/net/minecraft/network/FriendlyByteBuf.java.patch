@@ -1,0 +1,25 @@
+--- a/net/minecraft/network/FriendlyByteBuf.java
++++ b/net/minecraft/network/FriendlyByteBuf.java
+@@ -82,6 +_,7 @@
+     public byte codecDepth;
+     // Paper end - Track codec depth
+ 
++    public long maxNbtSize = 2097152L; // MultiPaper
+     public FriendlyByteBuf(ByteBuf source) {
+         this.adventure$locale = PacketEncoder.ADVENTURE_LOCALE.get(); // Paper - track player's locale for server-side translations
+         this.source = source;
+@@ -545,7 +_,13 @@
+ 
+     @Nullable
+     public CompoundTag readNbt() {
+-        return readNbt(this);
++        // MultiPaper start - configurable max nbt size
++        Tag nbtbase = this.readNbt(NbtAccounter.create(maxNbtSize));
++        if (nbtbase != null && !(nbtbase instanceof CompoundTag)) {
++            throw new DecoderException("Not a compound tag: " + nbtbase);
++        }
++        return (CompoundTag) nbtbase;
++        // MultiPaper end
+     }
+ 
+     @Nullable

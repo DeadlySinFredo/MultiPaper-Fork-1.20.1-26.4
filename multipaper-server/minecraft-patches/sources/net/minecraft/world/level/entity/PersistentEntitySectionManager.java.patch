@@ -1,0 +1,110 @@
+--- a/net/minecraft/world/level/entity/PersistentEntitySectionManager.java
++++ b/net/minecraft/world/level/entity/PersistentEntitySectionManager.java
+@@ -4,6 +_,7 @@
+ import com.google.common.collect.Queues;
+ import com.google.common.collect.Sets;
+ import com.mojang.logging.LogUtils;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+ import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
+ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+@@ -13,10 +_,7 @@
+ import java.io.IOException;
+ import java.io.UncheckedIOException;
+ import java.io.Writer;
+-import java.util.List;
+-import java.util.Queue;
+-import java.util.Set;
+-import java.util.UUID;
++import java.util.*;
+ import java.util.function.Consumer;
+ import java.util.stream.Collectors;
+ import java.util.stream.Stream;
+@@ -26,21 +_,29 @@
+ import net.minecraft.util.CsvOutput;
+ import net.minecraft.util.VisibleForDebug;
+ import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.Mob;
+ import net.minecraft.world.level.ChunkPos;
+ import org.slf4j.Logger;
++// CraftBukkit start
++import net.minecraft.world.level.chunk.storage.EntityStorage;
++import org.bukkit.craftbukkit.event.CraftEventFactory;
++import org.bukkit.event.entity.EntityRemoveEvent;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.externalserverprotocol.EntityUpdateNBTPacket;
++// CraftBukkit end
+ 
+ public class PersistentEntitySectionManager<T extends EntityAccess> implements AutoCloseable {
+     static final Logger LOGGER = LogUtils.getLogger();
+-    final Set<UUID> knownUuids = Sets.newHashSet();
++    public final HashMap<UUID, T> knownUuids = new HashMap<>(); // MultiPaper - store the known entity
+     final LevelCallback<T> callbacks;
+     public final EntityPersistentStorage<T> permanentStorage;
+     private final EntityLookup<T> visibleEntityStorage;
+     final EntitySectionStorage<T> sectionStorage;
+     private final LevelEntityGetter<T> entityGetter;
+     private final Long2ObjectMap<Visibility> chunkVisibility = new Long2ObjectOpenHashMap<>();
+-    private final Long2ObjectMap<PersistentEntitySectionManager.ChunkLoadStatus> chunkLoadStatuses = new Long2ObjectOpenHashMap<>();
++    public final Long2ObjectMap<PersistentEntitySectionManager.ChunkLoadStatus> chunkLoadStatuses = new Long2ObjectOpenHashMap<>(); // MultiPaper - make public
+     private final LongSet chunksToUnload = new LongOpenHashSet();
+-    private final Queue<ChunkEntities<T>> loadingInbox = Queues.newConcurrentLinkedQueue();
++    public final Queue<ChunkEntities<T>> loadingInbox = Queues.newConcurrentLinkedQueue(); // MultiPaper - make public
+ 
+     public PersistentEntitySectionManager(Class<T> entityClass, LevelCallback<T> callbacks, EntityPersistentStorage<T> permanentStorage) {
+         this.visibleEntityStorage = new EntityLookup<>();
+@@ -70,7 +_,7 @@
+ 
+     private boolean addEntityUuid(T entity) {
+         org.spigotmc.AsyncCatcher.catchOp("Entity add by UUID"); // Paper
+-        if (!this.knownUuids.add(entity.getUUID())) {
++        if (this.knownUuids.put(entity.getUUID(), entity) != null) {
+             LOGGER.warn("UUID of added entity already exists: {}", entity);
+             return false;
+         } else {
+@@ -267,12 +_,26 @@
+         org.spigotmc.AsyncCatcher.catchOp("Entity chunk process pending loads"); // Paper
+         ChunkEntities<T> chunkEntities;
+         while ((chunkEntities = this.loadingInbox.poll()) != null) {
+-            chunkEntities.getEntities().forEach(entity -> this.addEntity((T)entity, true));
++            // Multipaper start - Sometimes chunks already have entities loaded? Send these to subscribed chunks
++            List<Entity> existingEntities = getEntities(chunkEntities.getPos()).stream().filter(entity -> entity.shouldBeSaved()).toList();
++            // MultiPaper end
++            chunkEntities.getEntities().forEach(entity -> {
++                this.addEntity((T)entity, true);
++                if (entity instanceof Mob mob) net.minecraft.world.entity.Leashable.restoreLeashFromSave(mob); // MultiPaper
++            });
+             this.chunkLoadStatuses.put(chunkEntities.getPos().toLong(), PersistentEntitySectionManager.ChunkLoadStatus.LOADED);
+             // CraftBukkit start - call entity load event
+             List<Entity> entities = this.getEntities(chunkEntities.getPos());
+             org.bukkit.craftbukkit.event.CraftEventFactory.callEntitiesLoadEvent(((net.minecraft.world.level.chunk.storage.EntityStorage) this.permanentStorage).level, chunkEntities.getPos(), entities);
+             // CraftBukkit end
++            // Multipaper start - Sometimes chunks already have entities loaded? Send these to subscribed chunks
++            NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(((EntityStorage) this.permanentStorage).level, chunkEntities.getPos().x, chunkEntities.getPos().z);
++            if (newChunkHolder != null) {
++                for (Entity existingEntity : existingEntities) {
++                    MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(existingEntity));
++                }
++            }
++            // MultiPaper end
+         }
+     }
+ 
+@@ -335,7 +_,7 @@
+     }
+ 
+     public boolean isLoaded(UUID uuid) {
+-        return this.knownUuids.contains(uuid);
++        return this.knownUuids.containsKey(uuid);
+     }
+ 
+     public LevelEntityGetter<T> getEntityGetter() {
+@@ -504,7 +_,7 @@
+         }
+     }
+ 
+-    static enum ChunkLoadStatus {
++    public static enum ChunkLoadStatus { // MultiPaper - make public
+         FRESH,
+         PENDING,
+         LOADED;

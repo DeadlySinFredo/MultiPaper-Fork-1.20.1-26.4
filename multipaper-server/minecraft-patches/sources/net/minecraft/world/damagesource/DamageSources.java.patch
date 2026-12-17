@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/damagesource/DamageSources.java
++++ b/net/minecraft/world/damagesource/DamageSources.java
+@@ -1,6 +_,8 @@
+ package net.minecraft.world.damagesource;
+ 
+ import javax.annotation.Nullable;
++
++import net.minecraft.core.Holder;
+ import net.minecraft.core.Registry;
+ import net.minecraft.core.RegistryAccess;
+ import net.minecraft.core.registries.Registries;
+@@ -99,6 +_,11 @@
+         return this.stonecutter;
+     }
+     // Purpur end - Stonecutter damage
++    // MultiPaper start
++    public Holder<DamageType> getDamageType(ResourceKey<DamageType> key) {
++        return this.damageTypes.getOrThrow(key);
++    }
++    // MultiPaper end
+ 
+     public DamageSource inFire() {
+         return this.inFire;

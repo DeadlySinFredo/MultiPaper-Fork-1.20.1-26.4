@@ -1,0 +1,15 @@
+--- a/src/main/java/org/bukkit/craftbukkit/inventory/CraftAbstractInventoryView.java
++++ b/src/main/java/org/bukkit/craftbukkit/inventory/CraftAbstractInventoryView.java
+@@ -68,6 +_,12 @@
+             return rawSlot;
+         }
+ 
++        // MultiPaper start - Fix opening a player's inventory
++        if (this.getType() == org.bukkit.event.inventory.InventoryType.PLAYER) {
++            numInTop = numInTop / 9 * 9;
++        }
++        // MultiPaper end
++
+         // Move down the slot index by the top size
+         int slot = rawSlot - numInTop;
+ 

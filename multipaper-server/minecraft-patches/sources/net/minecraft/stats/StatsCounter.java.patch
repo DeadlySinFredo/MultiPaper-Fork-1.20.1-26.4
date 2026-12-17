@@ -1,0 +1,18 @@
+--- a/net/minecraft/stats/StatsCounter.java
++++ b/net/minecraft/stats/StatsCounter.java
+@@ -4,6 +_,7 @@
+ import it.unimi.dsi.fastutil.objects.Object2IntMaps;
+ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+ import net.minecraft.world.entity.player.Player;
++import puregero.multipaper.MultiPaperStatHandler;
+ 
+ public class StatsCounter {
+     protected final Object2IntMap<Stat<?>> stats = Object2IntMaps.synchronize(new Object2IntOpenHashMap<>());
+@@ -20,6 +_,7 @@
+             return;
+         }
+         // CraftBukkit end
++        puregero.multipaper.MultiPaperStatHandler.onStatIncrease(player, stat, amount); // MultiPaper
+         this.setValue(player, stat, i);
+     }
+ 

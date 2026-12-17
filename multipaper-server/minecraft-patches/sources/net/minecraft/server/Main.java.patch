@@ -1,0 +1,26 @@
+--- a/net/minecraft/server/Main.java
++++ b/net/minecraft/server/Main.java
+@@ -60,6 +_,11 @@
+ import net.minecraft.world.level.storage.WorldData;
+ import org.slf4j.Logger;
+ 
++import puregero.multipaper.config.MultiPaperConfiguration;
++import puregero.multipaper.config.MultiPaperConfigurationLoader;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.MultiPaperFileSyncer;
++
+ public class Main {
+     private static final Logger LOGGER = LogUtils.getLogger();
+ 
+@@ -113,6 +_,11 @@
+             org.purpurmc.purpur.PurpurConfig.clampEnchantLevels = purpurConfiguration.getBoolean("settings.enchantment.clamp-levels", true);
+             org.purpurmc.purpur.PurpurConfig.registerMinecraftDebugCommands = purpurConfiguration.getBoolean("settings.register-minecraft-debug-commands"); // Purpur - register minecraft debug commands
+             // Purpur end - Add toggle for enchant level clamping - load config files early
++            MultiPaperConfigurationLoader.init((File) optionSet.valueOf("multipaper-settings")); // MultiPaper
++            System.setProperty("multipaper.master-connection.my-name", MultiPaperConfiguration.get().masterConnection.myName); // MultiPaper - remember this property even after config reloads
++            MultiPaper.getConnection(); // MultiPaper - start connection
++            MultiPaperFileSyncer.init(); // MultiPaper
++            MultiPaperConfigurationLoader.init((File) optionSet.valueOf("multipaper-settings")); // MultiPaper - reload the config incase it was changed during the sync
+ 
+             io.papermc.paper.plugin.PluginInitializerManager.load(optionSet); // Paper
+             Bootstrap.bootStrap();

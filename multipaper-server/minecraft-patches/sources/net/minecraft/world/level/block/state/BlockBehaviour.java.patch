@@ -1,0 +1,94 @@
+--- a/net/minecraft/world/level/block/state/BlockBehaviour.java
++++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
+@@ -17,6 +_,7 @@
+ import java.util.stream.Stream;
+ import javax.annotation.Nullable;
+ import net.minecraft.Util;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.core.Holder;
+@@ -31,6 +_,8 @@
+ import net.minecraft.tags.TagKey;
+ import net.minecraft.util.Mth;
+ import net.minecraft.util.RandomSource;
++import net.minecraft.world.CompoundContainer;
++import net.minecraft.world.Container;
+ import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.InteractionResult;
+ import net.minecraft.world.MenuProvider;
+@@ -53,13 +_,25 @@
+ import net.minecraft.world.level.LevelAccessor;
+ import net.minecraft.world.level.LevelReader;
+ import net.minecraft.world.level.ScheduledTickAccess;
++import net.minecraft.world.level.block.AnvilBlock;
++import net.minecraft.world.level.block.BedBlock;
+ import net.minecraft.world.level.block.Block;
+ import net.minecraft.world.level.block.Blocks;
++import net.minecraft.world.level.block.CartographyTableBlock;
++import net.minecraft.world.level.block.ChestBlock;
++import net.minecraft.world.level.block.CraftingTableBlock;
++import net.minecraft.world.level.block.EnchantingTableBlock;
++import net.minecraft.world.level.block.EnderChestBlock;
+ import net.minecraft.world.level.block.EntityBlock;
++import net.minecraft.world.level.block.FletchingTableBlock;
++import net.minecraft.world.level.block.GrindstoneBlock;
++import net.minecraft.world.level.block.LoomBlock;
+ import net.minecraft.world.level.block.Mirror;
+ import net.minecraft.world.level.block.RenderShape;
+ import net.minecraft.world.level.block.Rotation;
++import net.minecraft.world.level.block.SmithingTableBlock;
+ import net.minecraft.world.level.block.SoundType;
++import net.minecraft.world.level.block.StonecutterBlock;
+ import net.minecraft.world.level.block.SupportType;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ import net.minecraft.world.level.block.entity.BlockEntityTicker;
+@@ -83,6 +_,10 @@
+ import net.minecraft.world.phys.shapes.CollisionContext;
+ import net.minecraft.world.phys.shapes.Shapes;
+ import net.minecraft.world.phys.shapes.VoxelShape;
++import puregero.multipaper.ExternalPlayer;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.MultiPaperContainerHandler;
++import puregero.multipaper.externalserverprotocol.PlayerUseBlockPacket;
+ 
+ public abstract class BlockBehaviour implements FeatureElement {
+     protected static final Direction[] UPDATE_SHAPE_ORDER = new Direction[]{
+@@ -904,6 +_,37 @@
+         }
+ 
+         public InteractionResult useWithoutItem(Level level, Player player, BlockHitResult hitResult) {
++            // MultiPaper start - Open these menus on the player's server
++            if ((player instanceof ExternalPlayer externalPlayer) && (
++                    this.getBlock() instanceof CraftingTableBlock ||
++                    this.getBlock() instanceof EnchantingTableBlock ||
++                    this.getBlock() instanceof EnderChestBlock ||
++                    this.getBlock() instanceof AnvilBlock ||
++                    this.getBlock() instanceof LoomBlock ||
++                    this.getBlock() instanceof FletchingTableBlock ||
++                    this.getBlock() instanceof CartographyTableBlock ||
++                    this.getBlock() instanceof GrindstoneBlock ||
++                    this.getBlock() instanceof SmithingTableBlock ||
++                    this.getBlock() instanceof StonecutterBlock ||
++                    (this.getBlock() instanceof BedBlock && !this.asState().getValue(BedBlock.OCCUPIED)) // If it's occupied, we kick the villager out of the bed on the block's server
++            )) {
++                externalPlayer.externalServerConnection.send(new PlayerUseBlockPacket(player, hitResult.getBlockPos()));
++                return InteractionResult.CONSUME;
++            }
++            // MultiPaper end
++            // MultiPaper start - Open double chests on the double chests' primary server
++            if (this.getBlock() instanceof ChestBlock chestBlock) {
++                Container chestContainer = ChestBlock.getContainer(chestBlock, this.asState(), level, hitResult.getBlockPos(), true);
++                if (chestContainer instanceof CompoundContainer compoundContainer) {
++                    BlockEntity primaryChestEntity = MultiPaperContainerHandler.getPrimaryChest(compoundContainer);
++                    NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) primaryChestEntity.getLevel(), primaryChestEntity.getBlockPos());
++                    if (MultiPaper.isChunkExternal(newChunkHolder)) {
++                        newChunkHolder.externalOwner.getConnection().send(new PlayerUseBlockPacket(player, hitResult.getBlockPos()));
++                        return InteractionResult.CONSUME;
++                    }
++                }
++            }
++            // MultiPaper end
+             return this.getBlock().useWithoutItem(this.asState(), level, hitResult.getBlockPos(), player, hitResult);
+         }
+ 

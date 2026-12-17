@@ -1,0 +1,40 @@
+--- a/net/minecraft/world/entity/vehicle/AbstractMinecart.java
++++ b/net/minecraft/world/entity/vehicle/AbstractMinecart.java
+@@ -41,6 +_,7 @@
+ import net.minecraft.world.level.block.state.properties.RailShape;
+ import net.minecraft.world.phys.AABB;
+ import net.minecraft.world.phys.Vec3;
++import puregero.multipaper.MultiPaper;
+ 
+ public abstract class AbstractMinecart extends VehicleEntity {
+     private static final Vec3 LOWERED_PASSENGER_ATTACHMENT = new Vec3(0.0, 0.0, 0.0);
+@@ -313,7 +_,28 @@
+         }
+ 
+         this.firstTick = false;
+-    }
++
++        getPushedByExternalPlayers(); // MultiPaper
++    }
++
++    // MultiPaper start
++    public void getPushedByExternalPlayers() {
++        java.util.List<net.minecraft.world.entity.Entity> list = this.level().getEntities(this, this.getBoundingBox(), net.minecraft.world.entity.EntitySelector.pushable(this, level().paperConfig().collisions.fixClimbingBypassingCrammingRule));
++
++        if (!list.isEmpty()) {
++            this.numCollisions = Math.max(0, this.numCollisions - this.level().paperConfig().collisions.maxEntityCollisions);
++            for (int j = 0; j < list.size() && this.numCollisions < this.level().paperConfig().collisions.maxEntityCollisions; ++j) {
++                net.minecraft.world.entity.Entity entity = list.get(j);
++
++                if (MultiPaper.isExternalPlayer(entity)) {
++                    this.numCollisions++;
++
++                    this.push(entity);
++                }
++            }
++        }
++    }
++    // MultiPaper end
+ 
+     public boolean isFirstTick() {
+         return this.firstTick;

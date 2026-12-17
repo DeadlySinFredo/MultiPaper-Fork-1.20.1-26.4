@@ -1,0 +1,15 @@
+--- a/net/minecraft/server/dedicated/Settings.java
++++ b/net/minecraft/server/dedicated/Settings.java
+@@ -36,6 +_,12 @@
+     }
+ 
+     private String getOverride(String name, String value) {
++        // MultiPaper start - Allow properties to be set from the command line
++        if (System.getProperty("properties." + name) != null) {
++            return System.getProperty("properties." + name);
++        }
++        // MultiPaper end
++
+         if ((this.options != null) && (this.options.has(name))) {
+             return String.valueOf(this.options.valueOf(name));
+         }

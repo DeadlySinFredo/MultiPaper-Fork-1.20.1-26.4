@@ -1,0 +1,94 @@
+--- a/net/minecraft/world/entity/raid/Raid.java
++++ b/net/minecraft/world/entity/raid/Raid.java
+@@ -58,6 +_,9 @@
+ import net.minecraft.world.level.block.entity.BannerPatterns;
+ import net.minecraft.world.level.levelgen.Heightmap;
+ import net.minecraft.world.phys.Vec3;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.externalserverprotocol.RaidJoinPacket;
++import puregero.multipaper.externalserverprotocol.RaidUpdatePacket;
+ 
+ public class Raid {
+     public static final SpawnPlacementType RAVAGER_SPAWN_PLACEMENT_TYPE = SpawnPlacements.getPlacementType(EntityType.RAVAGER);
+@@ -100,7 +_,7 @@
+     private int postRaidTicks;
+     private int raidCooldownTicks;
+     private final RandomSource random = RandomSource.create();
+-    public final int numGroups;
++    public int numGroups; // MultiPaper - make non-final
+     private Raid.RaidStatus status;
+     private int celebrationTicks;
+     private Optional<BlockPos> waveSpawnPos = Optional.empty();
+@@ -122,10 +_,16 @@
+     }
+ 
+     public Raid(ServerLevel level, CompoundTag compound) {
++        // MultiPaper start - Add dedicated load method
+         this.level = level;
+         this.id = compound.getInt("Id");
++        load(level, compound);
++    }
++
++    public void load(ServerLevel level, CompoundTag compound) {
++        // MultiPaper end - Add dedicated load method
+         this.started = compound.getBoolean("Started");
+-        this.active = compound.getBoolean("Active");
++        this.active = false; // compound.getBoolean("Active"); // MultiPaper - default to false
+         this.ticksActive = compound.getLong("TicksActive");
+         this.raidOmenLevel = compound.getInt("BadOmenLevel");
+         this.groupsSpawned = compound.getInt("GroupsSpawned");
+@@ -260,13 +_,14 @@
+         this.active = false;
+         this.raidEvent.removeAllPlayers();
+         this.status = Raid.RaidStatus.STOPPED;
++        RaidUpdatePacket.broadcastUpdate(this);
+     }
+ 
+     public void tick() {
+         if (!this.isStopped()) {
+             if (this.status == Raid.RaidStatus.ONGOING) {
+                 boolean flag = this.active;
+-                this.active = this.level.hasChunkAt(this.center);
++                this.active = MultiPaper.isChunkLocal(this.level.getChunkIfLoaded(this.center)); // MultiPaper - only tick local raids
+                 if (this.level.getDifficulty() == Difficulty.PEACEFUL) {
+                     org.bukkit.craftbukkit.event.CraftEventFactory.callRaidStopEvent(this, org.bukkit.event.raid.RaidStopEvent.Reason.PEACE); // CraftBukkit
+                     this.stop();
+@@ -561,6 +_,7 @@
+         this.updateBossbar();
+         this.setDirty();
+         org.bukkit.craftbukkit.event.CraftEventFactory.callRaidSpawnWaveEvent(this, java.util.Objects.requireNonNull(this.getLeader(wave)), this.groupRaiderMap.get(wave)); // CraftBukkit
++        RaidUpdatePacket.broadcastUpdate(this); // MultiPaper - sync raid on new wave
+     }
+ 
+     public void joinRaid(int wave, Raider raider, @Nullable BlockPos pos, boolean isRecruited) {
+@@ -618,6 +_,15 @@
+                 this.setDirty();
+             }
+         }
++
++        // MultiPaper start - remove raider from all waves
++        for (Set<Raider> set2 : groupRaiderMap.values()) {
++            if (set2.remove(raider)) {
++                raider.setCurrentRaid(null);
++            }
++        }
++        // MultiPaper end
++
+     }
+ 
+     private void setDirty() {
+@@ -702,12 +_,13 @@
+         }
+ 
+         set.add(raider);
+-        if (isRecruited) {
++        if (isRecruited && raider1 == null) { // MultiPaper - don't count health if the raider is already added
+             this.totalHealth = this.totalHealth + raider.getHealth();
+         }
+ 
+         this.updateBossbar();
+         this.setDirty();
++        RaidJoinPacket.broadcastJoin(raider, this);
+         return true;
+     }
+ 

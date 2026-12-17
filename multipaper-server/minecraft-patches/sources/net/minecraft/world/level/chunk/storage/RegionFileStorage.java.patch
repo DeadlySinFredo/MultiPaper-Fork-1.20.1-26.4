@@ -1,0 +1,31 @@
+--- a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
++++ b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
+@@ -13,6 +_,7 @@
+ import net.minecraft.nbt.StreamTagVisitor;
+ import net.minecraft.util.ExceptionCollector;
+ import net.minecraft.world.level.ChunkPos;
++import puregero.multipaper.MultiPaper;
+ 
+ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise.patches.chunk_system.io.ChunkSystemRegionFileStorage { // Paper - rewrite chunk system
+     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger(); // Paper
+@@ -320,6 +_,7 @@
+ 
+     @Nullable
+     public CompoundTag read(ChunkPos chunkPos) throws IOException {
++        if (true) return MultiPaper.readRegionFileNBT(folder.toFile(), chunkPos); // MultiPaper
+         // CraftBukkit start - SPIGOT-5680: There's no good reason to preemptively create files on read, save that for writing
+         RegionFile regionFile = this.getRegionFile(chunkPos, true);
+         if (regionFile == null) {
+@@ -374,6 +_,12 @@
+     }
+ 
+     public void write(ChunkPos chunkPos, @Nullable CompoundTag chunkData) throws IOException { // Paper - rewrite chunk system - public
++        // MultiPaper start
++        if (true) {
++            MultiPaper.writeRegionFileNBT(folder.toFile(), chunkPos, chunkData);
++            return;
++        }
++        // MultiPaper end
+         RegionFile regionFile = this.getRegionFile(chunkPos, chunkData == null); // CraftBukkit // Paper - rewrite chunk system
+         // Paper start - rewrite chunk system
+         if (regionFile == null) {

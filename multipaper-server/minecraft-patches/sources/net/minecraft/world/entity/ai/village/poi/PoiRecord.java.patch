@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/entity/ai/village/poi/PoiRecord.java
++++ b/net/minecraft/world/entity/ai/village/poi/PoiRecord.java
+@@ -36,6 +_,12 @@
+         return this.freeTickets;
+     }
+ 
++    // MultiPaper start
++    public void setFreeTickets(int freeTickets) {
++        this.freeTickets = freeTickets;
++    }
++    // MultiPaper end
++
+     protected boolean acquireTicket() {
+         if (this.freeTickets <= 0) {
+             return false;

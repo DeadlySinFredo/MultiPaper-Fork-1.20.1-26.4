@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/entity/ConduitBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/ConduitBlockEntity.java
+@@ -64,6 +_,7 @@
+     @Override
+     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+         super.saveAdditional(tag, registries);
++        if (this.destroyTargetUUID != null) tag.putUUID("Target", this.destroyTargetUUID); // MultiPaper - Save UUID
+         if (this.destroyTarget != null) {
+             tag.putUUID("Target", this.destroyTarget.getUUID());
+         }

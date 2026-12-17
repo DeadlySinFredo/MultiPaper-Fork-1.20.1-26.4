@@ -1,0 +1,38 @@
+--- a/ca/spottedleaf/moonrise/patches/starlight/light/StarLightEngine.java
++++ b/ca/spottedleaf/moonrise/patches/starlight/light/StarLightEngine.java
+@@ -427,6 +_,8 @@
+                 this.propagateBlockChanges(lightAccess, chunk, positions);
+             }
+             this.updateVisible(lightAccess);
++
++            chunk.markUnsaved(); // MultiPaper
+         } finally {
+             this.destroyCaches();
+         }
+@@ -906,6 +_,8 @@
+             this.lightChunk(lightAccess, chunk, true);
+             this.setNibbles(chunk, nibbles);
+             this.updateVisible(lightAccess);
++
++            chunk.markUnsaved(); // MultiPaper
+         } finally {
+             this.destroyCaches();
+         }
+@@ -1004,6 +_,8 @@
+                     }
+ 
+                     this.lightChunk(lightAccess, neighbour, false);
++
++                    neighbour.markUnsaved(); // MultiPaper
+                 } finally {
+                     this.destroyCaches();
+                 }
+@@ -1028,6 +_,8 @@
+                 chunkLightCallback.accept(chunkPos);
+             }
+             ++lightCalls;
++
++            chunk.markUnsaved(); // MultiPaper
+         }
+ 
+         if (onComplete != null) {

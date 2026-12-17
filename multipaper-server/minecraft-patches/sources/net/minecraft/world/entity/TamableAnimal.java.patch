@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/entity/TamableAnimal.java
++++ b/net/minecraft/world/entity/TamableAnimal.java
+@@ -303,6 +_,13 @@
+     }
+ 
+     private boolean canTeleportTo(BlockPos pos) {
++        // MultiPaper start - load chunks at owner for pets who owner is external player.
++        if (this.getOwner() instanceof puregero.multipaper.ExternalPlayer externalPlayer) {
++            // use bukkit api to load that chunk aysnc
++            org.bukkit.craftbukkit.entity.CraftPlayer player = externalPlayer.getBukkitEntity();
++            player.getWorld().getChunkAtAsync(player.getLocation());
++        }
++        // MultiPaper end
+         PathType pathTypeStatic = WalkNodeEvaluator.getPathTypeStatic(this, pos);
+         if (pathTypeStatic != PathType.WALKABLE) {
+             return false;

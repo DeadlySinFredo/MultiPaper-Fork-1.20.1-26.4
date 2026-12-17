@@ -1,0 +1,44 @@
+--- a/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java
+@@ -11,6 +_,8 @@
+ import net.minecraft.network.protocol.status.ServerStatus;
+ import net.minecraft.network.protocol.status.StatusProtocols;
+ import net.minecraft.server.MinecraftServer;
++import puregero.multipaper.ExternalServerConnection;
++import puregero.multipaper.MultiPaper;
+ 
+ // CraftBukkit start
+ import java.net.InetAddress;
+@@ -40,6 +_,17 @@
+ 
+     @Override
+     public void handleIntention(ClientIntentionPacket packet) {
++        // MultiPaper start - Check if this is a MultiPaper peer connection
++        for (String part : packet.hostName().split("\00")) {
++            if (part.equals(MultiPaper.getConnection().secret)) {
++                server.getConnection().pending.remove(connection);
++                server.getConnection().getConnections().remove(connection);
++                new ExternalServerConnection(connection.channel);
++                return;
++            }
++        }
++        // MultiPaper end
++
+         this.connection.hostname = packet.hostName() + ":" + packet.port(); // CraftBukkit  - set hostname
+         switch (packet.intention()) {
+             case LOGIN:
+@@ -156,12 +_,13 @@
+             String[] split = packet.hostName().split("\00");
+             if (!handledByEvent && proxyLogicEnabled) { // Paper
+                 // if (org.spigotmc.SpigotConfig.bungee) { // Paper - comment out, we check above!
+-                if ((split.length == 3 || split.length == 4) && (ServerHandshakePacketListenerImpl.BYPASS_HOSTCHECK || ServerHandshakePacketListenerImpl.HOST_PATTERN.matcher(split[1]).matches())) { // Paper - Add bypass host check
++                if ((split.length == 2 || split.length == 3 || split.length == 4) && (ServerHandshakePacketListenerImpl.BYPASS_HOSTCHECK || ServerHandshakePacketListenerImpl.HOST_PATTERN.matcher(split[1]).matches())) { // Paper - Add bypass host check // MultiPaper - Allow for only ip-forwarding
+                     // Paper start - Unix domain socket support
+                     java.net.SocketAddress socketAddress = this.connection.getRemoteAddress();
+                     this.connection.hostname = split[0];
+                     this.connection.address = new java.net.InetSocketAddress(split[1], socketAddress instanceof java.net.InetSocketAddress ? ((java.net.InetSocketAddress) socketAddress).getPort() : 0);
+                     // Paper end - Unix domain socket support
++                    if (split.length > 2) // MultiPaper - Allow for only ip-forwarding
+                     this.connection.spoofedUUID = com.mojang.util.UndashedUuid.fromStringLenient( split[2] );
+                 } else {
+                     Component message = Component.literal("If you wish to use IP forwarding, please enable it in your BungeeCord config as well!");
