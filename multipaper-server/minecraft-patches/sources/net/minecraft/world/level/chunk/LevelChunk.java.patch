@@ -26,7 +26,14 @@
  
  public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemLevelChunk, ca.spottedleaf.moonrise.patches.starlight.chunk.StarlightChunk, ca.spottedleaf.moonrise.patches.getblock.GetBlockChunk { // Paper - rewrite chunk system // Paper - get block chunk optimisation
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -91,8 +_,10 @@
+@@ -86,13 +_,15 @@
+         }
+     };
+     private final Map<BlockPos, LevelChunk.RebindableTickingBlockEntityWrapper> tickersInLevel = Maps.newHashMap();
+-    private boolean loaded;
+-    private final ServerLevel level; // CraftBukkit - type
++    public boolean loaded; // MultiPaper - public
++    public final ServerLevel level; // CraftBukkit - type // MultiPaper - public
      private @Nullable Supplier<FullChunkStatus> fullStatus;
      private LevelChunk.@Nullable PostLoadProcessor postLoad;
      private final Int2ObjectMap<GameEventListenerRegistry> gameEventListenerRegistrySections;
@@ -87,7 +94,7 @@
          if (this.isInLevel()) {
              BlockEntity removeThis = this.blockEntities.remove(pos);
              // CraftBukkit start - SPIGOT-5561: Also remove from pending map
-@@ -631,11 +_,13 @@
+@@ -630,11 +_,13 @@
      // CraftBukkit start
      public void loadCallback() {
          if (this.loadedTicketLevel) { LOGGER.error("Double calling chunk load!", new Throwable()); } // Paper
@@ -101,7 +108,7 @@
          if (server != null) {
              /*
               * If it's a new world, the first few chunks are generated inside
-@@ -687,6 +_,7 @@
+@@ -686,6 +_,7 @@
  
      @Override
      public boolean isUnsaved() {
@@ -109,7 +116,7 @@
          // Paper start - rewrite chunk system
          final long gameTime = this.level.getGameTime();
          if (((ca.spottedleaf.moonrise.patches.chunk_system.ticks.ChunkSystemLevelChunkTicks)this.blockTicks).moonrise$isDirty(gameTime)
-@@ -748,7 +_,16 @@
+@@ -747,7 +_,16 @@
          }
      }
  

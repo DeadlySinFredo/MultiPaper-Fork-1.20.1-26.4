@@ -1,6 +1,6 @@
 --- a/src/main/java/io/papermc/paper/world/PaperWorldLoader.java
 +++ b/src/main/java/io/papermc/paper/world/PaperWorldLoader.java
-@@ -117,7 +_,7 @@
+@@ -109,7 +_,7 @@
  
          final LoadedWorldData data = new LoadedWorldData(
              defaultName,
@@ -9,7 +9,7 @@
              pdc,
              levelOverrides == null ? PaperLevelOverrides.createFromLiveLevelData((PrimaryLevelData) server.getWorldData()) : levelOverrides
          );
-@@ -126,6 +_,30 @@
+@@ -118,6 +_,30 @@
  
          return data;
      }
@@ -39,4 +39,4 @@
 +    // MultiPaper end
  
      public void loadInitialWorlds() {
-         final var levelStemRegistry = this.server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM);
+         final Registry<LevelStem> levelStemRegistry = this.server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM);

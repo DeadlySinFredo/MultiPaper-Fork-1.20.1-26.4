@@ -8,10 +8,10 @@
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.particles.ParticleTypes;
  import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-@@ -94,14 +_,16 @@
+@@ -96,14 +_,16 @@
  
      public EnderDragon(final EntityType<? extends EnderDragon> type, final Level level) {
-         super(EntityType.ENDER_DRAGON, level);
+         super(EntityTypes.ENDER_DRAGON, level);
 -        this.head = new EnderDragonPart(this, "head", 1.0F, 1.0F);
 -        this.neck = new EnderDragonPart(this, "neck", 3.0F, 3.0F);
 -        this.body = new EnderDragonPart(this, "body", 5.0F, 3.0F);
@@ -33,7 +33,7 @@
          this.subEntities = new EnderDragonPart[]{this.head, this.neck, this.body, this.tail1, this.tail2, this.tail3, this.wing1, this.wing2};
          this.setHealth(this.getMaxHealth());
          this.noPhysics = true;
-@@ -126,8 +_,24 @@
+@@ -128,8 +_,24 @@
                  setYawPitch(rider.getYRot() - 180F, rider.xRotO * 0.5F);
              }
          };

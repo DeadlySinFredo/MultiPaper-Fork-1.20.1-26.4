@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/item/ItemStack.java
 +++ b/net/minecraft/world/item/ItemStack.java
-@@ -99,6 +_,7 @@
+@@ -98,6 +_,7 @@
  import org.apache.commons.lang3.mutable.MutableBoolean;
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
@@ -8,7 +8,7 @@
  
  public final class ItemStack implements DataComponentHolder, ItemInstance {
      private static final List<Component> OP_NBT_WARNING = List.of(
-@@ -157,6 +_,17 @@
+@@ -156,6 +_,17 @@
      @Deprecated
      private @Nullable Holder<Item> item;
      private PatchedDataComponentMap components;
@@ -26,7 +26,7 @@
  
      public static DataResult<ItemStack> validateStrict(final ItemStack itemStack) {
          DataResult<?> result = validateComponents(itemStack.getComponents());
-@@ -1018,11 +_,14 @@
+@@ -990,11 +_,14 @@
      // CraftBukkit start
      public void restorePatch(DataComponentPatch datacomponentpatch) {
          this.components.restorePatch(datacomponentpatch);
@@ -42,7 +42,7 @@
      }
  
      public <T> @Nullable T set(final TypedDataComponent<T> value) {
-@@ -1043,7 +_,9 @@
+@@ -1015,7 +_,9 @@
      }
  
      public <T> @Nullable T remove(final DataComponentType<? extends T> type) {
@@ -53,7 +53,7 @@
      }
  
      public void applyComponentsAndValidate(final DataComponentPatch patch) {
-@@ -1054,14 +_,17 @@
+@@ -1026,14 +_,17 @@
              LOGGER.error("Failed to apply component patch '{}' to item: '{}'", patch, validationError.get().message());
              this.components.restorePatch(oldPatch);
          }
@@ -71,7 +71,7 @@
      }
  
      // Paper start - (this is just a good no conflict location)
-@@ -1367,6 +_,8 @@
+@@ -1340,6 +_,8 @@
  
      public void setCount(final int count) {
          this.count = count;

@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/raid/Raid.java
 +++ b/net/minecraft/world/entity/raid/Raid.java
-@@ -61,6 +_,9 @@
+@@ -62,6 +_,9 @@
  import net.minecraft.world.level.levelgen.Heightmap;
  import net.minecraft.world.phys.Vec3;
  import org.jspecify.annotations.Nullable;
@@ -10,7 +10,7 @@
  
  public class Raid {
      // Paper start
-@@ -172,6 +_,25 @@
+@@ -173,6 +_,25 @@
          this.persistentDataContainer = persistentDataContainer.orElseGet(() -> new org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer(PDC_TYPE_REGISTRY)); // Paper - add persistent data container
      }
  
@@ -36,7 +36,7 @@
      public boolean isOver() {
          return this.isVictory() || this.isLoss();
      }
-@@ -280,13 +_,14 @@
+@@ -281,13 +_,14 @@
          this.active = false;
          this.raidEvent.removeAllPlayers();
          this.status = Raid.RaidStatus.STOPPED;
@@ -52,7 +52,7 @@
                  if (level.getDifficulty() == Difficulty.PEACEFUL) {
                      org.bukkit.craftbukkit.event.CraftEventFactory.callRaidStopEvent(level, this, org.bukkit.event.raid.RaidStopEvent.Reason.PEACE); // CraftBukkit
                      this.stop();
-@@ -595,6 +_,7 @@
+@@ -597,6 +_,7 @@
          this.updateBossbar();
          this.setDirty(level);
          org.bukkit.craftbukkit.event.CraftEventFactory.callRaidSpawnWaveEvent(level, this, java.util.Objects.requireNonNull(this.getLeader(groupNumber)), this.groupRaiderMap.get(groupNumber)); // CraftBukkit
@@ -60,7 +60,7 @@
      }
  
      public void joinRaid(final ServerLevel level, final int groupNumber, final Raider raider, final @Nullable BlockPos pos, final boolean exists) {
-@@ -652,6 +_,15 @@
+@@ -654,6 +_,15 @@
                  this.setDirty(level);
              }
          }
@@ -76,7 +76,7 @@
      }
  
      private void setDirty(final ServerLevel level) {
-@@ -741,12 +_,13 @@
+@@ -743,12 +_,13 @@
          }
  
          raiders.add(raider);

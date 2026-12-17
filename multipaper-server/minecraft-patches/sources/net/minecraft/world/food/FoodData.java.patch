@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/food/FoodData.java
 +++ b/net/minecraft/world/food/FoodData.java
-@@ -7,6 +_,8 @@
+@@ -7,12 +_,14 @@
  import net.minecraft.world.level.gamerules.GameRules;
  import net.minecraft.world.level.storage.ValueInput;
  import net.minecraft.world.level.storage.ValueOutput;
@@ -9,6 +9,14 @@
  
  public class FoodData {
      private static final int DEFAULT_TICK_TIMER = 0;
+     private static final float DEFAULT_EXHAUSTION_LEVEL = 0.0F;
+-    private int foodLevel = FoodConstants.MAX_FOOD;
+-    private float saturationLevel = FoodConstants.START_SATURATION;
++    public int foodLevel = FoodConstants.MAX_FOOD; // MultiPaper - public
++    public float saturationLevel = FoodConstants.START_SATURATION; // MultiPaper - public
+     public float exhaustionLevel;
+     private int tickTimer;
+     // CraftBukkit start
 @@ -41,6 +_,7 @@
          if (!event.isCancelled()) {
              if (serverPlayer.level().purpurConfig.playerBurpWhenFull && event.getFoodLevel() == 20 && oldFoodLevel < 20) serverPlayer.burpDelay = serverPlayer.level().purpurConfig.playerBurpDelay; // Purpur - Burp after eating food fills hunger bar completely

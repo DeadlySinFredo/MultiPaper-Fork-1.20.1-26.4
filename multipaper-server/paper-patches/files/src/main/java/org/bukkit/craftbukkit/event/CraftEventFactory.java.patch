@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
 +++ b/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
-@@ -277,6 +_,7 @@
+@@ -281,6 +_,7 @@
  import org.bukkit.util.Vector;
  import org.jetbrains.annotations.NotNull;
  import org.jetbrains.annotations.Nullable;
@@ -8,7 +8,7 @@
  
  public class CraftEventFactory {
  
-@@ -776,7 +_,7 @@
+@@ -780,7 +_,7 @@
  
                  List<Entity> entities = level.getEntities(entity, entity.getBoundingBox().inflate(radius, radius, radius));
                  for (Entity e : entities) {
@@ -17,7 +17,7 @@
                          // Paper start
                          if (!loopItem.isRemoved() && xp.count == loopItem.count && (mergeUnconditionally || loopItem.getValue() < maxValue) && new com.destroystokyo.paper.event.entity.ExperienceOrbMergeEvent((org.bukkit.entity.ExperienceOrb) entity.getBukkitEntity(), (org.bukkit.entity.ExperienceOrb) loopItem.getBukkitEntity()).callEvent()) { // Paper - ExperienceOrbMergeEvent
                              long newTotal = (long)xp.getValue() + (long)loopItem.getValue();
-@@ -2358,6 +_,7 @@
+@@ -2344,6 +_,7 @@
                  value = rule.deserialize(event.getValue()).getOrThrow(); // should never throw value is checked in the event
              }
              level.getGameRules().set(rule, value, level);

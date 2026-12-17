@@ -33,7 +33,7 @@
      }
  
      private void validateBlockState(final BlockState blockState) {
-@@ -230,6 +_,7 @@
+@@ -225,6 +_,7 @@
      }
  
      protected static void setChanged(final Level level, final BlockPos worldPosition, final BlockState blockState) {
