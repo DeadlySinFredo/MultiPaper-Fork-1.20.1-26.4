@@ -1,0 +1,61 @@
+--- a/src/main/java/org/bukkit/entity/Entity.java
++++ b/src/main/java/org/bukkit/entity/Entity.java
+@@ -268,6 +_,26 @@
+      */
+     public int getEntityId();
+ 
++    // MultiPaper start
++
++    /**
++     * Returns whether the entity is in a chunk that's running on an external
++     * server or not.
++     *
++     * @return True if the entity is in an external chunk.
++     */
++    public boolean isInExternalChunk();
++
++    /**
++     * Returns whether the entity is in a chunk that's running on this server
++     * or not.
++     *
++     * @return True if the entity is in a local chunk.
++     */
++    public boolean isInLocalChunk();
++
++    // MultiPaper end
++
+     /**
+      * Returns the entity's current fire ticks (ticks before the entity stops
+      * being on fire).
+@@ -1059,6 +_,10 @@
+ 
+     /**
+      * Returns a set of {@link Player Players} within this entity's tracking range (players that can "see" this entity).
++     * <p>
++     * Please note that this will return Local players only! {@link Player#isLocalPlayer()}
++     * <p>
++     * you can use {@link #getNearbyEntities(double, double, double)} or {@link World#getNearbyPlayers(Location, double)} to get all players including external players
+      *
+      * @return players in tracking range
+      * @deprecated slightly misleading name, use {@link #getTrackedBy()}
+@@ -1251,4 +_,20 @@
+      */
+     void setImmuneToFire(@Nullable Boolean fireImmune);
+     // Purpur end - Fire Immunity API
++    // MultiPaper start - add fake entity api
++    /**
++     * Sets the entity as fake entity
++     * <p>
++     * once set external players can't interact or see this entity.
++     * <p>
++     * Warning: once set this can't be changed.
++     *
++     * @throws IllegalStateException when online player is passed
++     */
++    void setFake();
++    /**
++     * returns whatever the entity is a fake entity
++     */
++    boolean isFake();
++    // MultiPaper end
+ }

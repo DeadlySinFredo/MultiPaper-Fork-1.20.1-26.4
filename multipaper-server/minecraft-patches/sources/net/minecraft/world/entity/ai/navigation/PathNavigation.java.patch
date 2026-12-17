@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/ai/navigation/PathNavigation.java
++++ b/net/minecraft/world/entity/ai/navigation/PathNavigation.java
+@@ -36,7 +_,7 @@
+     protected final Level level;
+     @Nullable
+     protected Path path;
+-    protected double speedModifier;
++    public double speedModifier; // MultiPaper - make public
+     protected int tick;
+     protected int lastStuckCheck;
+     protected Vec3 lastStuckCheckPos = Vec3.ZERO;

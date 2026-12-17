@@ -1,0 +1,48 @@
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
+@@ -77,11 +_,13 @@
+ import org.bukkit.plugin.Plugin;
+ import org.jetbrains.annotations.NotNull;
+ import org.jetbrains.annotations.Nullable;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.externalserverprotocol.PlayerFoodUpdatePacket;
+ 
+ public class CraftHumanEntity extends CraftLivingEntity implements HumanEntity {
+     private CraftInventoryPlayer inventory;
+     private final CraftInventory enderChest;
+-    protected final PermissibleBase perm = new PermissibleBase(this);
++    public final PermissibleBase perm = new PermissibleBase(this); // MultiPaper
+     private boolean op;
+     private GameMode mode;
+ 
+@@ -248,12 +_,12 @@
+ 
+     @Override
+     public boolean hasPermission(String name) {
+-        return this.perm.hasPermission(name);
++        return this.perm.hasPermission(name) || (this instanceof CraftPlayer player && player.getData("permission." + name) != null && Boolean.parseBoolean(player.getData("permission." + name))); // MultiPaper
+     }
+ 
+     @Override
+     public boolean hasPermission(Permission perm) {
+-        return this.perm.hasPermission(perm);
++        return this.perm.hasPermission(perm) || (this instanceof CraftPlayer player && player.getData("permission." + perm.getName()) != null && Boolean.parseBoolean(player.getData("permission." + perm.getName()))); // MultiPaper
+     }
+ 
+     @Override
+@@ -884,6 +_,7 @@
+     @Override
+     public void setSaturation(float value) {
+         this.getHandle().getFoodData().saturationLevel = value;
++        MultiPaper.broadcastPacketToExternalServers((ServerPlayer) getHandle(), new PlayerFoodUpdatePacket(getHandle())); // MultiPaper
+     }
+ 
+     @Override
+@@ -894,6 +_,7 @@
+     @Override
+     public void setFoodLevel(int value) {
+         this.getHandle().getFoodData().foodLevel = value;
++        MultiPaper.broadcastPacketToExternalServers((ServerPlayer) getHandle(), new PlayerFoodUpdatePacket(getHandle())); // MultiPaper
+     }
+ 
+     @Override

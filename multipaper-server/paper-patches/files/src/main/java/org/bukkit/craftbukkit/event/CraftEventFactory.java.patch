@@ -1,0 +1,19 @@
+--- a/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
++++ b/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
+@@ -254,6 +_,7 @@
+ import org.bukkit.inventory.view.AnvilView;
+ import org.bukkit.potion.PotionEffect;
+ import org.bukkit.util.Vector;
++import puregero.multipaper.MultiPaper;
+ 
+ public class CraftEventFactory {
+ 
+@@ -762,7 +_,7 @@
+ 
+                 List<Entity> entities = world.getEntities(entity, entity.getBoundingBox().inflate(radius, radius, radius));
+                 for (Entity e : entities) {
+-                    if (e instanceof net.minecraft.world.entity.ExperienceOrb loopItem) {
++                    if (e instanceof net.minecraft.world.entity.ExperienceOrb loopItem && !MultiPaper.isChunkExternal(world.getChunkIfLoaded(e.blockPosition()))) { // MultiPaper - Don't merge exp orbs on external servers
+                         // Paper start
+                         if (!loopItem.isRemoved() && xp.count == loopItem.count && (mergeUnconditionally || loopItem.value < maxValue) && new com.destroystokyo.paper.event.entity.ExperienceOrbMergeEvent((org.bukkit.entity.ExperienceOrb) entity.getBukkitEntity(), (org.bukkit.entity.ExperienceOrb) loopItem.getBukkitEntity()).callEvent()) { // Paper - ExperienceOrbMergeEvent
+                             long newTotal = (long)xp.value + (long)loopItem.value;

@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/level/block/entity/BeaconBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/BeaconBlockEntity.java
+@@ -99,6 +_,8 @@
+                 case 2:
+                     BeaconBlockEntity.this.secondaryPower = BeaconBlockEntity.filterEffect(BeaconMenu.decodeEffect(value));
+             }
++
++            BeaconBlockEntity.this.setChanged(); // MultiPaper - send this block entity to other server
+         }
+ 
+         @Override
+@@ -298,6 +_,7 @@
+         // Paper end - beacon activation/deactivation events
+         // Paper start - fix MC-153086
+         if (this.levels > 0 && !this.beamSections.isEmpty()) {
++        if (this.level.getChunkIfLoaded(getBlockPos()) != null && this.level.getChunkIfLoaded(getBlockPos()).loaded) // MultiPaper - Only play beacon deactivate sound if we aren't unloading the chunk
+         playSound(this.level, this.worldPosition, SoundEvents.BEACON_DEACTIVATE);
+         }
+         // Paper end

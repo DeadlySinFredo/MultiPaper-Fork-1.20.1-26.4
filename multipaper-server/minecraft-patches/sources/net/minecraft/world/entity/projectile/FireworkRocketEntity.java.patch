@@ -1,0 +1,26 @@
+--- a/net/minecraft/world/entity/projectile/FireworkRocketEntity.java
++++ b/net/minecraft/world/entity/projectile/FireworkRocketEntity.java
+@@ -311,6 +_,11 @@
+             compound.putUUID("SpawningEntity", this.spawningEntity);
+         }
+         // Paper end
++        // MultiPaper start
++        if (this.attachedToEntity != null) {
++            compound.putUUID("AttachedToEntity", this.attachedToEntity.getUUID());
++        }
++        // MultiPaper end
+     }
+ 
+     @Override
+@@ -336,6 +_,11 @@
+             this.spawningEntity = compound.getUUID("SpawningEntity");
+         }
+         // Paper end
++        // MultiPaper start
++        if (compound.hasUUID("AttachedToEntity") && this.level().getEntities().get(compound.getUUID("AttachedToEntity")) instanceof LivingEntity livingEntity) {
++            this.attachedToEntity = livingEntity;
++        }
++        // MultiPaper end
+     }
+ 
+     private List<FireworkExplosion> getExplosions() {

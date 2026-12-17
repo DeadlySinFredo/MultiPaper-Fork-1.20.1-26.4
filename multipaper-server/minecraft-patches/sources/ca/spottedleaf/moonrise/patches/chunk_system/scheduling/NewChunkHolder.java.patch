@@ -1,0 +1,178 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
+@@ -47,12 +_,20 @@
+ import net.minecraft.world.level.chunk.storage.SerializableChunkData;
+ import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
++import puregero.multipaper.ExternalServer;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.MultiPaperChunkHandler;
++import puregero.multipaper.MultiPaperEntitiesHandler;
++import puregero.multipaper.mastermessagingprotocol.messages.masterbound.SubscribeChunkMessage;
+ import java.lang.invoke.VarHandle;
+ import java.util.ArrayList;
+ import java.util.Iterator;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.Objects;
++import java.util.Set;
++import java.util.concurrent.CompletableFuture;
++import java.util.concurrent.ConcurrentHashMap;
+ import java.util.concurrent.atomic.AtomicBoolean;
+ import java.util.function.Consumer;
+ 
+@@ -68,6 +_,11 @@
+ 
+     public final ChunkTaskScheduler scheduler;
+ 
++    @org.jetbrains.annotations.Nullable public ExternalServer externalOwner; // MultiPaper - Chunk owner
++    public Set<ExternalServer> externalSubscribers = ConcurrentHashMap.newKeySet(); // MultiPaper - Chunk subscribers
++    public boolean hasExternalLockRequest = false; // MultiPaper - Have we sent a request to lock this chunk?
++    public Set<ExternalServer> externalEntitiesSubscribers = ConcurrentHashMap.newKeySet(); // MultiPaper - Entities subscribers
++
+     // load/unload state
+ 
+     // chunk data state
+@@ -158,6 +_,7 @@
+             if (result != null) {
+                 this.entityDataLoadTaskWaiters = null;
+                 this.pendingEntityChunk = result.left() == null ? EMPTY_ENTITY_CHUNK : result.left();
++                MultiPaper.runSync(() -> world.moonrise$getChunkTaskScheduler().chunkHolderManager.getOrCreateEntityChunk(chunkX, chunkZ, false)); // MultiPaper - we can't leave entities cached in nbt. We need all entities accessible in case another server updates the entities in the chunk
+                 if (result.right() != null) {
+                     LOGGER.error("Unhandled entity data load exception, data data will be lost: ", result.right());
+                 }
+@@ -449,6 +_,24 @@
+ 
+     private ChunkAccess currentChunk;
+ 
++    // MultiPaper start - listen for loading of the current chunk
++    private CompletableFuture<ChunkAccess> onCurrentChunkLoaded;
++    public CompletableFuture<ChunkAccess> onCurrentChunkLoaded() {
++        if (!this.hasGenerationTask()) {
++            if (onCurrentChunkLoaded == null || (onCurrentChunkLoaded.isDone() && onCurrentChunkLoaded.getNow(null) != currentChunk)) {
++                onCurrentChunkLoaded = CompletableFuture.completedFuture(currentChunk);
++            }
++            return onCurrentChunkLoaded;
++        }
++
++        if (onCurrentChunkLoaded == null || onCurrentChunkLoaded.isDone()) {
++            onCurrentChunkLoaded = new CompletableFuture<>();
++        }
++
++        return onCurrentChunkLoaded;
++    }
++    // MultiPaper end
++
+     // generation status state
+ 
+     /**
+@@ -696,6 +_,12 @@
+ 
+     // must hold scheduling lock
+     // returns string reason for why chunk should remain loaded, null otherwise
++    // MultiPaper start - is this chunk generating, or read by a generating neighbour?
++    public boolean isUsedForGeneration() {
++        return this.totalNeighboursUsingThisChunk != 0 || !this.neighboursWaitingForUs.isEmpty() || this.generationTask != null || this.requestedGenStatus != null;
++    }
++    // MultiPaper end
++
+     public final String isSafeToUnload() {
+         // is ticket level below threshold?
+         if (this.oldTicketLevel <= ChunkHolderManager.MAX_TICKET_LEVEL) {
+@@ -888,13 +_,14 @@
+         }
+     }
+ 
+-    void unloadStage2(final UnloadState state) {
++    void unloadStage2(final UnloadState state) { unloadStage2(state, false); } // MultiPaper - add option to not save chunk
++    void unloadStage2(final UnloadState state, boolean doNotSaveChunk) { // MultiPaper - add option to not save chunk
+         this.unloadState = null;
+         final ChunkAccess chunk = state.chunk();
+         final ChunkEntitySlices entityChunk = state.entityChunk();
+         final PoiChunk poiChunk = state.poiChunk();
+ 
+-        final boolean shouldLevelChunkNotSave = PlatformHooks.get().forceNoSave(chunk);
++        final boolean shouldLevelChunkNotSave = doNotSaveChunk || PlatformHooks.get().forceNoSave(chunk) || (chunk instanceof LevelChunk levelChunk && levelChunk.mustNotSave); // MultiPaper - add option to not save chunk
+ 
+         // unload chunk data
+         if (chunk != null) {
+@@ -912,10 +_,13 @@
+             if (chunk instanceof LevelChunk levelChunk) {
+                 this.world.unload(levelChunk);
+             }
++
++            MultiPaperChunkHandler.onChunkUnload(this, chunk, entityChunk); // MultiPaper
+         }
+ 
+         // unload entity data
+         if (entityChunk != null) {
++            if (!doNotSaveChunk) // MultiPaper - add option to not save chunk
+             this.saveEntities(entityChunk, true);
+             // yes this is a hack to pass the compound tag through...
+             final CompoundTag lastEntityUnload = this.lastEntityUnload;
+@@ -935,6 +_,7 @@
+             // we need to delay the callback until after determining transience, otherwise a potential loader could
+             // set entityChunk before we do
+             this.entityDataUnload.completable().complete(lastEntityUnload);
++            MultiPaperEntitiesHandler.onEntitiesUnload(this); // MultiPaper
+         }
+ 
+         // unload poi data
+@@ -1191,6 +_,7 @@
+                 for (int dx = -NEIGHBOUR_RADIUS; dx <= NEIGHBOUR_RADIUS; ++dx) {
+                     final NewChunkHolder holder = (dx | dz) == 0 ? this : this.scheduler.chunkHolderManager.getChunkHolder(dx + this.chunkX, dz + this.chunkZ);
+                     if (loaded) {
++                        if (holder == null) LOGGER.warn("Holder for ({},{}) is null while updating full status for ({},{})", dx + this.chunkX, dz + this.chunkZ, this.chunkX, this.chunkZ); // MultiPaper
+                         if (holder.setNeighbourFullLoaded(-dx, -dz)) {
+                             changedFullStatus.add(holder);
+                         }
+@@ -1497,6 +_,7 @@
+         final ChunkCompletion completion = new ChunkCompletion(newChunk, newStatus);
+         CHUNK_COMPLETION_ARRAY_HANDLE.setVolatile(this.chunkCompletions, newStatus.getIndex(), completion);
+         this.lastChunkCompletion = completion;
++        MultiPaper.getConnection().send(new SubscribeChunkMessage(world.getWorld().getName(), chunkX, chunkZ)); // MultiPaper - ensure we're subscribed to this chunk
+ 
+         final ChunkStatus requestedGenStatus = this.requestedGenStatus;
+ 
+@@ -1575,6 +_,8 @@
+ 
+             this.scheduleNeighbours(needsScheduling, scheduleList);
+         }
++
++        if (onCurrentChunkLoaded != null) onCurrentChunkLoaded.completeAsync(() -> currentChunk, world.getServer()::scheduleOnMain); // MultiPaper - listen for loading of the current chunk
+     }
+ 
+     private void scheduleNeighbours(final List<NewChunkHolder> needsScheduling, final List<ChunkProgressionTask> scheduleList) {
+@@ -1747,6 +_,8 @@
+             return false;
+         }
+         try {
++            chunk.tryMarkSaved(); // MultiPaper - set as saved before serializing
++            if (unloading) MultiPaper.willSaveChunk(this.world, this.chunkX, this.chunkZ); // MultiPaper
+             final SerializableChunkData chunkData = SerializableChunkData.copyOf(this.world, chunk);
+             PlatformHooks.get().chunkSyncSave(this.world, chunk, chunkData);
+ 
+@@ -1796,7 +_,7 @@
+                     return false;
+                 }
+                 try {
+-                    mergeFrom = MoonriseRegionFileIO.loadData(this.world, this.chunkX, this.chunkZ, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA, Priority.BLOCKING);
++                    mergeFrom = new CompoundTag(); // mergeFrom = MoonriseRegionFileIO.loadData(this.world, this.chunkX, this.chunkZ, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA, Priority.BLOCKING); // MultiPaper - Process transient entity chunks on the master
+                 } catch (final Exception ex) {
+                     LOGGER.error("Cannot merge transient entities for chunk (" + this.chunkX + "," + this.chunkZ + ") in world '" + WorldUtil.getWorldName(this.world) + "', data on disk will be replaced", ex);
+                 }
+@@ -1809,12 +_,14 @@
+                     return false;
+                 } else {
+                     ChunkEntitySlices.copyEntities(mergeFrom, save);
++                    save.putBoolean("multipaper.transient", true); // MultiPaper - Process transient entity chunks on the master
+                 }
+             }
+             if (save == null && this.lastEntitySaveNull) {
+                 return false;
+             }
+ 
++            MultiPaperEntitiesHandler.willWriteEntities(this); // MultiPaper
+             MoonriseRegionFileIO.scheduleSave(this.world, this.chunkX, this.chunkZ, save, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA);
+             this.lastEntitySaveNull = save == null;
+             if (unloading) {

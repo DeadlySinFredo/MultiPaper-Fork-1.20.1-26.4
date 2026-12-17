@@ -1,0 +1,40 @@
+--- a/src/main/java/io/papermc/paper/configuration/Configurations.java
++++ b/src/main/java/io/papermc/paper/configuration/Configurations.java
+@@ -117,6 +_,21 @@
+         }
+     }
+ 
++    // MultiPaper start - allow command line override
++    private void setFromProperties(String prefix, ConfigurationNode node) {
++        for (java.util.Map.Entry<Object, Object> property : System.getProperties().entrySet()) {
++            if (property.getKey().toString().startsWith(prefix)) {
++                String key = property.getKey().toString().substring(prefix.length());
++                try {
++                    node.node((Object[]) key.split("\\.")).set(property.getValue());
++                } catch (SerializationException e) {
++                    e.printStackTrace();
++                }
++            }
++        }
++    }
++    // MultiPaper end - allow command line override
++
+     protected G initializeGlobalConfiguration(final RegistryAccess registryAccess, final CheckedFunction<ConfigurationNode, G, SerializationException> creator) throws ConfigurateException {
+         final Path configFile = this.globalFolder.resolve(this.globalConfigFileName);
+         final YamlConfigurationLoader loader = this.createGlobalLoaderBuilder(registryAccess)
+@@ -133,6 +_,7 @@
+             this.verifyGlobalConfigVersion(node);
+         }
+         this.applyGlobalConfigTransformations(node);
++        setFromProperties("paper.global.", node); // MultiPaper - allow command line override
+         final G instance = creator.apply(node);
+         trySaveFileNode(loader, node, configFile.toString());
+         return instance;
+@@ -173,6 +_,7 @@
+             this.verifyWorldConfigVersion(contextMap, node);
+         }
+         this.applyWorldConfigTransformations(contextMap, node, null);
++        setFromProperties("paper.world.defaults.", node); // MultiPaper - allow command line override
+         final W instance = node.require(this.worldConfigClass);
+         node.set(this.worldConfigClass, instance);
+         this.trySaveFileNode(loader, node, configFile.toString());

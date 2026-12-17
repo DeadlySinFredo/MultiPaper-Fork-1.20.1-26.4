@@ -1,0 +1,17 @@
+--- a/net/minecraft/world/level/levelgen/structure/LegacyStructureDataHandler.java
++++ b/net/minecraft/world/level/levelgen/structure/LegacyStructureDataHandler.java
+@@ -175,9 +_,11 @@
+                 CompoundTag compoundTag = new CompoundTag();
+ 
+                 try {
+-                    compoundTag = storage.readTagFromDisk(string, DataFixTypes.SAVED_DATA_STRUCTURE_FEATURE_INDICES, 1493)
+-                        .getCompound("data")
+-                        .getCompound("Features");
++                    // MultiPaper start
++                    CompoundTag tag = storage.readTagFromDisk(string, DataFixTypes.SAVED_DATA_STRUCTURE_FEATURE_INDICES, 1493);
++                    if (tag == null) continue;
++                    compoundTag = tag.getCompound("data").getCompound("Features");
++                    // MultiPaper end
+                     if (compoundTag.isEmpty()) {
+                         continue;
+                     }

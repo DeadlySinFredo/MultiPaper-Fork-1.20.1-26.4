@@ -1,0 +1,31 @@
+--- a/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.java
++++ b/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.java
+@@ -60,6 +_,7 @@
+ import org.bukkit.util.BoundingBox;
+ import org.bukkit.util.RayTraceResult;
+ import org.bukkit.util.Vector;
++import puregero.multipaper.MultiPaper;
+ 
+ public class CraftBlock implements Block {
+     private final net.minecraft.world.level.LevelAccessor world;
+@@ -442,6 +_,20 @@
+     public int getBlockPower() {
+         return this.getBlockPower(BlockFace.SELF);
+     }
++
++    // MultiPaper start
++
++    @Override
++    public boolean isInExternalChunk() {
++        return MultiPaper.isChunkExternal((ServerLevel) world, position);
++    }
++
++    @Override
++    public boolean isInLocalChunk() {
++        return MultiPaper.isChunkLocal((ServerLevel) world, position);
++    }
++
++    // MultiPaper end
+ 
+     @Override
+     public boolean isEmpty() {

@@ -1,0 +1,62 @@
+--- a/net/minecraft/world/level/storage/DimensionDataStorage.java
++++ b/net/minecraft/world/level/storage/DimensionDataStorage.java
+@@ -31,6 +_,7 @@
+ import net.minecraft.util.datafix.DataFixTypes;
+ import net.minecraft.world.level.saveddata.SavedData;
+ import org.slf4j.Logger;
++import puregero.multipaper.MultiPaper;
+ 
+ public class DimensionDataStorage implements AutoCloseable {
+     private static final Logger LOGGER = LogUtils.getLogger();
+@@ -76,8 +_,11 @@
+     private <T extends SavedData> T readSavedData(BiFunction<CompoundTag, HolderLookup.Provider, T> reader, DataFixTypes dataFixType, String filename) {
+         try {
+             Path dataFile = this.getDataFile(filename);
+-            if (Files.exists(dataFile)) {
++            if (true || Files.exists(dataFile)) { // MultiPaper
+                 CompoundTag tagFromDisk = this.readTagFromDisk(filename, dataFixType, SharedConstants.getCurrentVersion().getDataVersion().getVersion());
++
++                if (tagFromDisk == null) return null; // MultiPaper
++
+                 return reader.apply(tagFromDisk.getCompound("data"), this.registries);
+             }
+         } catch (Exception var6) {
+@@ -94,8 +_,15 @@
+ 
+     public CompoundTag readTagFromDisk(String filename, DataFixTypes dataFixType, int version) throws IOException {
+         CompoundTag var8;
++        // MultiPaper start
++        byte[] data = MultiPaper.readData(this.getDataFile(filename).toString());
++        if (data == null || data.length == 0) {
++            return null;
++        }
+         try (
+-            InputStream inputStream = Files.newInputStream(this.getDataFile(filename));
++            // InputStream inputStream = Files.newInputStream(this.getDataFile(filename));
++            java.io.ByteArrayInputStream inputStream = new java.io.ByteArrayInputStream(data);
++        // MultiPaper end
+             PushbackInputStream pushbackInputStream = new PushbackInputStream(new FastBufferedInputStream(inputStream), 2);
+         ) {
+             CompoundTag compressed;
+@@ -182,7 +_,7 @@
+ 
+     private static void tryWrite(Path path, CompoundTag tag) {
+         try {
+-            NbtIo.writeCompressed(tag, path);
++            MultiPaper.writeData(path.toString(), tag); // NbtIo.writeCompressed(tag, path); // MultiPaper
+         } catch (IOException var3) {
+             LOGGER.error("Could not save data to {}", path.getFileName(), var3);
+         }
+@@ -196,4 +_,12 @@
+     public void close() {
+         this.saveAndJoin();
+     }
++
++    // MultiPaper start - save a PersistentBase
++    public void save(String id, SavedData savedData) {
++        if (savedData.isDirty()) {
++            tryWrite(this.getDataFile(id), savedData.save(this.registries));
++        }
++    }
++    // MultiPaper end
+ }

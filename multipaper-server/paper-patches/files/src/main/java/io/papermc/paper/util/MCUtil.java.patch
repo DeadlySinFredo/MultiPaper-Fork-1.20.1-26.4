@@ -1,0 +1,19 @@
+--- a/src/main/java/io/papermc/paper/util/MCUtil.java
++++ b/src/main/java/io/papermc/paper/util/MCUtil.java
+@@ -174,6 +_,16 @@
+         return (modX == 0 || modX == 15 || modZ == 0 || modZ == 15);
+     }
+ 
++    // MultiPaper start - Paper removed these in 1.21
++    public static org.bukkit.scheduler.BukkitTask scheduleTask(int ticks, Runnable runnable) {
++        return scheduleTask(ticks, runnable, null);
++    }
++
++    public static org.bukkit.scheduler.BukkitTask scheduleTask(int ticks, Runnable runnable, String taskName) {
++        return MinecraftServer.getServer().server.getScheduler().scheduleInternalTask(runnable, ticks, taskName);
++    }
++    // MultiPaper end
++
+     public static void scheduleAsyncTask(Runnable run) {
+         ASYNC_EXECUTOR.execute(run);
+     }

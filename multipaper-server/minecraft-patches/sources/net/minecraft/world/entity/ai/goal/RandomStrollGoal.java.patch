@@ -1,0 +1,21 @@
+--- a/net/minecraft/world/entity/ai/goal/RandomStrollGoal.java
++++ b/net/minecraft/world/entity/ai/goal/RandomStrollGoal.java
+@@ -2,6 +_,9 @@
+ 
+ import java.util.EnumSet;
+ import javax.annotation.Nullable;
++
++import net.minecraft.core.BlockPos;
++import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.world.entity.PathfinderMob;
+ import net.minecraft.world.entity.ai.util.DefaultRandomPos;
+ import net.minecraft.world.phys.Vec3;
+@@ -49,7 +_,7 @@
+             }
+ 
+             Vec3 position = this.getPosition();
+-            if (position == null) {
++            if (position == null || !((ServerLevel) this.mob.level()).isPositionEntityTicking(new BlockPos((int) position.x, (int) position.y, (int) position.z))) { // MultiPaper - don't wander into non-ticking chunks
+                 return false;
+             } else {
+                 this.wantedX = position.x;

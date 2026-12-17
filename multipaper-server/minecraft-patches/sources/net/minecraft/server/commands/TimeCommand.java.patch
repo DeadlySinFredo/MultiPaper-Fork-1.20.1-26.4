@@ -1,0 +1,27 @@
+--- a/net/minecraft/server/commands/TimeCommand.java
++++ b/net/minecraft/server/commands/TimeCommand.java
+@@ -7,6 +_,8 @@
+ import net.minecraft.commands.arguments.TimeArgument;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.server.level.ServerLevel;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.externalserverprotocol.TimeUpdatePacket;
+ 
+ public class TimeCommand {
+     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+@@ -63,6 +_,7 @@
+             org.bukkit.Bukkit.getPluginManager().callEvent(event);
+             if (!event.isCancelled()) {
+                 serverLevel.setDayTime(serverLevel.getDayTime() + event.getSkipAmount());
++                MultiPaper.broadcastPacketToExternalServers(new TimeUpdatePacket(serverLevel, true)); // MultiPaper
+             }
+             // CraftBukkit end
+         }
+@@ -79,6 +_,7 @@
+             org.bukkit.Bukkit.getPluginManager().callEvent(event);
+             if (!event.isCancelled()) {
+                 serverLevel.setDayTime(serverLevel.getDayTime() + event.getSkipAmount());
++                MultiPaper.broadcastPacketToExternalServers(new TimeUpdatePacket(serverLevel, true)); // MultiPaper
+             }
+             // CraftBukkit end
+         }

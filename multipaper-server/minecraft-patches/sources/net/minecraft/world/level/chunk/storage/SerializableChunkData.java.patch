@@ -1,0 +1,78 @@
+--- a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
++++ b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
+@@ -92,6 +_,7 @@
+     List<CompoundTag> blockEntities,
+     CompoundTag structureData
+     , @Nullable net.minecraft.nbt.Tag persistentDataContainer // CraftBukkit - persistentDataContainer
++    , boolean shouldSave // MultiPaper - chunks sent to other servers stay unsaved
+ ) {
+     public static final Codec<PalettedContainer<BlockState>> BLOCK_STATE_CODEC = PalettedContainer.codecRW(
+         Block.BLOCK_STATE_REGISTRY, BlockState.CODEC, PalettedContainer.Strategy.SECTION_STATES, Blocks.AIR.defaultBlockState(), null // Paper - Anti-Xray
+@@ -294,6 +_,7 @@
+                 list6,
+                 compound1
+                 , tag.get("ChunkBukkitValues") // CraftBukkit - ChunkBukkitValues
++                , tag.getBoolean("shouldSave") // MultiPaper
+             );
+         }
+     }
+@@ -406,6 +_,10 @@
+                 postLoadChunk(level, this.entities, this.blockEntities),
+                 BlendingData.unpack(this.blendingData)
+             );
++            // MultiPaper start - Keep copy of entities and block entities until they're loaded
++            ((LevelChunk) chunkAccess).entitiesToLoad = listOfCompoundsOrNull(this.entities);
++            ((LevelChunk) chunkAccess).blockEntitiesToLoad = listOfCompoundsOrNull(this.blockEntities);
++            // MultiPaper end
+         } else {
+             ProtoChunkTicks<Block> protoChunkTicks = ProtoChunkTicks.load(this.packedTicks.blocks());
+             ProtoChunkTicks<Fluid> protoChunkTicks1 = ProtoChunkTicks.load(this.packedTicks.fluids());
+@@ -445,6 +_,8 @@
+         Heightmap.primeHeightmaps(chunkAccess, set);
+         chunkAccess.setAllStarts(unpackStructureStart(StructurePieceSerializationContext.fromLevel(level), this.structureData, level.getSeed()));
+         chunkAccess.setAllReferences(unpackStructureReferences(level.registryAccess(), pos, this.structureData));
++        chunkAccess.tryMarkSaved(); // MultiPaper - No point saving something that we just loaded
++        if (this.shouldSave) chunkAccess.markUnsaved(); // MultiPaper
+ 
+         for (int i = 0; i < this.postProcessingSections.length; i++) {
+             chunkAccess.addPackedPostProcess(this.postProcessingSections[i], i);
+@@ -607,6 +_,7 @@
+                 list1,
+                 compoundTag
+                 , persistentDataContainer // CraftBukkit - persistentDataContainer
++                , chunk.isUnsaved() // MultiPaper
+             );
+         }
+     }
+@@ -618,6 +_,7 @@
+         compoundTag.putInt("zPos", this.chunkPos.z);
+         compoundTag.putLong("LastUpdate", this.lastUpdateTime); // Paper - Diff on change
+         compoundTag.putLong("InhabitedTime", this.inhabitedTime);
++        if (this.shouldSave) compoundTag.putBoolean("shouldSave", true); // MultiPaper
+         compoundTag.putString("Status", BuiltInRegistries.CHUNK_STATUS.getKey(this.chunkStatus).toString());
+         if (this.blendingData != null) {
+             BlendingData.Packed.CODEC
+@@ -761,8 +_,23 @@
+                     }
+                 }
+             }
++
++            // MultiPaper start - Keep copy of entities and block entities until they're loaded
++            chunk.entitiesToLoad = null;
++            chunk.blockEntitiesToLoad = null;
++            // MultiPaper end
+         };
+     }
++
++    // MultiPaper start
++    @Nullable
++    private static net.minecraft.nbt.ListTag listOfCompoundsOrNull(List<CompoundTag> list) {
++        if (list.isEmpty()) return null;
++        net.minecraft.nbt.ListTag listTag = new net.minecraft.nbt.ListTag();
++        listTag.addAll(list);
++        return listTag;
++    }
++    // MultiPaper end
+ 
+     private static CompoundTag packStructureData(
+         StructurePieceSerializationContext context, ChunkPos pos, Map<Structure, StructureStart> structureStarts, Map<Structure, LongSet> references

@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/level/chunk/storage/EntityStorage.java
++++ b/net/minecraft/world/level/chunk/storage/EntityStorage.java
+@@ -23,6 +_,7 @@
+ import net.minecraft.world.level.entity.ChunkEntities;
+ import net.minecraft.world.level.entity.EntityPersistentStorage;
+ import org.slf4j.Logger;
++import puregero.multipaper.MultiPaperEntitiesHandler;
+ 
+ public class EntityStorage implements EntityPersistentStorage<Entity> {
+     private static final Logger LOGGER = LogUtils.getLogger();
+@@ -91,6 +_,7 @@
+             if (this.emptyChunks.add(pos.toLong())) {
+                 this.reportSaveFailureIfPresent(this.simpleRegionStorage.write(pos, null), pos);
+             }
++            this.emptyChunks.remove(pos.toLong()); // MultiPaper - don't cache empty chunks
+         } else {
+             ListTag listTag = new ListTag();
+             final java.util.Map<net.minecraft.world.entity.EntityType<?>, Integer> savedEntityCounts = new java.util.HashMap<>(); // Paper - Entity load/save limit per chunk

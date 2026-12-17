@@ -1,0 +1,21 @@
+--- a/net/minecraft/network/Connection.java
++++ b/net/minecraft/network/Connection.java
+@@ -66,6 +_,8 @@
+ import org.slf4j.Marker;
+ import org.slf4j.MarkerFactory;
+ 
++import puregero.multipaper.MultiPaper;
++
+ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
+     private static final float AVERAGE_PACKETS_SMOOTHING = 0.75F;
+     private static final Logger LOGGER = LogUtils.getLogger();
+@@ -663,6 +_,9 @@
+     public void disconnect(DisconnectionDetails disconnectionDetails) {
+         this.preparing = false; // Spigot
+         this.clearPacketQueue(); // Paper - Optimize network
++        if (getPlayer() != null && getPlayer().hasRegisteredOnMaster) {
++            puregero.multipaper.MultiPaper.sendPlayerDisconnect(getPlayer()); // MultiPaper
++        }
+         if (this.channel == null) {
+             this.delayedDisconnect = disconnectionDetails;
+         }

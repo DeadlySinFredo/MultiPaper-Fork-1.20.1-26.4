@@ -1,0 +1,62 @@
+--- a/net/minecraft/world/entity/boss/EnderDragonPart.java
++++ b/net/minecraft/world/entity/boss/EnderDragonPart.java
+@@ -1,5 +_,9 @@
+ package net.minecraft.world.entity.boss;
+ 
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.util.UUID;
+ import javax.annotation.Nullable;
+ import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.network.protocol.Packet;
+@@ -13,19 +_,47 @@
+ import net.minecraft.world.entity.Pose;
+ import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+ import net.minecraft.world.item.ItemStack;
++import net.minecraft.util.Mth; // MultiPaper
+ 
+ public class EnderDragonPart extends Entity {
+     public final EnderDragon parentMob;
+     public final String name;
+     private final EntityDimensions size;
+ 
+-    public EnderDragonPart(EnderDragon parentMob, String name, float width, float height) {
++    public EnderDragonPart(EnderDragon parentMob, String name, float width, float height, String uuidSuffix) { // MultiPaper
+         super(parentMob.getType(), parentMob.level());
+         this.size = EntityDimensions.scalable(width, height);
+         this.refreshDimensions();
+         this.parentMob = parentMob;
+         this.name = name;
+-    }
++        // MultiPaper start
++        this.uuid = this.deterministicUUID(parentMob.getUUID().toString(), uuidSuffix);
++        this.stringUUID = this.uuid.toString();
++        // MultiPaper end
++    }
++
++    // MultiPaper start
++    public void regenerateUUID(EnderDragon owner, String uuidSuffix, int id) {
++        this.setId(id);
++        this.uuid = this.deterministicUUID(owner.getUUID().toString(), uuidSuffix);
++        this.stringUUID = this.uuid.toString();
++    }
++
++    private UUID deterministicUUID(String str1, String str2) {
++        try {
++            MessageDigest digest = MessageDigest.getInstance("SHA-256");
++            byte[] hash1 = digest.digest(str1.getBytes(StandardCharsets.UTF_8));
++            byte[] hash2 = digest.digest(str2.getBytes(StandardCharsets.UTF_8));
++            byte[] combinedHash = new byte[hash1.length + hash2.length];
++            System.arraycopy(hash1, 0, combinedHash, 0, hash1.length);
++            System.arraycopy(hash2, 0, combinedHash, hash1.length, hash2.length);
++
++            return UUID.nameUUIDFromBytes(combinedHash);
++        } catch (NoSuchAlgorithmException e) {
++            return Mth.createInsecureUUID(this.random);
++        }
++    }
++    // MultiPaper end
+ 
+     // Purpur start - Ridables
+     @Override

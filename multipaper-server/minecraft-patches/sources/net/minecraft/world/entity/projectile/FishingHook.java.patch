@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/entity/projectile/FishingHook.java
++++ b/net/minecraft/world/entity/projectile/FishingHook.java
+@@ -46,6 +_,8 @@
+ import net.minecraft.world.phys.Vec3;
+ import org.slf4j.Logger;
+ 
++import puregero.multipaper.MultiPaper; // MultiPaper
++
+ public class FishingHook extends Projectile {
+     private static final Logger LOGGER = LogUtils.getLogger();
+     private final RandomSource syncronizedRandom = RandomSource.create();
+@@ -302,6 +_,7 @@
+     }
+ 
+     private void catchingFish(BlockPos pos) {
++        if (!MultiPaper.isChunkLocal(this.level().getChunkIfLoaded(this.blockPosition()))) return; // MultiPaper - Only catch fish on our own chunks
+         ServerLevel serverLevel = (ServerLevel)this.level();
+         int i = 1;
+         BlockPos blockPos = pos.above();

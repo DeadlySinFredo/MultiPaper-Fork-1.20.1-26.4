@@ -1,0 +1,31 @@
+--- a/net/minecraft/server/players/UserBanList.java
++++ b/net/minecraft/server/players/UserBanList.java
+@@ -2,6 +_,9 @@
+ 
+ import com.google.gson.JsonObject;
+ import com.mojang.authlib.GameProfile;
++import puregero.multipaper.externalserverprotocol.BanPlayerPacket;
++import puregero.multipaper.externalserverprotocol.PardonPlayerPacket;
++
+ import java.io.File;
+ import java.util.Objects;
+ 
+@@ -28,4 +_,18 @@
+     protected String getKeyForUser(GameProfile obj) {
+         return obj.getId().toString();
+     }
++
++    // MultiPaper start
++    @Override
++    public void add(UserBanListEntry entry) {
++        super.add(entry);
++        BanPlayerPacket.broadcast(entry.getUser().getName(), entry.getUser().getId(), entry.created, entry.expires, entry.reason, entry.source);
++    }
++
++    @Override
++    public void remove(GameProfile key) {
++        super.remove(key);
++        PardonPlayerPacket.broadcast(key.getName(), key.getId());
++    }
++    // MultiPaper end
+ }

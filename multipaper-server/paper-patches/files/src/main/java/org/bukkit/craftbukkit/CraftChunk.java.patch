@@ -1,0 +1,31 @@
+--- a/src/main/java/org/bukkit/craftbukkit/CraftChunk.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftChunk.java
+@@ -52,6 +_,7 @@
+ import org.bukkit.generator.structure.Structure;
+ import org.bukkit.persistence.PersistentDataContainer;
+ import org.bukkit.plugin.Plugin;
++import puregero.multipaper.MultiPaper;
+ 
+ public class CraftChunk implements Chunk {
+     private final ServerLevel worldServer;
+@@ -213,6 +_,20 @@
+     public boolean unload(boolean save) {
+         return this.getWorld().unloadChunk(this.getX(), this.getZ(), save);
+     }
++
++    // MultiPaper start
++
++    @Override
++    public boolean isExternalChunk() {
++        return MultiPaper.isChunkExternal(this);
++    }
++
++    @Override
++    public boolean isLocalChunk() {
++        return MultiPaper.isChunkLocal(this);
++    }
++
++    // MultiPaper end
+ 
+     @Override
+     public boolean isForceLoaded() {

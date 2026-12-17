@@ -1,0 +1,50 @@
+--- a/net/minecraft/server/level/ServerPlayerGameMode.java
++++ b/net/minecraft/server/level/ServerPlayerGameMode.java
+@@ -3,6 +_,8 @@
+ import com.mojang.logging.LogUtils;
+ import java.util.Objects;
+ import javax.annotation.Nullable;
++
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.advancements.CriteriaTriggers;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+@@ -26,6 +_,9 @@
+ import net.minecraft.world.phys.Vec3;
+ import org.slf4j.Logger;
+ 
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.externalserverprotocol.DestroyAndAckPacket;
++import puregero.multipaper.externalserverprotocol.DestroyBlockPacket;
+ public class ServerPlayerGameMode {
+     private static final Logger LOGGER = LogUtils.getLogger();
+     public ServerLevel level;
+@@ -303,6 +_,14 @@
+     }
+ 
+     public void destroyAndAck(BlockPos pos, int sequence, String message) {
++        // MultiPaper start
++        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(this.level, pos);
++        if (MultiPaper.isChunkExternal(newChunkHolder)) {
++            newChunkHolder.externalOwner.getConnection().send(new DestroyAndAckPacket(player, pos, sequence, message));
++            this.player.destroyAndAckHandledByExternalServer = true;
++            return;
++        }
++        // MultiPaper end
+         if (this.destroyBlock(pos)) {
+             this.debugLogging(pos, true, sequence, message);
+         } else {
+@@ -312,6 +_,13 @@
+     }
+ 
+     public boolean destroyBlock(BlockPos pos) {
++        // MultiPaper start
++        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(this.level, pos);
++        if (MultiPaper.isChunkExternal(newChunkHolder)) {
++            newChunkHolder.externalOwner.getConnection().send(new DestroyBlockPacket(player, pos));
++            return false;
++        }
++        // MultiPaper end
+         BlockState blockState = this.level.getBlockState(pos);
+         // CraftBukkit start - fire BlockBreakEvent
+         org.bukkit.block.Block bblock = org.bukkit.craftbukkit.block.CraftBlock.at(this.level, pos);
