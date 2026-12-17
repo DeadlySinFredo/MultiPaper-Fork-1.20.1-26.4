@@ -53,7 +53,7 @@ Für die Tests wird kein Image geladen: `debian:12` liegt vor, das JDK des Hosts
 | Linie | Patches | Server-Build | Master-Build | Start | Zwei Server, eine Welt |
 |---|---|---|---|---|---|
 | 1.20.6 | ja (143 Server, 9 API) | ja | ja | ja | ja |
-| 1.21.1 | offen | offen | offen | offen | offen |
+| 1.21.1 | ja (149 Server, 8 API) | ja | ja | ja | ja |
 | 1.21.4 | offen | offen | offen | offen | offen |
 | 1.21.11 | offen | offen | offen | offen | offen |
 | 26.1.2 | offen | offen | offen | offen | offen |
@@ -96,3 +96,31 @@ Gebaute Jars (lokal, nicht im Repo), Ordner `../MultiPaperCloud-m11b-work/dist/1
 | `multipaper-paperclip-1.20.6-R0.1-SNAPSHOT-mojmap.jar` (Verteil-Jar) | `aec6097500fb974a46e9aaba28b5f328a9be8154cd522be8d5088827569ec81c` |
 | `multipaper-bundler-1.20.6-R0.1-SNAPSHOT-mojmap.jar` (Testlauf ohne Download) | `f7217a1c730b1b0b12eafaaa213798843fef74a02bc78189964058a1e9f92a70` |
 | `multipaper-master-2.12.3-all.jar` | `be26746ed526c1b26fbfd9c4e1f723438445695c91b851347cb3860f1d1bb61d` |
+
+## 1.21.1: Ergebnis
+
+Basis Purpur `ver/1.21.1` (803bf624), paperweight 1.7.3, Gradle 8.8, Java 21. Die Server-Commits aus 1.20.6 wurden per Cherry-Pick übernommen (142 von 143, Konflikte von Hand gelöst, rerere aktiv), dazu Commits für die API-Wechsel und für drei Fehler, die erst im Test auftraten.
+
+Was dafür geändert wurde:
+
+- Chunk-System: Paper nutzt seit 1.21 Moonrise (`ca.spottedleaf.moonrise…`). `NewChunkHolder`, `ChunkHolderManager`, `RegionFileIOThread`, `EntityLookup` und `ChunkEntitySlices` liegen in neuen Paketen; Zugriffe gehen über `moonrise$getChunkTaskScheduler()`, `moonrise$getEntityLookup()`, `moonrise$getTrackedEntity()`. `LevelChunk` bekommt wieder `getChunkHolder()` und `getPlayerChunk()` für den MultiPaper-Code. Die Tick-Liste `needsChangeBroadcasting` ist zurück, `UNLOAD_COOLDOWN` als Ticket-Typ ebenfalls.
+- Licht: Starlight steckt in Moonrise; MultiPaper wartet über `StarLightInterface.ServerLightQueue.getChunkFuture` auf das Licht und liest Nibbles über `starlight$getBlockNibbles`.
+- Dimensionswechsel und Respawn laufen über `DimensionTransition`; `PlayerRespawnPacket` überträgt jetzt den Respawn-Grund und den Zielort. Leinen hängen am Interface `Leashable` (MultiPaper ruft `Leashable.restoreLeashFromSave(entity)` auf). `InventoryView` ist ein Interface; die Slot-Korrektur für Spieler-Inventare steckt jetzt in `CraftAbstractInventoryView.convertSlot` statt in der API.
+- Paper hat interne Scheduler-Aufgaben entfernt. MultiPaper bringt `CraftScheduler.scheduleInternalTask` und `MCUtil.scheduleTask` zurück (auf Purpurs `MinecraftInternalPlugin`, Fehler gehen ins Log „MultiPaper“).
+- Kleinere API-Wechsel: `ResourceLocation.parse`, `GameProtocols.*_TEMPLATE`, `ChunkSerializer.read` mit `RegionStorageInfo`, `getPersistedStatus`, `CompoundTag.getAllKeys` statt `tags`. Paper `PooledObjects`/`PooledLinkedHashSets` gibt es nicht mehr.
+- spark-paper `1.10.105-SNAPSHOT` ist nicht mehr veröffentlicht; der Build nutzt `1.10.119-SNAPSHOT`.
+- Erzwungenes Neuladen eines Chunks: Meldet der Master einen weiter generierten Stand, entlädt MultiPaper den eigenen Proto-Chunk ohne Speichern und lädt ihn neu. In 1.21 liest die Weltgenerierung Nachbarchunks während sie läuft aus deren Holdern, und Moonrise erwartet für jeden Chunk mit Ticket einen Holder. Das Neuladen wartet deshalb, solange der Chunk oder ein Nachbar im Umkreis von 8 Chunks generiert wird, legt für einen Chunk mit Ticket sofort einen neuen Holder an (unter der Scheduling-Sperre der Nachbarn) und lässt einen inzwischen fertigen Chunk in Ruhe. Der Spieler-Chunk-Lader wartet einen Tick, wenn ein Chunk gerade neu geladen wird. Ohne das stürzte s2 im Spieler-Test reproduzierbar ab.
+
+Weggelassen, weil in 1.21.1 überholt: der Cache für den Chunk-Status auf der Platte („Don't load chunk status from the disk“, Moonrise hat keinen), `cachedSingleHashSet` des externen Spielers.
+
+Offen: wie 1.20.6 (Spawner-Performance, `doesRegionFileExist`, `WorldUUID`-Meldung beim ersten Start). In einem von drei Testläufen mit Fix (`test/1211e`) meldete s2 einmal „Failed to sync entity id“ für eine Minecart-Kiste: s2 hatte sie aus der Region-Datei geladen (dort steht keine Entity-ID), s1 schickte danach ein Update mit seiner ID. Das ist eine Warnung mit Stacktrace, kein Absturz; die Logik ist unverändert aus 1.20.x.
+
+Test (2026-12-17, wie bei 1.20.6, Client mit MCProtocolLib `1.21-SNAPSHOT`): Ergebnis in `../MultiPaperCloud-m11b-work/test/1211f/` (`run-summary.txt`, `sync-test.txt`, `player-test.txt`, `player-test/`). Sync-Test bestanden; Spieler-Test bestanden (Beitritt über Velocity auf s1 und s2, `/servers` je ein Spieler, Tab-Liste und Spieler-Entity in beide Richtungen, Schwein von s1 auf s2 sichtbar, keine Exceptions in beiden Logs). Patches neu angewendet ergeben dieselben Bäume wie vor `rebuildPatches`.
+
+Gebaute Jars (lokal, nicht im Repo), Ordner `../MultiPaperCloud-m11b-work/dist/1.21.1/`:
+
+| Jar | SHA-256 |
+|---|---|
+| `multipaper-paperclip-1.21.1-R0.1-SNAPSHOT-mojmap.jar` (Verteil-Jar) | `abc764f1da0ca49af02393064efa4ff1550b2856b6cd3f86f7dcc27a97968dec` |
+| `multipaper-bundler-1.21.1-R0.1-SNAPSHOT-mojmap.jar` (Testlauf ohne Download) | `272718c31192513c6e0a3eff151120302c4b8a92f98642ef1fd268653c11d21a` |
+| `multipaper-master-2.12.3-all.jar` | `d38619c2d093525f14aa508e838123a9df63825150da3ebb787058440de2d7b9` |
