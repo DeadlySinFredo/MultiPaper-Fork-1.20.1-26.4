@@ -1,0 +1,29 @@
+--- a/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
+@@ -394,7 +_,8 @@
+ 
+         org.bukkit.event.player.PlayerKickEvent event = new org.bukkit.event.player.PlayerKickEvent(this.player.getBukkitEntity(), io.papermc.paper.adventure.PaperAdventure.asAdventure(disconnectionDetails.reason()), leaveMessage, cause); // Paper - adventure & kick event causes
+ 
+-        if (this.cserver.getServer().isRunning()) {
++        boolean shouldKick = this.shouldKick(disconnectionDetails.reason()); // MultiPaper
++        if (this.cserver.getServer().isRunning() && shouldKick) { // MultiPaper
+             this.cserver.getPluginManager().callEvent(event);
+         }
+ 
+@@ -406,9 +_,16 @@
+         this.disconnect0(new DisconnectionDetails(io.papermc.paper.adventure.PaperAdventure.asVanilla(event.reason()), disconnectionDetails.report(), disconnectionDetails.bugReportLink()), event.leaveMessage()); // Paper - Adventure & use kick event leave message
+     }
+ 
++    // MultiPaper start - don't run kick event or send a kick for external disconnects
++    private boolean shouldKick(Component reason) {
++        return reason != puregero.multipaper.externalserverprotocol.PlayerRemovePacket.EXTERNAL_DISCONNECT_COMPONENT && !(reason == puregero.multipaper.externalserverprotocol.PlayerRemovePacket.LOGGED_IN_FROM_ANOTHER_LOCATION && this.player instanceof puregero.multipaper.ExternalPlayer);
++    }
++    // MultiPaper end
++
+     private void disconnect0(DisconnectionDetails disconnectionDetails, @Nullable net.kyori.adventure.text.Component leaveMessage) { // Paper - use kick event leave message
+         // CraftBukkit end
+         this.player.quitReason = org.bukkit.event.player.PlayerQuitEvent.QuitReason.KICKED; // Paper - Add API for quit reason
++        if (this.shouldKick(disconnectionDetails.reason())) // MultiPaper
+         this.connection
+             .send(
+                 new ClientboundDisconnectPacket(disconnectionDetails.reason()),

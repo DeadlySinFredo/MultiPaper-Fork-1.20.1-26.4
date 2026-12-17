@@ -1,0 +1,67 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
+@@ -13,6 +_,7 @@
+ import net.minecraft.nbt.Tag;
+ import net.minecraft.server.level.FullChunkStatus;
+ import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.util.Mth;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.EntitySpawnReason;
+@@ -24,10 +_,14 @@
+ import net.minecraft.world.level.chunk.storage.EntityStorage;
+ import net.minecraft.world.level.entity.Visibility;
+ import net.minecraft.world.phys.AABB;
++import puregero.multipaper.ExternalPlayer;
++import puregero.multipaper.MultiPaperEntitiesHandler;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+ import java.util.Iterator;
++import java.util.LinkedList;
+ import java.util.List;
++import java.util.Queue;
+ import java.util.function.Predicate;
+ 
+ public final class ChunkEntitySlices {
+@@ -38,11 +_,11 @@
+     public final int chunkZ;
+     public final Level world;
+ 
+-    private final EntityCollectionBySection allEntities;
+-    private final EntityCollectionBySection hardCollidingEntities;
+-    private final Reference2ObjectOpenHashMap<Class<? extends Entity>, EntityCollectionBySection> entitiesByClass;
+-    private final Reference2ObjectOpenHashMap<EntityType<?>, EntityCollectionBySection> entitiesByType;
+-    private final EntityList entities = new EntityList();
++    protected final EntityCollectionBySection allEntities;
++    protected final EntityCollectionBySection hardCollidingEntities;
++    protected final Reference2ObjectOpenHashMap<Class<? extends Entity>, EntityCollectionBySection> entitiesByClass;
++    protected final Reference2ObjectOpenHashMap<EntityType<?>, EntityCollectionBySection> entitiesByType;
++    public final EntityList entities = new EntityList(); // MultiPaper - make public
+ 
+     public FullChunkStatus status;
+     public final ChunkData chunkData;
+@@ -171,6 +_,24 @@
+                     }
+                 }
+             }
++            // MultiPaper start - clear external player vehicles
++            if (MultiPaperEntitiesHandler.getControllingPassenger(entity) != null) {
++                Queue<Entity> toRemove = new LinkedList<>();
++                Entity toRemoveEntity = entity.getRootVehicle();
++                do {
++                    toRemove.addAll(toRemoveEntity.getPassengers());
++                    toRemoveEntity.forceEjectPassengers();
++                    if (!(toRemoveEntity instanceof ServerPlayer)) {
++                        toRemoveEntity.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
++                    }
++                } while ((toRemoveEntity = toRemove.poll()) != null);
++            }
++            // MultiPaper end
++            // MultiPaper start - remove external players anyway so that this chunk can be unloaded
++            if (entity instanceof ExternalPlayer) {
++                removeEntity(entity, ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity) entity).moonrise$getSectionY());
++            }
++            // MultiPaper end
+         }
+ 
+         return this.entities.size() != 0;

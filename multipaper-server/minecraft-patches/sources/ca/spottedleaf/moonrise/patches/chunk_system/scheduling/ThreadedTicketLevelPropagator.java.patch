@@ -1,0 +1,65 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ThreadedTicketLevelPropagator.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ThreadedTicketLevelPropagator.java
+@@ -1301,7 +_,7 @@
+ 
+     /*
+     private static final java.util.Random random = new java.util.Random(4L);
+-    private static final List<io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void>> walkers =
++    private static final List<ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void>> walkers =
+         new java.util.ArrayList<>();
+     static final int PLAYERS = 0;
+     static final int RAD_BLOCKS = 10000;
+@@ -1315,7 +_,7 @@
+     static final int TP_BACK_PLAYERS = 200;
+     static final double TP_BACK_CHANCE = 0.25;
+     static final double TP_STEAL_CHANCE = 0.25;
+-    private static final List<io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void>> tpBack =
++    private static final List<ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void>> tpBack =
+         new java.util.ArrayList<>();
+ 
+     public static void main(final String[] args) {
+@@ -1354,7 +_,7 @@
+                     int posX = random.nextInt(-rad, rad + 1);
+                     int posZ = random.nextInt(-rad, rad + 1);
+ 
+-                    io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void> map = new io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<>(null) {
++                    ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void> map = new ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<>(null) {
+                         @Override
+                         protected void addCallback(Void parameter, int chunkX, int chunkZ) {
+                             int src = 45 - 31 + 1;
+@@ -1378,7 +_,7 @@
+                     int posX = random.nextInt(-rad, rad + 1);
+                     int posZ = random.nextInt(-rad, rad + 1);
+ 
+-                    io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void> map = new io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<>(null) {
++                    ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void> map = new ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<>(null) {
+                         @Override
+                         protected void addCallback(Void parameter, int chunkX, int chunkZ) {
+                             int src = 45 - 31 + 1;
+@@ -1403,7 +_,7 @@
+                         continue;
+                     }
+ 
+-                    io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void> map = walkers.get(i);
++                    ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void> map = walkers.get(i);
+ 
+                     int updateX = random.nextInt(-1, 2);
+                     int updateZ = random.nextInt(-1, 2);
+@@ -1420,7 +_,7 @@
+                     int posX = random.nextInt(-rad, rad + 1);
+                     int posZ = random.nextInt(-rad, rad + 1);
+ 
+-                    io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void> map = walkers.get(i);
++                    ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void> map = walkers.get(i);
+ 
+                     map.update(posX, posZ, VD);
+                 }
+@@ -1430,7 +_,7 @@
+                         continue;
+                     }
+ 
+-                    io.papermc.paper.chunk.system.RegionizedPlayerChunkLoader.SingleUserAreaMap<Void> map = tpBack.get(i);
++                    ca.spottedleaf.moonrise.common.misc.SingleUserAreaMap<Void> map = tpBack.get(i);
+ 
+                     map.update(-map.lastChunkX, -map.lastChunkZ, random.nextInt(1, 63));
+ 

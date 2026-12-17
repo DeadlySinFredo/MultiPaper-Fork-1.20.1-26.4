@@ -1,0 +1,71 @@
+--- a/net/minecraft/world/level/storage/PlayerDataStorage.java
++++ b/net/minecraft/world/level/storage/PlayerDataStorage.java
+@@ -19,14 +_,17 @@
+ import net.minecraft.world.entity.player.Player;
+ import org.bukkit.craftbukkit.entity.CraftPlayer;
+ import org.slf4j.Logger;
++import puregero.multipaper.MultiPaper;
+ 
+ public class PlayerDataStorage {
+     private static final Logger LOGGER = LogUtils.getLogger();
+     private final File playerDir;
++    private final LevelStorageSource.LevelStorageAccess session; // MultiPaper
+     protected final DataFixer fixerUpper;
+     private static final DateTimeFormatter FORMATTER = FileNameDateFormatter.create();
+ 
+     public PlayerDataStorage(LevelStorageSource.LevelStorageAccess levelStorageAccess, DataFixer fixerUpper) {
++        this.session = levelStorageAccess; // MultiPaper
+         this.fixerUpper = fixerUpper;
+         this.playerDir = levelStorageAccess.getLevelPath(LevelResource.PLAYER_DATA_DIR).toFile();
+         this.playerDir.mkdirs();
+@@ -36,6 +_,14 @@
+         if (org.spigotmc.SpigotConfig.disablePlayerDataSaving) return; // Spigot
+         try {
+             CompoundTag compoundTag = player.saveWithoutId(new CompoundTag());
++
++            // MultiPaper start
++            if (true) {
++                MultiPaper.writePlayer(session.levelDirectory.path().getFileName().toString(), player.getStringUUID(), compoundTag);
++                return;
++            }
++            // MultiPaper end
++
+             Path path = this.playerDir.toPath();
+             Path path1 = Files.createTempFile(path, player.getStringUUID() + "-", ".dat");
+             NbtIo.writeCompressed(compoundTag, path1);
+@@ -61,6 +_,19 @@
+     }
+ 
+     private Optional<CompoundTag> load(String name, String stringUuid, String suffix) { // CraftBukkit
++        // MultiPaper start - player data lives on the master
++        if (true) {
++            if (!".dat".equals(suffix)) {
++                return Optional.empty();
++            }
++            try {
++                return Optional.ofNullable(MultiPaper.readPlayer(this.session.levelDirectory.path().getFileName().toString(), stringUuid));
++            } catch (Exception exception) {
++                PlayerDataStorage.LOGGER.warn("Failed to load player data for {}", name, exception);
++                return Optional.empty();
++            }
++        }
++        // MultiPaper end
+         File file = new File(this.playerDir, stringUuid + suffix); // CraftBukkit
+         // Spigot start
+         boolean usingWrongFile = false;
+@@ -92,6 +_,7 @@
+     public Optional<CompoundTag> load(Player player) {
+         // CraftBukkit start
+         return this.load(player.getName().getString(), player.getStringUUID()).map((tag) -> {
++            /* // MultiPaper - player files live on the master, the local file's age means nothing
+             if (player instanceof ServerPlayer serverPlayer) {
+                 CraftPlayer craftPlayer = serverPlayer.getBukkitEntity();
+                 // Only update first played if it is older than the one we have
+@@ -100,6 +_,7 @@
+                     craftPlayer.setFirstPlayed(modified);
+                 }
+             }
++            */ // MultiPaper
+ 
+             player.load(tag); // From below
+             return tag;

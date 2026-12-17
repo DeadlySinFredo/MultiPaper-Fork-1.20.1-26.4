@@ -1,0 +1,11 @@
+--- a/src/main/java/org/bukkit/command/Command.java
++++ b/src/main/java/org/bukkit/command/Command.java
+@@ -116,7 +_,7 @@
+         Player senderPlayer = sender instanceof Player ? (Player) sender : null;
+ 
+         ArrayList<String> matchedPlayers = new ArrayList<String>();
+-        for (Player player : sender.getServer().getOnlinePlayers()) {
++        for (Player player : sender.getServer().getAllOnlinePlayers()) { // MultiPaper
+             String name = player.getName();
+             if ((senderPlayer == null || senderPlayer.canSee(player)) && StringUtil.startsWithIgnoreCase(name, lastWord)) {
+                 matchedPlayers.add(name);

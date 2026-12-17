@@ -1,0 +1,85 @@
+--- a/purpur-server/build.gradle.kts
++++ b/purpur-server/build.gradle.kts
+@@ -22,6 +_,7 @@
+     // gitFilePatches = true
+ 
+     val purpur = forks.register("purpur") {
++        rootDirectory = upstreamsDirectory().map { it.dir("purpur") }
+         upstream.patchDir("paperServer") {
+             upstreamPath = "paper-server"
+             excludes = setOf("src/minecraft", "patches", "build.gradle.kts")
+@@ -29,7 +_,22 @@
+             outputDir = rootDirectory.dir("paper-server")
+         }
+     }
+-    activeFork = purpur
++
++    val multipaper = forks.register("multipaper") {
++        forks = purpur
++        upstream.patchRepo("paperServer") {
++            upstreamRepo = purpur.patchedRepo("paperServer")
++            patchesDir = rootDirectory.dir("multipaper-server/paper-patches")
++            outputDir = rootDirectory.dir("paper-server")
++        }
++        upstream.patchDir("purpurServer") {
++            upstreamPath = "purpur-server"
++            excludes = setOf("src/minecraft", "paper-patches", "minecraft-patches", "build.gradle.kts", "build.gradle.kts.patch")
++            patchesDir = rootDirectory.dir("multipaper-server/purpur-patches")
++            outputDir = rootDirectory.dir("purpur-server")
++        }
++    }
++    activeFork = multipaper // MultiPaper
+ 
+     spigot {
+         buildDataRef = "3edaf46ec1eed4115ce1b18d2846cded42577e42"
+@@ -115,10 +_,14 @@
+     main {
+         java { srcDir("../paper-server/src/main/java") }
+         resources { srcDir("../paper-server/src/main/resources") }
++        java { srcDir("../purpur-server/src/main/java") } // MultiPaper
++        resources { srcDir("../purpur-server/src/main/resources") } // MultiPaper
+     }
+     test {
+         java { srcDir("../paper-server/src/test/java") }
+         resources { srcDir("../paper-server/src/test/resources") }
++        java { srcDir("../purpur-server/src/test/java") } // MultiPaper
++        resources { srcDir("../purpur-server/src/test/resources") } // MultiPaper
+     }
+ }
+ 
+@@ -142,7 +_,10 @@
+ }
+ 
+ dependencies {
+-    implementation(project(":purpur-api"))
++    implementation(project(":multipaper-api")) // MultiPaper
++    implementation(project(":multipaper-mastermessagingprotocol")) // MultiPaper
++    implementation("com.github.luben:zstd-jni:1.5.2-2") // MultiPaper
++    implementation("io.methvin:directory-watcher:0.15.0") // MultiPaper
+     implementation("ca.spottedleaf:concurrentutil:0.0.3")
+     implementation("org.jline:jline-terminal-ffm:3.27.1") // use ffm on java 22+
+     implementation("org.jline:jline-terminal-jni:3.27.1") // fall back to jni on java 21
+@@ -211,19 +_,19 @@
+         val build = System.getenv("BUILD_NUMBER") ?: null
+         val buildTime = if (build != null) Instant.now() else Instant.EPOCH
+         val gitHash = git.exec(providers, "rev-parse", "--short=7", "HEAD").get().trim()
+-        val implementationVersion = "$mcVersion-${build ?: "DEV"}-$gitHash"
++        val implementationVersion = "MultiPaper-$mcVersion-${build ?: "DEV"}-$gitHash"
+         val date = git.exec(providers, "show", "-s", "--format=%ci", gitHash).get().trim()
+         val gitBranch = git.exec(providers, "rev-parse", "--abbrev-ref", "HEAD").get().trim()
+         attributes(
+             "Main-Class" to "org.bukkit.craftbukkit.Main",
+-            "Implementation-Title" to "Purpur", // Purpur
++            "Implementation-Title" to "MultiPaper", // MultiPaper
+             "Implementation-Version" to implementationVersion,
+             "Implementation-Vendor" to date,
+             "Specification-Title" to "Purpur", // Purpur
+             "Specification-Version" to project.version,
+             "Specification-Vendor" to "Purpur Team", // Purpur
+-            "Brand-Id" to "purpurmc:purpur", // Purpur
+-            "Brand-Name" to "Purpur", // Purpur
++            "Brand-Id" to "multipaper:multipaper", // MultiPaper
++            "Brand-Name" to "MultiPaper", // MultiPaper
+             "Build-Number" to (build ?: ""),
+             "Build-Time" to buildTime.toString(),
+             "Git-Branch" to gitBranch,

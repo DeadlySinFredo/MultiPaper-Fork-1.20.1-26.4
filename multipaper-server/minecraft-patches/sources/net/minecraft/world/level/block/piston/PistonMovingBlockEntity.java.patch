@@ -1,0 +1,43 @@
+--- a/net/minecraft/world/level/block/piston/PistonMovingBlockEntity.java
++++ b/net/minecraft/world/level/block/piston/PistonMovingBlockEntity.java
+@@ -10,6 +_,7 @@
+ import net.minecraft.core.registries.Registries;
+ import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.nbt.NbtUtils;
++import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.util.Mth;
+ import net.minecraft.world.entity.Entity;
+@@ -29,12 +_,13 @@
+ import net.minecraft.world.phys.Vec3;
+ import net.minecraft.world.phys.shapes.Shapes;
+ import net.minecraft.world.phys.shapes.VoxelShape;
++import puregero.multipaper.MultiPaper;
+ 
+ public class PistonMovingBlockEntity extends BlockEntity {
+     private static final int TICKS_TO_EXTEND = 2;
+     private static final double PUSH_OFFSET = 0.01;
+     public static final double TICK_MOVEMENT = 0.51;
+-    private BlockState movedState = Blocks.AIR.defaultBlockState();
++    public BlockState movedState = Blocks.AIR.defaultBlockState(); // MultiPaper - make public
+     private Direction direction = Direction.DOWN; // Paper - default to first value to avoid NPE
+     private boolean extending;
+     private boolean isSourcePiston;
+@@ -265,7 +_,7 @@
+     }
+ 
+     public void finalTick() {
+-        if (this.level != null && (this.progressO < 1.0F || this.level.isClientSide)) {
++        if (this.level != null && (this.progressO < 1.0F || this.level.isClientSide) && !MultiPaper.isChunkExternal((ServerLevel) level, getBlockPos())) { // MultiPaper
+             this.progress = 1.0F;
+             this.progressO = this.progress;
+             this.level.removeBlockEntity(this.worldPosition);
+@@ -325,6 +_,8 @@
+             if (blockEntity.progress >= 1.0F) {
+                 blockEntity.progress = 1.0F;
+             }
++
++            blockEntity.setChanged(); // MultiPaper
+         }
+     }
+ 

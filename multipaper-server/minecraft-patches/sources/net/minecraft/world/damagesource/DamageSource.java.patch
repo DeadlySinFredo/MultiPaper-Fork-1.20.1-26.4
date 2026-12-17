@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/damagesource/DamageSource.java
++++ b/net/minecraft/world/damagesource/DamageSource.java
+@@ -148,7 +_,7 @@
+         return this.causingEntity == this.directEntity;
+     }
+ 
+-    public DamageSource(Holder<DamageType> type, @Nullable Entity directEntity, @Nullable Entity causingEntity, @Nullable Vec3 damageSourcePosition) {
++    public DamageSource(Holder<DamageType> type, @Nullable Entity directEntity, @Nullable Entity causingEntity, @Nullable Vec3 damageSourcePosition) { // MultiPaper - make public
+         this.type = type;
+         this.causingEntity = causingEntity;
+         this.directEntity = directEntity;

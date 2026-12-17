@@ -1,0 +1,181 @@
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
+@@ -1,5 +_,6 @@
+ package org.bukkit.craftbukkit.entity;
+ 
++import java.util.concurrent.ConcurrentHashMap; // MultiPaper
+ import com.google.common.base.Preconditions;
+ import com.google.common.collect.ImmutableList;
+ import com.google.common.collect.ImmutableSet;
+@@ -42,6 +_,7 @@
+ import java.util.logging.Logger;
+ import java.util.stream.Collectors;
+ import javax.annotation.Nullable;
++import io.papermc.paper.adventure.PaperAdventure;
+ import net.minecraft.advancements.AdvancementProgress;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Holder;
+@@ -202,12 +_,19 @@
+ import org.jetbrains.annotations.NotNull;
+ 
+ import net.md_5.bungee.api.chat.BaseComponent; // Spigot
++import puregero.multipaper.ExternalPlayer;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.externalserverprotocol.PlayerDataUpdatePacket;
++import puregero.multipaper.externalserverprotocol.PlayerListNameUpdatePacket;
++import puregero.multipaper.externalserverprotocol.PlayerSayChatPacket;
+ 
+ @DelegateDeserialization(CraftOfflinePlayer.class)
+ public class CraftPlayer extends CraftHumanEntity implements Player {
+     private long firstPlayed = 0;
+     private long lastPlayed = 0;
+     private boolean hasPlayedBefore = false;
++    public ConcurrentHashMap<String, String> data = new ConcurrentHashMap<>(); // MultiPaper
++    public ConcurrentHashMap<String, String> persistentData = new ConcurrentHashMap<>(); // MultiPaper
+     private final ConversationTracker conversationTracker = new ConversationTracker();
+     private final Set<String> channels = new HashSet<String>();
+     private final Map<UUID, Set<WeakReference<Plugin>>> invertedVisibilityEntities = new HashMap<>();
+@@ -377,6 +_,16 @@
+         if (getHandle().connection == null) return null;
+         return getHandle().connection.connection.virtualHost;
+     }
++
++    @Override
++    public boolean isInExternalChunk() {
++        return false;
++    }
++
++    @Override
++    public boolean isInLocalChunk() {
++        return false;
++    }
+     // Paper end
+ 
+     @Override
+@@ -568,6 +_,7 @@
+                 player.connection.send(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, getHandle()));
+             }
+         }
++        MultiPaper.broadcastPacketToExternalServers(getHandle(), new PlayerListNameUpdatePacket(getHandle())); // MultiPaper
+     }
+     @Override
+     public net.kyori.adventure.text.Component playerListName() {
+@@ -604,6 +_,7 @@
+                 player.connection.send(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, this.getHandle()));
+             }
+         }
++        MultiPaper.broadcastPacketToExternalServers(getHandle(), new PlayerListNameUpdatePacket(getHandle())); // MultiPaper
+     }
+ 
+     @Override
+@@ -697,6 +_,14 @@
+         final ServerGamePacketListenerImpl connection = this.getHandle().connection;
+         if (connection != null) {
+             connection.disconnect(message == null ? net.kyori.adventure.text.Component.empty() : message, cause);
++        // MultiPaper start - kick even without a connection - Todo: Paper has removed networkmanager from player class comment for now.
++        } else {
++            //final Component ichatbasecomponent = PaperAdventure.asVanilla(message);
++            //this.getHandle().quitReason = org.bukkit.event.player.PlayerQuitEvent.QuitReason.KICKED;
++            //this.getHandle().networkManager.send(new ClientboundDisconnectPacket(ichatbasecomponent), PacketSendListener.thenRun(() -> {
++            //   this.getHandle().networkManager.disconnect(ichatbasecomponent);
++            //}));
++        // MultiPaper end
+         }
+     }
+ 
+@@ -1542,6 +_,7 @@
+ 
+     @Override
+     public void saveData() {
++        if (MultiPaper.isExternalPlayer(this.getHandle())) return; // MultiPaper
+         this.server.getHandle().playerIo.save(this.getHandle());
+     }
+ 
+@@ -1606,6 +_,60 @@
+         }
+     }
+ 
++    // MultiPaper start
++
++    @Override
++    public boolean isExternalPlayer() {
++        return MultiPaper.isExternalPlayer(this);
++    }
++
++    @Override
++    public boolean isLocalPlayer() {
++        return MultiPaper.isRealPlayer(this);
++    }
++
++    @Override
++    public String getData(String key) {
++        return data.get(key);
++    }
++
++    @Override
++    public void setData(String key, String value) {
++        if (value != null) {
++            data.put(key, value);
++        } else {
++            data.remove(key);
++        }
++        MultiPaper.broadcastPacketToExternalServers(getHandle(), new PlayerDataUpdatePacket(this, false, key, value));
++    }
++
++    @Override
++    public String getPersistentData(String key) {
++        return persistentData.get(key);
++    }
++
++    @Override
++    public void setPersistentData(String key, String value) {
++        if (value != null) {
++            persistentData.put(key, value);
++        } else {
++            persistentData.remove(key);
++        }
++        MultiPaper.broadcastPacketToExternalServers(getHandle(), new PlayerDataUpdatePacket(this, true, key, value));
++    }
++
++    @Override
++    public void chatOnOtherServers(@NotNull String msg) {
++        MultiPaper.broadcastPacketToExternalServers(getHandle(), new PlayerSayChatPacket(getHandle(), msg));
++    }
++
++    @Override
++    public String getExternalServerName() {
++        return getHandle() instanceof ExternalPlayer externalPlayer ? externalPlayer.externalServerConnection.externalServer.getName() : null;
++    }
++
++    // MultiPaper end
++
+     @Override
+     public Collection<EnderPearl> getEnderPearls() {
+         return this.getHandle().getEnderPearls().stream().map((e) -> (EnderPearl) e.getBukkitEntity()).collect(Collectors.toList());
+@@ -2397,6 +_,13 @@
+                 handle.keepLevel = data.getBoolean("keepLevel");
+             }
+         }
++
++        // MultiPaper start - store persistent data
++        if (nbttagcompound.contains("MultiPaperPersistentData")) {
++            CompoundTag multipaperPersistentData = nbttagcompound.getCompound("MultiPaperPersistentData");
++            for (String key : multipaperPersistentData.getAllKeys()) persistentData.put(key, multipaperPersistentData.get(key).getAsString());
++        }
++        // MultiPaper end
+     }
+ 
+     public void setExtraData(CompoundTag nbttagcompound) {
+@@ -2426,6 +_,12 @@
+         paper.putLong("LastLogin", handle.loginTime);
+         paper.putLong("LastSeen", System.currentTimeMillis());
+         // Paper end
++
++        // MultiPaper start - store persistent data
++        CompoundTag multipaperPersistentData = new CompoundTag();
++        persistentData.forEach(multipaperPersistentData::putString);
++        nbttagcompound.put("MultiPaperPersistentData", multipaperPersistentData);
++        // MultiPaper end
+     }
+ 
+     @Override

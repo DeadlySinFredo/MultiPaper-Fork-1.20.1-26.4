@@ -1,0 +1,11 @@
+--- a/src/main/java/com/destroystokyo/paper/Title.java
++++ b/src/main/java/com/destroystokyo/paper/Title.java
+@@ -268,7 +_,7 @@
+      * Sends the title directly to all online players
+      */
+     public void broadcast() {
+-        send(Bukkit.getOnlinePlayers());
++        send(Bukkit.getAllOnlinePlayers()); // MultiPaper
+     }
+ 
+     @NotNull

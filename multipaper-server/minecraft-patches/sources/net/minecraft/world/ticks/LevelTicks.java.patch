@@ -1,0 +1,38 @@
+--- a/net/minecraft/world/ticks/LevelTicks.java
++++ b/net/minecraft/world/ticks/LevelTicks.java
+@@ -23,10 +_,12 @@
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.SectionPos;
+ import net.minecraft.core.Vec3i;
++import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.util.profiling.Profiler;
+ import net.minecraft.util.profiling.ProfilerFiller;
+ import net.minecraft.world.level.ChunkPos;
+ import net.minecraft.world.level.levelgen.structure.BoundingBox;
++import puregero.multipaper.MultiPaper;
+ 
+ public class LevelTicks<T> implements LevelTickAccess<T> {
+     private static final Comparator<LevelChunkTicks<?>> CONTAINER_DRAIN_ORDER = (levelChunkTicks, levelChunkTicks1) -> ScheduledTick.INTRA_TICK_DRAIN_ORDER
+@@ -44,7 +_,10 @@
+         }
+     };
+ 
+-    public LevelTicks(LongPredicate tickCheck) {
++    public ServerLevel level; // MultiPaper - add level
++
++    public LevelTicks(ServerLevel level, LongPredicate tickCheck) { // MultiPaper - add level
++        this.level = level; // MultiPaper - add level
+         this.tickCheck = tickCheck;
+     }
+ 
+@@ -109,6 +_,10 @@
+                 LevelChunkTicks<T> levelChunkTicks = this.allContainers.get(longKey);
+                 if (levelChunkTicks == null) {
+                     objectIterator.remove();
++                // MultiPaper start - Don't tick chunks that aren't owned by us
++                } else if (levelChunkTicks.count() > 0 && !MultiPaper.isChunkLocal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(longKey))) {
++                    levelChunkTicks.getAll().forEach(tick -> tick.triggerTick++);
++                // MultiPaper end - Don't tick chunks that aren't owned by us
+                 } else {
+                     ScheduledTick<T> scheduledTick = levelChunkTicks.peek();
+                     if (scheduledTick == null) {

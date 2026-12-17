@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/projectile/AbstractArrow.java
++++ b/net/minecraft/world/entity/projectile/AbstractArrow.java
+@@ -291,7 +_,7 @@
+             } else if (this.isAlive() && !this.noPhysics) {
+                 ProjectileDeflection projectileDeflection = this.preHitTargetOrDeflectSelf(entityHitResult); // CraftBukkit - projectile hit event
+                 this.hasImpulse = true;
+-                if (this.getPierceLevel() > 0 && projectileDeflection == ProjectileDeflection.NONE) {
++                if (false && this.getPierceLevel() > 0 && projectileDeflection == ProjectileDeflection.NONE) { // MultiPaper - temporarily disable piercing to prevent crashes
+                     continue;
+                 }
+                 break;

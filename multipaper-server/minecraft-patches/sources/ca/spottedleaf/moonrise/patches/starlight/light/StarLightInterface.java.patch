@@ -1,0 +1,29 @@
+--- a/ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface.java
++++ b/ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface.java
+@@ -54,6 +_,7 @@
+     private final ArrayDeque<BlockStarLightEngine> cachedBlockPropagators;
+ 
+     private final LightQueue lightQueue;
++    public LightQueue getLightQueue() { return this.lightQueue; } // MultiPaper
+ 
+     private final LayerLightEventListener skyReader;
+     private final LayerLightEventListener blockReader;
+@@ -741,6 +_,18 @@
+     public static final class ServerLightQueue extends LightQueue {
+ 
+         private final ConcurrentLong2ReferenceChainedHashTable<ServerChunkTasks> chunkTasks = new ConcurrentLong2ReferenceChainedHashTable<>();
++
++        // MultiPaper start - wait for the light of a chunk before sending it
++        public java.util.concurrent.CompletableFuture<Void> getChunkFuture(final net.minecraft.world.level.ChunkPos chunkPos) {
++            final ServerChunkTasks tasks = this.chunkTasks.get(CoordinateUtils.getChunkKey(chunkPos.x, chunkPos.z));
++            if (tasks == null) {
++                return java.util.concurrent.CompletableFuture.completedFuture(null);
++            }
++            final java.util.concurrent.CompletableFuture<Void> ret = new java.util.concurrent.CompletableFuture<>();
++            tasks.queueOrRunTask(() -> ret.complete(null)); // runs at once when the tasks are already done
++            return ret;
++        }
++        // MultiPaper end
+ 
+         public ServerLightQueue(final StarLightInterface lightInterface) {
+             super(lightInterface);

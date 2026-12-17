@@ -1,0 +1,11 @@
+--- a/src/main/java/com/destroystokyo/paper/event/server/PaperServerListPingEvent.java
++++ b/src/main/java/com/destroystokyo/paper/event/server/PaperServerListPingEvent.java
+@@ -293,7 +_,7 @@
+     }
+ 
+     protected @NotNull Object @NotNull [] getOnlinePlayers() {
+-        return Bukkit.getOnlinePlayers().toArray();
++        return Bukkit.getAllOnlinePlayers().toArray(); // MultiPaper
+     }
+ 
+     @NotNull

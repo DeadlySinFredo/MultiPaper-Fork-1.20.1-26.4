@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/entity/projectile/ThrownEnderpearl.java
++++ b/net/minecraft/world/entity/projectile/ThrownEnderpearl.java
+@@ -26,6 +_,7 @@
+ import net.minecraft.world.phys.EntityHitResult;
+ import net.minecraft.world.phys.HitResult;
+ import net.minecraft.world.phys.Vec3;
++import puregero.multipaper.MultiPaper;
+ 
+ public class ThrownEnderpearl extends ThrowableItemProjectile {
+     private long ticketTimer = 0L;
+@@ -116,7 +_,7 @@
+                 );
+         }
+ 
+-        if (this.level() instanceof ServerLevel serverLevel && !this.isRemoved()) {
++        if (this.level() instanceof ServerLevel serverLevel && !this.isRemoved() && MultiPaper.isChunkLocal(serverLevel, this.blockPosition())) { // MultiPaper - Fix ender pearls on external entities
+             Entity owner = this.getOwner();
+             if (owner != null && isAllowedToTeleportOwner(owner, serverLevel)) {
+                 if (owner.isPassenger()) {

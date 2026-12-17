@@ -7,10 +7,14 @@ pluginManagement {
     }
 }
 
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "0.9.0"
+}
+
 rootProject.name = "multipaper"
 
-for (name in listOf("MultiPaper-MasterMessagingProtocol", "MultiPaper-API", "MultiPaper-Server", "MultiPaper-Master")) {
-    val projName = name.toLowerCase(Locale.ENGLISH)
+for (name in listOf("multipaper-mastermessagingprotocol", "multipaper-api", "multipaper-server", "multipaper-master")) {
+    val projName = name.lowercase(Locale.ENGLISH)
     include(projName)
     findProject(":$projName")!!.projectDir = file(name)
 }

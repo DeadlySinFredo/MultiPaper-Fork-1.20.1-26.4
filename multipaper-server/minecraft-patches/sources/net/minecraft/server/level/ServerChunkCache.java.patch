@@ -1,0 +1,76 @@
+--- a/net/minecraft/server/level/ServerChunkCache.java
++++ b/net/minecraft/server/level/ServerChunkCache.java
+@@ -1,5 +_,7 @@
+ package net.minecraft.server.level;
+ 
++import net.minecraft.world.level.storage.LevelData; // MultiPaper
++import java.util.Optional; // MultiPaper
+ import com.google.common.annotations.VisibleForTesting;
+ import com.mojang.datafixers.DataFixer;
+ import com.mojang.logging.LogUtils;
+@@ -51,6 +_,7 @@
+ import net.minecraft.world.level.storage.DimensionDataStorage;
+ import net.minecraft.world.level.storage.LevelStorageSource;
+ import org.slf4j.Logger;
++import puregero.multipaper.MultiPaper;
+ 
+ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moonrise.patches.chunk_system.world.ChunkSystemServerChunkCache { // Paper - rewrite chunk system
+     private static final Logger LOGGER = LogUtils.getLogger();
+@@ -542,6 +_,18 @@
+         }
+ 
+         this.chunkHoldersToBroadcast.clear();
++        // MultiPaper start - chunks outside the ticking list (block changes for other servers, see ChunkHolder.blockChanged)
++        if (!this.chunkMap.needsChangeBroadcasting.isEmpty()) {
++            it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ChunkHolder> copy = this.chunkMap.needsChangeBroadcasting.clone();
++            this.chunkMap.needsChangeBroadcasting.clear();
++            for (ChunkHolder holder : copy) {
++                java.util.Optional.ofNullable(holder.getFullChunkNowUnchecked()).ifPresent(holder::broadcastChanges); // may be null after an unload
++                if (holder.hasChangesToBroadcast()) {
++                    this.chunkMap.needsChangeBroadcasting.add(holder);
++                }
++            }
++        }
++        // MultiPaper end
+         profiler.pop();
+     }
+ 
+@@ -559,6 +_,17 @@
+             final ServerChunkCache.ChunkAndHolder chunkAndHolder = raw[i];
+             final LevelChunk levelChunk = chunkAndHolder.chunk();
+ 
++            // MultiPaper start - Don't tick this chunk if we don't own it
++            final ChunkHolder multipaperHolder = chunkAndHolder.holder();
++            if (multipaperHolder != null) {
++                ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = ((ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemChunkHolder) multipaperHolder).moonrise$getRealChunkHolder();
++                boolean isTicking = chunkMap.getDistanceManager().inEntityTickingRange(levelChunk.getPos().longKey);
++                if (isTicking && !newChunkHolder.hasExternalLockRequest) MultiPaper.lockChunk(newChunkHolder);
++                if (!isTicking && newChunkHolder.hasExternalLockRequest) MultiPaper.unlockChunk(newChunkHolder, levelChunk, newChunkHolder.getEntityChunk());
++            }
++            if (!MultiPaper.isChunkLocal(levelChunk)) continue;
++            // MultiPaper end - Don't tick this chunk if we don't own it
++
+             if (!this.isChunkNearPlayer(chunkMap, levelChunk.getPos(), levelChunk)) {
+                 continue;
+             }
+@@ -630,6 +_,20 @@
+             this.level.tickCustomSpawners(this.spawnEnemies, this.spawnFriendlies);
+         }
+     }
++
++    // MultiPaper start
++    private boolean shouldSpawnCreaturesThisTick() {
++        net.minecraft.world.level.storage.LevelData worlddata = level.getLevelData();
++
++        for (long ticksPerSpawnCategery : level.ticksPerSpawnCategory.values()) {
++            if (ticksPerSpawnCategery != 0L && worlddata.getGameTime() % ticksPerSpawnCategery == 0L) {
++                return true;
++            }
++        }
++
++        return false;
++    }
++    // MultiPaper end
+ 
+     private void getFullChunk(long chunkPos, Consumer<LevelChunk> fullChunkGetter) {
+         // Paper start - rewrite chunk system

@@ -1,0 +1,57 @@
+--- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+@@ -147,6 +_,9 @@
+ import org.bukkit.util.Vector;
+ import org.jetbrains.annotations.NotNull;
+ import org.jetbrains.annotations.Nullable;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.externalserverprotocol.GameRuleUpdatePacket;
++import puregero.multipaper.externalserverprotocol.TimeUpdatePacket;
+ 
+ public class CraftWorld extends CraftRegionAccessor implements World {
+     public static final int CUSTOM_DIMENSION_OFFSET = 10;
+@@ -520,6 +_,20 @@
+         return this.isChunkLoaded(x, z);
+     }
+ 
++    // MultiPaper start
++
++    @Override
++    public boolean isChunkExternal(int x, int z) {
++        return MultiPaper.isChunkExternal(world.getChunkIfLoaded(x, z));
++    }
++
++    @Override
++    public boolean isChunkLocal(int x, int z) {
++        return MultiPaper.isChunkLocal(world.getChunkIfLoaded(x, z));
++    }
++
++    // MultiPaper end
++
+     @Override
+     public boolean loadChunk(int x, int z, boolean generate) {
+         org.spigotmc.AsyncCatcher.catchOp("chunk load"); // Spigot
+@@ -821,6 +_,7 @@
+         }
+ 
+         this.world.setDayTime(this.world.getDayTime() + event.getSkipAmount());
++        MultiPaper.broadcastPacketToExternalServers(new TimeUpdatePacket(world, true)); // MultiPaper
+ 
+         // Forces the client to update to the new time immediately
+         for (Player p : this.getPlayers()) {
+@@ -2022,6 +_,7 @@
+         GameRule<?> gameRule = GameRule.getByName(rule);
+         io.papermc.paper.event.world.WorldGameRuleChangeEvent event = new io.papermc.paper.event.world.WorldGameRuleChangeEvent(this, null, gameRule, value);
+         if (!event.callEvent()) return false;
++        GameRuleUpdatePacket.onGameRuleChange(event.getWorld(), event.getGameRule().getName(), event.getValue()); // MultiPaper
+         // Paper end - Add WorldGameRuleChangeEvent
+ 
+         GameRules.Value<?> handle = this.getHandle().getGameRules().getRule(this.getGameRulesNMS().get(rule));
+@@ -2069,6 +_,7 @@
+         // Paper start - Add WorldGameRuleChangeEvent
+         io.papermc.paper.event.world.WorldGameRuleChangeEvent event = new io.papermc.paper.event.world.WorldGameRuleChangeEvent(this, null, rule, String.valueOf(newValue));
+         if (!event.callEvent()) return false;
++        GameRuleUpdatePacket.onGameRuleChange(event.getWorld(), event.getGameRule().getName(), event.getValue()); // MultiPaper
+         // Paper end - Add WorldGameRuleChangeEvent
+ 
+         GameRules.Value<?> handle = this.getHandle().getGameRules().getRule(this.getGameRulesNMS().get(rule.getName()));

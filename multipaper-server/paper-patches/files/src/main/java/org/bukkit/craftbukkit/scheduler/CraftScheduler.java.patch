@@ -1,0 +1,26 @@
+--- a/src/main/java/org/bukkit/craftbukkit/scheduler/CraftScheduler.java
++++ b/src/main/java/org/bukkit/craftbukkit/scheduler/CraftScheduler.java
+@@ -214,6 +_,14 @@
+         this.runTaskTimer(plugin, (Object) task, delay, period);
+     }
+ 
++    // MultiPaper start - internal tasks, Paper removed them in 1.21
++    private static final org.purpurmc.purpur.util.MinecraftInternalPlugin MULTIPAPER_INTERNAL_PLUGIN = new org.purpurmc.purpur.util.MinecraftInternalPlugin();
++
++    public BukkitTask scheduleInternalTask(Runnable run, int delay, String taskName) {
++        return this.handle(new CraftTask(MULTIPAPER_INTERNAL_PLUGIN, run, this.nextId(), CraftTask.NO_REPEATING), delay);
++    }
++    // MultiPaper end
++
+     public BukkitTask runTaskTimer(Plugin plugin, Object runnable, long delay, long period) {
+         CraftScheduler.validate(plugin, runnable);
+         if (delay < 0L) {
+@@ -478,7 +_,7 @@
+                         "Task #%s for %s generated an exception",
+                         task.getTaskId(),
+                         task.getOwner().getDescription().getFullName());
+-                    task.getOwner().getLogger().log(
++                    (task.getOwner() == MULTIPAPER_INTERNAL_PLUGIN ? java.util.logging.Logger.getLogger("MultiPaper") : task.getOwner().getLogger()).log( // MultiPaper - the internal plugin has no logger
+                             Level.WARNING,
+                         logMessage,
+                             throwable);

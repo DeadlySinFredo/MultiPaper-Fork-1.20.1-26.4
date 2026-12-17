@@ -1,0 +1,186 @@
+--- a/net/minecraft/server/level/ChunkHolder.java
++++ b/net/minecraft/server/level/ChunkHolder.java
+@@ -1,5 +_,6 @@
+ package net.minecraft.server.level;
+ 
++import java.util.Set; // MultiPaper
+ import it.unimi.dsi.fastutil.shorts.ShortOpenHashSet;
+ import it.unimi.dsi.fastutil.shorts.ShortSet;
+ import java.util.BitSet;
+@@ -14,6 +_,7 @@
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.SectionPos;
+ import net.minecraft.network.protocol.Packet;
++import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+ import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+ import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
+ import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+@@ -29,11 +_,18 @@
+ import net.minecraft.world.level.chunk.status.ChunkStatus;
+ import net.minecraft.world.level.lighting.LevelLightEngine;
+ 
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.MultiPaperChunkHandler;
++import puregero.multipaper.config.MultiPaperConfiguration;
+ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemChunkHolder { // Paper - rewrite chunk system
+     public static final ChunkResult<LevelChunk> UNLOADED_LEVEL_CHUNK = ChunkResult.error("Unloaded level chunk");
+     private static final CompletableFuture<ChunkResult<LevelChunk>> UNLOADED_LEVEL_CHUNK_FUTURE = CompletableFuture.completedFuture(UNLOADED_LEVEL_CHUNK);
+     private final LevelHeightAccessor levelHeightAccessor;
+     // Paper - rewrite chunk system
++    public boolean addChangesToPlayersOnly = false; // MultiPaper
++    private boolean broadcastingToOtherServersOnly = false; // MultiPaper
++    private boolean broadcastingToPlayersOnly = false; // MultiPaper
++    private @Nullable java.util.Set<BlockPos> blocksToBroadcastToPlayers = null; // MultiPaper
+     private boolean hasChangedSections;
+     private final ShortSet[] changedBlocksPerSection;
+     private final BitSet blockChangedLightSectionFilter = new BitSet();
+@@ -44,7 +_,7 @@
+     // Paper - rewrite chunk system
+ 
+     // Paper start - rewrite chunk system
+-    private ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder;
++    public ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder; // MultiPaper - public
+ 
+     private static final ServerPlayer[] EMPTY_PLAYER_ARRAY = new ServerPlayer[0];
+     private final ca.spottedleaf.moonrise.common.list.ReferenceList<ServerPlayer> playersSentChunkTo = new ca.spottedleaf.moonrise.common.list.ReferenceList<>(EMPTY_PLAYER_ARRAY);
+@@ -223,19 +_,24 @@
+     }
+ 
+     public boolean blockChanged(BlockPos pos) {
+-        LevelChunk tickingChunk = this.playersSentChunkTo.size() == 0 ? null : this.getChunkToSend(); // Paper - rewrite chunk system
++        if (addChangesToPlayersOnly && !MultiPaper.isChunkLocal(this.newChunkHolder.world.getChunkIfLoaded(pos))) { broadcastBlockToPlayersLater(pos); return false; } // MultiPaper
++        LevelChunk tickingChunk = this.newChunkHolder.world.getChunkSource().getChunkAtIfLoadedImmediately(this.pos.x, this.pos.z); // MultiPaper - if we modify this chunk, even if it's not sent to players, we still need to send it to other servers
+         if (tickingChunk == null) {
+             return false;
+         } else {
++            if (!MultiPaperConfiguration.get().optimizations.dontSaveJustForLightingUpdates) tickingChunk.markUnsaved(); // MultiPaper
+             boolean flag = this.hasChangedSections;
+             int sectionIndex = this.levelHeightAccessor.getSectionIndex(pos.getY());
+             if (sectionIndex < 0 || sectionIndex >= this.changedBlocksPerSection.length) return false; // CraftBukkit - SPIGOT-6086, SPIGOT-6296
+             if (this.changedBlocksPerSection[sectionIndex] == null) {
+                 this.hasChangedSections = true;
++                this.addToBroadcastMap(); // MultiPaper - also broadcast chunks outside the ticking list (to other servers)
+                 this.changedBlocksPerSection[sectionIndex] = new ShortOpenHashSet();
+             }
+ 
+             this.changedBlocksPerSection[sectionIndex].add(SectionPos.sectionRelativePos(pos));
++
++            if (blocksToBroadcastToPlayers != null && !blocksToBroadcastToPlayers.isEmpty()) blocksToBroadcastToPlayers.remove(pos); // MultiPaper
+             return !flag;
+         }
+     }
+@@ -272,7 +_,55 @@
+         return this.hasChangedSections || !this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty();
+     }
+ 
++    // Paper start - starlight
++    public void broadcast(Packet<?> packet, boolean onChunkViewEdge) {
++        this.broadcast(this.moonrise$getPlayers(onChunkViewEdge), packet); // Paper - rewrite chunk system
++    }
++    // Paper end - starlight
++
++    private void addToBroadcastMap() { // MultiPaper
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.newChunkHolder.world, this.pos, "Asynchronous ChunkHolder update is not allowed");
++        this.newChunkHolder.world.getChunkSource().chunkMap.needsChangeBroadcasting.add(this);
++    }
++
++    // MultiPaper start
++    public void broadcastChangesToOtherServers(LevelChunk chunk) {
++        if (newChunkHolder.externalSubscribers.isEmpty()) return; // No point running this if no one's listening
++        broadcastingToOtherServersOnly = true;
++        broadcastChanges(chunk);
++        broadcastingToOtherServersOnly = false;
++    }
++
++    private void broadcastBlockToPlayersLater(BlockPos blockPos) {
++        if (blocksToBroadcastToPlayers == null) {
++            blocksToBroadcastToPlayers = new it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet<>();
++        }
++
++        if (blockPos instanceof BlockPos.MutableBlockPos) {
++            // Let's make it not mutable...
++            blockPos = new BlockPos(blockPos);
++        }
++
++        this.addToBroadcastMap();
++        blocksToBroadcastToPlayers.add(blockPos);
++    }
++    // MultiPaper end
++
+     public void broadcastChanges(LevelChunk chunk) {
++        // MultiPaper start
++        if (!broadcastingToOtherServersOnly && blocksToBroadcastToPlayers != null && !blocksToBroadcastToPlayers.isEmpty()) {
++            // Send blocks to players that shouldn't be sent to other servers as they've already been sent to other servers
++            broadcastingToPlayersOnly = true;
++            blocksToBroadcastToPlayers.forEach(blockPos -> {
++                BlockState blockState = chunk.getLevel().getBlockState(blockPos);
++                this.broadcast(new ClientboundBlockUpdatePacket(blockPos, blockState), false);
++                this.broadcastBlockEntityIfNeeded(this.moonrise$getPlayers(false), chunk.getLevel(), blockPos, blockState);
++            });
++            broadcastingToPlayersOnly = false;
++            blocksToBroadcastToPlayers.clear();
++        }
++        // MultiPaper end
++
+         if (this.hasChangesToBroadcast()) {
+             Level level = chunk.getLevel();
+             if (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
+@@ -288,6 +_,7 @@
+                 this.blockChangedLightSectionFilter.clear();
+             }
+ 
++            if (!broadcastingToOtherServersOnly) // MultiPaper
+             if (this.hasChangedSections) {
+                 List<ServerPlayer> players = this.moonrise$getPlayers(false); // Paper - rewrite chunk system
+ 
+@@ -295,12 +_,13 @@
+                     ShortSet set = this.changedBlocksPerSection[i];
+                     if (set != null) {
+                         this.changedBlocksPerSection[i] = null;
+-                        if (!players.isEmpty()) {
++                        // if (!players.isEmpty()) { // MultiPaper - send block changes even if there's no players, as there might be servers to send them to
+                             int sectionYFromSectionIndex = this.levelHeightAccessor.getSectionYFromSectionIndex(i);
+                             SectionPos sectionPos = SectionPos.of(chunk.getPos(), sectionYFromSectionIndex);
+                             if (set.size() == 1) {
+                                 BlockPos blockPos = sectionPos.relativeToBlockPos(set.iterator().nextShort());
+                                 BlockState blockState = level.getBlockState(blockPos);
++                                if (broadcastingToOtherServersOnly) broadcastBlockToPlayersLater(blockPos); // MultiPaper
+                                 this.broadcast(players, new ClientboundBlockUpdatePacket(blockPos, blockState));
+                                 this.broadcastBlockEntityIfNeeded(players, level, blockPos, blockState);
+                             } else {
+@@ -310,10 +_,13 @@
+                                 );
+                                 this.broadcast(players, clientboundSectionBlocksUpdatePacket);
+                                 clientboundSectionBlocksUpdatePacket.runUpdates(
+-                                    (blockPos1, blockState1) -> this.broadcastBlockEntityIfNeeded(players, level, blockPos1, blockState1)
++                                    (blockPos1, blockState1) -> {
++                                        if (broadcastingToOtherServersOnly) broadcastBlockToPlayersLater(blockPos1); // MultiPaper
++                                        this.broadcastBlockEntityIfNeeded(players, level, blockPos1, blockState1);
++                                    }
+                                 );
+                             }
+-                        }
++                        // } // MultiPaper - send block changes even if there's no players, as there might be servers to send them to
+                     }
+                 }
+ 
+@@ -335,10 +_,19 @@
+             if (updatePacket != null) {
+                 this.broadcast(players, updatePacket);
+             }
++
++            if(!broadcastingToPlayersOnly) MultiPaperChunkHandler.onBlockUpdate(newChunkHolder, ClientboundBlockEntityDataPacket.create(blockEntity, BlockEntity::saveWithFullMetadata, false)); // MultiPaper - sync the full block with external servers
+         }
+     }
+ 
+     private void broadcast(List<ServerPlayer> players, Packet<?> packet) {
++        // MultiPaper start - Sync blocks with external servers
++        if (!broadcastingToPlayersOnly && !(packet instanceof ClientboundBlockEntityDataPacket)) { // We handle block entities separately
++            MultiPaperChunkHandler.onBlockUpdate(newChunkHolder, packet);
++        }
++        if (broadcastingToOtherServersOnly) return; // MultiPaper
++        // MultiPaper end
++
+         players.forEach(player -> player.connection.send(packet));
+     }
+ 

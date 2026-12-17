@@ -1,0 +1,88 @@
+--- a/net/minecraft/world/item/ItemStack.java
++++ b/net/minecraft/world/item/ItemStack.java
+@@ -94,6 +_,7 @@
+ import net.minecraft.world.level.saveddata.maps.MapId;
+ import org.apache.commons.lang3.mutable.MutableBoolean;
+ import org.slf4j.Logger;
++import puregero.multipaper.NonNullListFilter; // MultiPaper
+ 
+ public final class ItemStack implements DataComponentHolder {
+     private static final List<Component> OP_NBT_WARNING = List.of(
+@@ -202,6 +_,18 @@
+     PatchedDataComponentMap components;
+     @Nullable
+     private Entity entityRepresentation;
++    // MultiPaper start
++    public boolean dirty = true;
++    static { EMPTY.dirty = false; }
++    @Nullable
++    public NonNullListFilter<? extends ItemStack> listeningComponent;
++
++    public void markDirty() {
++        if (this == EMPTY || listeningComponent == null || listeningComponent.markDirty()) {
++            dirty = true;
++        }
++    }
++    // MultiPaper end
+ 
+     private static DataResult<ItemStack> validateStrict(ItemStack stack) {
+         DataResult<Unit> dataResult = validateComponents(stack.getComponents());
+@@ -995,12 +_,15 @@
+     // CraftBukkit start
+     public void restorePatch(DataComponentPatch datacomponentpatch) {
+         this.components.restorePatch(datacomponentpatch);
++        markDirty(); // MultiPaper
+     }
+     // CraftBukkit end
+ 
+     @Nullable
+     public <T> T set(DataComponentType<? super T> component, @Nullable T value) {
+-        return this.components.set(component, value);
++        T old = this.components.set(component, value); // MultiPaper
++        markDirty(); // MultiPaper
++        return old; // MultiPaper
+     }
+ 
+     @Nullable
+@@ -1016,7 +_,9 @@
+ 
+     @Nullable
+     public <T> T remove(DataComponentType<? extends T> component) {
+-        return this.components.remove(component);
++        T old = this.components.remove(component); // MultiPaper
++        markDirty(); // MultiPaper
++        return old; // MultiPaper
+     }
+ 
+     public void applyComponentsAndValidate(DataComponentPatch components) {
+@@ -1029,6 +_,7 @@
+         } else {
+             this.getItem().verifyComponentsAfterLoad(this);
+         }
++        markDirty(); // MultiPaper
+     }
+ 
+     // Paper start - (this is just a good no conflict location)
+@@ -1053,11 +_,13 @@
+     public void applyComponents(DataComponentPatch components) {
+         this.components.applyPatch(components);
+         this.getItem().verifyComponentsAfterLoad(this);
++        markDirty(); // MultiPaper
+     }
+ 
+     public void applyComponents(DataComponentMap components) {
+         this.components.setAll(components);
+         this.getItem().verifyComponentsAfterLoad(this);
++        markDirty(); // MultiPaper
+     }
+ 
+     public Component getHoverName() {
+@@ -1376,6 +_,8 @@
+ 
+     public void setCount(int count) {
+         this.count = count;
++
++        markDirty(); // MultiPaper
+     }
+ 
+     public void limitSize(int maxSize) {
