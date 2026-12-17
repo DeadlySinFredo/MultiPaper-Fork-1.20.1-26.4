@@ -1,6 +1,6 @@
 --- a/net/minecraft/network/protocol/game/ServerboundInteractPacket.java
 +++ b/net/minecraft/network/protocol/game/ServerboundInteractPacket.java
-@@ -34,7 +_,9 @@
+@@ -36,7 +_,9 @@
          }
      };
  

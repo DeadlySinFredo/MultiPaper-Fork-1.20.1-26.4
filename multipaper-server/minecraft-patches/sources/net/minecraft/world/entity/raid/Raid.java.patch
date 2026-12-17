@@ -1,68 +1,67 @@
 --- a/net/minecraft/world/entity/raid/Raid.java
 +++ b/net/minecraft/world/entity/raid/Raid.java
-@@ -58,6 +_,9 @@
- import net.minecraft.world.level.block.entity.BannerPatterns;
+@@ -59,6 +_,9 @@
  import net.minecraft.world.level.levelgen.Heightmap;
  import net.minecraft.world.phys.Vec3;
+ import org.jspecify.annotations.Nullable;
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.externalserverprotocol.RaidJoinPacket;
 +import puregero.multipaper.externalserverprotocol.RaidUpdatePacket;
  
  public class Raid {
-     public static final SpawnPlacementType RAVAGER_SPAWN_PLACEMENT_TYPE = SpawnPlacements.getPlacementType(EntityType.RAVAGER);
-@@ -100,7 +_,7 @@
-     private int postRaidTicks;
-     private int raidCooldownTicks;
-     private final RandomSource random = RandomSource.create();
--    public final int numGroups;
-+    public int numGroups; // MultiPaper - make non-final
-     private Raid.RaidStatus status;
-     private int celebrationTicks;
-     private Optional<BlockPos> waveSpawnPos = Optional.empty();
-@@ -122,10 +_,16 @@
+     // Paper start
+@@ -168,6 +_,25 @@
+         this.persistentDataContainer = persistentDataContainer.orElseGet(() -> new org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer(PDC_TYPE_REGISTRY)); // Paper - add persistent data container
      }
  
-     public Raid(ServerLevel level, CompoundTag compound) {
-+        // MultiPaper start - Add dedicated load method
-         this.level = level;
-         this.id = compound.getInt("Id");
-+        load(level, compound);
++    // MultiPaper start - Add dedicated load method (copies the state of a raid received from another server)
++    public void load(Raid other) {
++        this.started = other.started;
++        this.active = false; // MultiPaper - default to false, the raid is activated when its chunk is ticked locally
++        this.ticksActive = other.ticksActive;
++        this.raidOmenLevel = other.raidOmenLevel;
++        this.groupsSpawned = other.groupsSpawned;
++        this.raidCooldownTicks = other.raidCooldownTicks;
++        this.postRaidTicks = other.postRaidTicks;
++        this.totalHealth = other.totalHealth;
++        this.center = other.center;
++        this.numGroups = other.numGroups;
++        this.status = other.status;
++        this.heroesOfTheVillage.clear();
++        this.heroesOfTheVillage.addAll(other.heroesOfTheVillage);
++        this.persistentDataContainer.putAll(other.persistentDataContainer.toTagCompound());
 +    }
++    // MultiPaper end
 +
-+    public void load(ServerLevel level, CompoundTag compound) {
-+        // MultiPaper end - Add dedicated load method
-         this.started = compound.getBoolean("Started");
--        this.active = compound.getBoolean("Active");
-+        this.active = false; // compound.getBoolean("Active"); // MultiPaper - default to false
-         this.ticksActive = compound.getLong("TicksActive");
-         this.raidOmenLevel = compound.getInt("BadOmenLevel");
-         this.groupsSpawned = compound.getInt("GroupsSpawned");
-@@ -260,13 +_,14 @@
+     public boolean isOver() {
+         return this.isVictory() || this.isLoss();
+     }
+@@ -276,13 +_,14 @@
          this.active = false;
          this.raidEvent.removeAllPlayers();
          this.status = Raid.RaidStatus.STOPPED;
 +        RaidUpdatePacket.broadcastUpdate(this);
      }
  
-     public void tick() {
+     public void tick(ServerLevel level) {
          if (!this.isStopped()) {
              if (this.status == Raid.RaidStatus.ONGOING) {
                  boolean flag = this.active;
--                this.active = this.level.hasChunkAt(this.center);
-+                this.active = MultiPaper.isChunkLocal(this.level.getChunkIfLoaded(this.center)); // MultiPaper - only tick local raids
-                 if (this.level.getDifficulty() == Difficulty.PEACEFUL) {
-                     org.bukkit.craftbukkit.event.CraftEventFactory.callRaidStopEvent(this, org.bukkit.event.raid.RaidStopEvent.Reason.PEACE); // CraftBukkit
+-                this.active = level.hasChunkAt(this.center);
++                this.active = MultiPaper.isChunkLocal(level.getChunkIfLoaded(this.center)); // MultiPaper - only tick local raids
+                 if (level.getDifficulty() == Difficulty.PEACEFUL) {
+                     org.bukkit.craftbukkit.event.CraftEventFactory.callRaidStopEvent(level, this, org.bukkit.event.raid.RaidStopEvent.Reason.PEACE); // CraftBukkit
                      this.stop();
-@@ -561,6 +_,7 @@
+@@ -589,6 +_,7 @@
          this.updateBossbar();
-         this.setDirty();
-         org.bukkit.craftbukkit.event.CraftEventFactory.callRaidSpawnWaveEvent(this, java.util.Objects.requireNonNull(this.getLeader(wave)), this.groupRaiderMap.get(wave)); // CraftBukkit
+         this.setDirty(level);
+         org.bukkit.craftbukkit.event.CraftEventFactory.callRaidSpawnWaveEvent(level, this, java.util.Objects.requireNonNull(this.getLeader(wave)), this.groupRaiderMap.get(wave)); // CraftBukkit
 +        RaidUpdatePacket.broadcastUpdate(this); // MultiPaper - sync raid on new wave
      }
  
-     public void joinRaid(int wave, Raider raider, @Nullable BlockPos pos, boolean isRecruited) {
-@@ -618,6 +_,15 @@
-                 this.setDirty();
+     public void joinRaid(ServerLevel level, int wave, Raider raider, @Nullable BlockPos pos, boolean isRecruited) {
+@@ -646,6 +_,15 @@
+                 this.setDirty(level);
              }
          }
 +
@@ -76,8 +75,8 @@
 +
      }
  
-     private void setDirty() {
-@@ -702,12 +_,13 @@
+     private void setDirty(ServerLevel level) {
+@@ -727,12 +_,13 @@
          }
  
          set.add(raider);
@@ -87,7 +86,7 @@
          }
  
          this.updateBossbar();
-         this.setDirty();
+         this.setDirty(level);
 +        RaidJoinPacket.broadcastJoin(raider, this);
          return true;
      }

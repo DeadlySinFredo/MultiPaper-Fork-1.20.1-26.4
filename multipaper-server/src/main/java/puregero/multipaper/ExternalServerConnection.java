@@ -92,7 +92,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
         channel.pipeline()
                 .addLast("prepender", new MessageLengthEncoder())
                 .addLast("encoder", new PacketEncoder<>(net.minecraft.network.protocol.handshake.HandshakeProtocols.SERVERBOUND));
-        channel.writeAndFlush(new ClientIntentionPacket(net.minecraft.SharedConstants.getCurrentVersion().getProtocolVersion(), address + "\00" + secret, port, net.minecraft.network.protocol.handshake.ClientIntent.STATUS))
+        channel.writeAndFlush(new ClientIntentionPacket(net.minecraft.SharedConstants.getCurrentVersion().protocolVersion(), address + "\00" + secret, port, net.minecraft.network.protocol.handshake.ClientIntent.STATUS))
                 .addListener(future -> {
                     if (future.isSuccess()) {
                         setupPipeline();

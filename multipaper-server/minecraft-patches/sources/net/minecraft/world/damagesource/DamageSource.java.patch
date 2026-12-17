@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/damagesource/DamageSource.java
 +++ b/net/minecraft/world/damagesource/DamageSource.java
-@@ -148,7 +_,7 @@
+@@ -139,7 +_,7 @@
          return this.causingEntity == this.directEntity;
      }
  

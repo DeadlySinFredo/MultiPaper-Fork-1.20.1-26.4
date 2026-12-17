@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/Bukkit.java
 +++ b/src/main/java/org/bukkit/Bukkit.java
-@@ -62,6 +_,7 @@
+@@ -63,6 +_,7 @@
  import org.jetbrains.annotations.Contract;
  import org.jetbrains.annotations.NotNull;
  import org.jetbrains.annotations.Nullable;
@@ -8,7 +8,7 @@
  
  /**
   * Represents the Bukkit core, for version and Server singleton handling
-@@ -172,8 +_,11 @@
+@@ -173,8 +_,11 @@
      }
      // Paper end
  
@@ -21,7 +21,7 @@
       * Collections#unmodifiableCollection(Collection) view} is a reused
       * object, making some operations like {@link Collection#size()}
       * zero-allocation.
-@@ -205,6 +_,73 @@
+@@ -206,6 +_,73 @@
      }
  
      /**
@@ -95,7 +95,7 @@
       * Get the maximum amount of players which can login to this server.
       *
       * @return the amount of players this server allows
-@@ -799,6 +_,39 @@
+@@ -788,6 +_,39 @@
      public static ServicesManager getServicesManager() {
          return server.getServicesManager();
      }

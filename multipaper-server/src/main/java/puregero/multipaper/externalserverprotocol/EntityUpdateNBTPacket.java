@@ -32,13 +32,15 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
         this.world = ((ServerLevel) entity.level()).levelStorageAccess.getLevelId();
         this.uuid = entity.getUUID();
 
-        CompoundTag tag = new CompoundTag();
+        net.minecraft.world.level.storage.TagValueOutput output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, entity.registryAccess());
 
         entity.isSyncing = true;
-        entity.save(tag);
+        entity.save(output);
         entity.isSyncing = false;
 
-        if (tag.getAllKeys().isEmpty()) {
+        CompoundTag tag = output.buildResult();
+
+        if (tag.keySet().isEmpty()) {
             new Exception("Sending an empty entity " + entity).printStackTrace();
         }
 
@@ -103,22 +105,24 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
         } else if (entity instanceof ServerPlayer player) {
             new Exception("Tried to update the nbt of player " + player.getScoreboardName() + " to " + tag).printStackTrace();
         } else {
-            entity.load(tag);
+            entity.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), tag));
             if (entity.moonrise$getTrackedEntity() != null) {
                 entity.moonrise$getTrackedEntity().serverEntity.teleportDelay = 10000;
             }
         }
 
-        if (tag.contains("Passengers", 9)) {
-            ListTag nbttaglist = tag.getList("Passengers", 10);
+        ListTag nbttaglist = tag.getListOrEmpty("Passengers");
 
-            for (int i = 0; i < nbttaglist.size(); ++i) {
-                CompoundTag passengerTag = nbttaglist.getCompound(i);
-                Entity passenger = loadEntity(level, passengerTag, passengerTag.getUUID("UUID"));
+        for (int i = 0; i < nbttaglist.size(); ++i) {
+            CompoundTag passengerTag = nbttaglist.getCompoundOrEmpty(i);
+            java.util.Optional<UUID> passengerUuid = passengerTag.getIntArray("UUID").map(net.minecraft.core.UUIDUtil::uuidFromIntArray);
+            if (passengerUuid.isEmpty()) {
+                continue;
+            }
+            Entity passenger = loadEntity(level, passengerTag, passengerUuid.get());
 
-                if (passenger != null) {
-                    passenger.startRiding(entity, true);
-                }
+            if (passenger != null && entity != null) {
+                passenger.startRiding(entity, true, true);
             }
         }
 

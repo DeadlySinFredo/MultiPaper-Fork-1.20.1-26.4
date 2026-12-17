@@ -5,7 +5,7 @@ import io.netty.buffer.UnpooledByteBufAllocator;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stat;
@@ -45,7 +45,7 @@ public class PlayerStatsIncreasePacket extends ExternalServerPacket {
             String type = in.readUtf();
             String subtype = in.readUtf();
 
-            StatType<?> statType = BuiltInRegistries.STAT_TYPE.getValue(ResourceLocation.parse(type));
+            StatType<?> statType = BuiltInRegistries.STAT_TYPE.getValue(Identifier.parse(type));
             Stat<?> stat = getStat(statType, subtype);
 
             stats.put(stat, in.readInt());
@@ -53,12 +53,12 @@ public class PlayerStatsIncreasePacket extends ExternalServerPacket {
     }
 
     private static <T> Stat<T> getStat(StatType<T> type, String subtype) {
-        ResourceLocation subtypeLocation = ResourceLocation.parse(subtype);
+        Identifier subtypeLocation = Identifier.parse(subtype);
         Registry<T> typeRegistry = type.getRegistry();
         return type.get(typeRegistry.getValue(subtypeLocation));
     }
 
-    private static <T> ResourceLocation getStatLocation(Stat<T> stat) {
+    private static <T> Identifier getStatLocation(Stat<T> stat) {
         Registry<T> typeRegistry = stat.getType().getRegistry();
         return typeRegistry.getKey(stat.getValue());
     }

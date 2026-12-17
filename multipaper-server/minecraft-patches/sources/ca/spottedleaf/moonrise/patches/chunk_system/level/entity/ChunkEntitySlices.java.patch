@@ -1,17 +1,17 @@
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
-@@ -13,6 +_,7 @@
+@@ -14,6 +_,7 @@
  import net.minecraft.nbt.Tag;
  import net.minecraft.server.level.FullChunkStatus;
  import net.minecraft.server.level.ServerLevel;
 +import net.minecraft.server.level.ServerPlayer;
  import net.minecraft.util.Mth;
+ import net.minecraft.util.ProblemReporter;
  import net.minecraft.world.entity.Entity;
- import net.minecraft.world.entity.EntitySpawnReason;
-@@ -24,10 +_,14 @@
- import net.minecraft.world.level.chunk.storage.EntityStorage;
- import net.minecraft.world.level.entity.Visibility;
+@@ -31,10 +_,14 @@
+ import net.minecraft.world.level.storage.ValueInput;
  import net.minecraft.world.phys.AABB;
+ import org.slf4j.Logger;
 +import puregero.multipaper.ExternalPlayer;
 +import puregero.multipaper.MultiPaperEntitiesHandler;
  import java.util.ArrayList;
@@ -23,7 +23,7 @@
  import java.util.function.Predicate;
  
  public final class ChunkEntitySlices {
-@@ -38,11 +_,11 @@
+@@ -47,11 +_,11 @@
      public final int chunkZ;
      public final Level world;
  
@@ -40,7 +40,7 @@
  
      public FullChunkStatus status;
      public final ChunkData chunkData;
-@@ -171,6 +_,24 @@
+@@ -193,6 +_,24 @@
                      }
                  }
              }

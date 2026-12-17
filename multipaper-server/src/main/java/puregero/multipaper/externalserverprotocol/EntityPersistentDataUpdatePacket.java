@@ -75,7 +75,7 @@ public class EntityPersistentDataUpdatePacket extends ExternalServerPacket {
                     Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
                     if (entity != null) {
                         CraftEntity craftEntity = entity.getBukkitEntity();
-                        for (String key : tag.getAllKeys()) {
+                        for (String key : tag.keySet()) {
                             Tag value = tag.get(key);
                             if (Objects.equals(value, NULL_TAG)) {
                                 craftEntity.getPersistentDataContainer().remove(NamespacedKey.fromString(key));

@@ -1,14 +1,16 @@
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1,14 +_,17 @@
- package net.minecraft.server.level;
- 
+@@ -4,6 +_,7 @@
+ import com.google.common.cache.CacheLoader;
+ import com.google.common.cache.LoadingCache;
+ import com.google.common.hash.HashCode;
 +import java.util.concurrent.ConcurrentHashMap; // MultiPaper
  import com.google.common.net.InetAddresses;
  import com.mojang.authlib.GameProfile;
  import com.mojang.datafixers.util.Either;
- import com.mojang.logging.LogUtils;
- import com.mojang.serialization.Dynamic;
+@@ -13,9 +_,11 @@
+ import com.mojang.serialization.MapCodec;
+ import com.mojang.serialization.codecs.RecordCodecBuilder;
  import java.net.InetSocketAddress;
 +import java.util.ArrayList;
  import java.util.Collection;
@@ -18,9 +20,9 @@
  import java.util.Optional;
  import java.util.OptionalInt;
  import java.util.Set;
-@@ -177,6 +_,9 @@
- import net.minecraft.world.scores.Team;
+@@ -200,6 +_,9 @@
  import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+ import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
 +import puregero.multipaper.*;
 +import puregero.multipaper.config.MultiPaperConfiguration;
@@ -28,34 +30,18 @@
  
  public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patches.chunk_system.player.ChunkSystemServerPlayer { // Paper - rewrite chunk system
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -234,11 +_,11 @@
-     private Vec3 enteredLavaOnVehiclePosition;
-     private SectionPos lastSectionPos = SectionPos.of(0, 0, 0);
-     private ChunkTrackingView chunkTrackingView = ChunkTrackingView.EMPTY;
--    private ResourceKey<Level> respawnDimension = Level.OVERWORLD;
-+    public ResourceKey<Level> respawnDimension = Level.OVERWORLD; // MultiPaper - make public
-     @Nullable
--    private BlockPos respawnPosition;
--    private boolean respawnForced;
--    private float respawnAngle;
-+    public BlockPos respawnPosition; // MultiPaper - make public
-+    public boolean respawnForced; // MultiPaper - make public
-+    public float respawnAngle; // MultiPaper - make public
-     private final TextFilter textFilter;
-     private boolean textFilteringEnabled;
-     private boolean allowsListing;
-@@ -247,6 +_,8 @@
-     @Nullable
-     private BlockPos raidOmenPosition;
+@@ -267,6 +_,8 @@
+     public WardenSpawnTracker wardenSpawnTracker = new WardenSpawnTracker();
+     private @Nullable BlockPos raidOmenPosition;
      private Vec3 lastKnownClientMovement = Vec3.ZERO;
 +    public boolean hasRegisteredOnMaster = false; // MultiPaper
 +    public boolean didMultiPaperJoin = false; // MultiPaper
      private Input lastClientInput = Input.EMPTY;
      private final Set<ThrownEnderpearl> enderPearls = new HashSet<>();
-     public final ContainerSynchronizer containerSynchronizer = new ContainerSynchronizer() {
-@@ -367,14 +_,17 @@
-         // CraftBukkit end
+     private long timeEntitySatOnShoulder;
+@@ -401,14 +_,17 @@
      };
+     private Set<DebugSubscription<?>> requestedDebugSubscriptions = Set.of();
      private int containerCounter;
 +    @Nullable public ExternalServer openContainer; // MultiPaper
 +    public boolean destroyAndAckHandledByExternalServer = false; /// MultiPaper
@@ -66,51 +52,51 @@
      public int patrolSpawnDelay; // Paper - Pillager patrol spawn settings and per player options
      // Paper start - cancellable death event
      public boolean queueHealthUpdatePacket;
-     public net.minecraft.network.protocol.game.ClientboundSetHealthPacket queuedHealthUpdatePacket;
+     public net.minecraft.network.protocol.game.@Nullable ClientboundSetHealthPacket queuedHealthUpdatePacket;
      // Paper end - cancellable death event
 +    public static final Map<java.util.UUID, Integer> persistentEntityIds = new ConcurrentHashMap<>(); // MultiPaper - persistent entity ids for players across servers
      // Paper start - Optional per player mob spawns
      public static final int MOBCATEGORY_TOTAL_ENUMS = net.minecraft.world.entity.MobCategory.values().length;
      public final int[] mobCounts = new int[MOBCATEGORY_TOTAL_ENUMS];
-@@ -437,6 +_,19 @@
- 
+@@ -470,6 +_,19 @@
      public ServerPlayer(MinecraftServer server, ServerLevel level, GameProfile gameProfile, ClientInformation clientInformation) {
-         super(level, level.getSharedSpawnPos(), level.getSharedSpawnAngle(), gameProfile);
+         super(level, gameProfile);
+         this.server = server;
 +
 +        // MultiPaper start - persistent entity ids for players across servers
 +        if (MultiPaperConfiguration.get().syncSettings.persistentPlayerEntityIds) {
 +            if (!(this instanceof ExternalPlayer)) {
-+                Integer value = persistentEntityIds.get(gameProfile.getId());
++                Integer value = persistentEntityIds.get(gameProfile.id());
 +                if (value != null) {
 +                    setId(value);
 +                }
 +            }
-+            persistentEntityIds.put(gameProfile.getId(), getId());
++            persistentEntityIds.put(gameProfile.id(), getId());
 +        }
 +        // MultiPaper end - persistent entity ids for players across servers
 +
          this.textFilter = server.createTextFilterForPlayer(this);
          this.gameMode = server.createGameModeForPlayer(this);
-         this.recipeBook = new ServerRecipeBook((recipe, output) -> server.getRecipeManager().listDisplaysForRecipe(recipe, output));
-@@ -452,6 +_,7 @@
-         this.adventure$displayName = net.kyori.adventure.text.Component.text(this.getScoreboardName()); // Paper
+         this.gameMode.setGameModeForPlayer(this.calculateGameModeForNewPlayer(null), null);
+@@ -484,6 +_,7 @@
          this.bukkitPickUpLoot = true;
          this.maxHealthCache = this.getMaxHealth();
+         // CraftBukkit end
 +        enderChestInventory.addListener(new MultiPaperEnderChestHandler(this)); // MultiPaper
      }
  
      @Override
-@@ -642,7 +_,9 @@
+@@ -575,7 +_,9 @@
              // CraftBukkit end
-             CompoundTag compoundTag = new CompoundTag();
-             CompoundTag compoundTag1 = new CompoundTag();
+             ValueOutput valueOutput = output.child("RootVehicle");
+             valueOutput.store("Attach", UUIDUtil.CODEC, vehicle.getUUID());
 +            rootVehicle.isSavingVehicle = true; // MultiPaper
-             rootVehicle.save(compoundTag1);
+             rootVehicle.save(valueOutput.child("Entity"));
 +            rootVehicle.isSavingVehicle = false; // MultiPaper
-             compoundTag.putUUID("Attach", vehicle.getUUID());
-             compoundTag.put("Entity", compoundTag1);
-             tag.put("RootVehicle", compoundTag);
-@@ -777,6 +_,20 @@
+         }
+     }
+ 
+@@ -690,6 +_,20 @@
          this.lastSentExp = -1;
      }
  
@@ -131,7 +117,7 @@
      public void initMenu(AbstractContainerMenu menu) {
          menu.addSlotListener(this.containerListener);
          menu.setSynchronizer(this.containerSynchronizer);
-@@ -1513,6 +_,26 @@
+@@ -1601,6 +_,26 @@
                      this.stopUsingItem();
                  }
                  // Paper end - Reset shield blocking on dimension change
@@ -158,7 +144,7 @@
                  return this;
              }
          }
-@@ -1577,7 +_,7 @@
+@@ -1647,7 +_,7 @@
      @Override
      public void take(Entity entity, int quantity) {
          super.take(entity, quantity);
@@ -167,22 +153,22 @@
      }
  
      // CraftBukkit start - moved bed result checks from below into separate method
-@@ -2230,12 +_,12 @@
+@@ -2342,12 +_,12 @@
  
      @Override
-     public void crit(Entity entityHit) {
--        this.serverLevel().getChunkSource().broadcastAndSend(this, new ClientboundAnimatePacket(entityHit, 4));
-+        this.serverLevel().getChunkSource().broadcastAndSend(entityHit, new ClientboundAnimatePacket(entityHit, 4)); // MultiPaper
+     public void crit(Entity target) {
+-        this.level().getChunkSource().sendToTrackingPlayersAndSelf(this, new ClientboundAnimatePacket(target, ClientboundAnimatePacket.CRITICAL_HIT));
++        this.level().getChunkSource().sendToTrackingPlayersAndSelf(target, new ClientboundAnimatePacket(target, ClientboundAnimatePacket.CRITICAL_HIT)); // MultiPaper
      }
  
      @Override
-     public void magicCrit(Entity entityHit) {
--        this.serverLevel().getChunkSource().broadcastAndSend(this, new ClientboundAnimatePacket(entityHit, 5));
-+        this.serverLevel().getChunkSource().broadcastAndSend(entityHit, new ClientboundAnimatePacket(entityHit, 5)); // MultiPaper
+     public void magicCrit(Entity target) {
+-        this.level().getChunkSource().sendToTrackingPlayersAndSelf(this, new ClientboundAnimatePacket(target, ClientboundAnimatePacket.MAGIC_CRITICAL_HIT));
++        this.level().getChunkSource().sendToTrackingPlayersAndSelf(target, new ClientboundAnimatePacket(target, ClientboundAnimatePacket.MAGIC_CRITICAL_HIT)); // MultiPaper
      }
  
      @Override
-@@ -2275,6 +_,8 @@
+@@ -2390,6 +_,8 @@
                  }
              }
  
@@ -191,7 +177,7 @@
              this.onUpdateAbilities();
              this.updateEffectVisibility();
              return event; // Paper - Expand PlayerGameModeChangeEvent
-@@ -2574,6 +_,8 @@
+@@ -2683,6 +_,8 @@
  
              this.connection.send(new ClientboundSetCameraPacket(this.camera));
              this.connection.resetPosition();
@@ -200,16 +186,15 @@
          }
      }
  
-@@ -2708,6 +_,8 @@
-             this.respawnForced = false;
+@@ -2793,6 +_,7 @@
          }
  
+         this.respawnConfig = respawnConfig;
 +        PlayerSetRespawnPosition.broadcastRespawnPosition(this); // MultiPaper
-+
-         return true; // Paper - Add PlayerSetSpawnEvent
+         return true;
+         // Paper end - Add PlayerSetSpawnEvent
      }
- 
-@@ -3217,6 +_,19 @@
+@@ -3255,6 +_,19 @@
              this.giveExperiencePoints(this.newExp);
          }
          this.keepLevel = false;

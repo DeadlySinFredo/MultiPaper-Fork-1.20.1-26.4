@@ -1,15 +1,15 @@
 --- a/net/minecraft/world/food/FoodData.java
 +++ b/net/minecraft/world/food/FoodData.java
-@@ -6,6 +_,8 @@
- import net.minecraft.util.Mth;
- import net.minecraft.world.Difficulty;
- import net.minecraft.world.level.GameRules;
+@@ -7,6 +_,8 @@
+ import net.minecraft.world.level.gamerules.GameRules;
+ import net.minecraft.world.level.storage.ValueInput;
+ import net.minecraft.world.level.storage.ValueOutput;
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.externalserverprotocol.PlayerFoodUpdatePacket;
  
  public class FoodData {
-     public int foodLevel = 20;
-@@ -38,6 +_,7 @@
+     private static final int DEFAULT_TICK_TIMER = 0;
+@@ -41,6 +_,7 @@
          if (!event.isCancelled()) {
              if (serverPlayer.level().purpurConfig.playerBurpWhenFull && event.getFoodLevel() == 20 && oldFoodLevel < 20) serverPlayer.burpDelay = serverPlayer.level().purpurConfig.playerBurpDelay; // Purpur - Burp after eating food fills hunger bar completely
              this.add(event.getFoodLevel() - oldFoodLevel, foodProperties.saturation());
@@ -17,7 +17,7 @@
          }
          serverPlayer.getBukkitEntity().sendHealthUpdate();
      }
-@@ -50,12 +_,14 @@
+@@ -53,12 +_,14 @@
              this.exhaustionLevel -= 4.0F;
              if (this.saturationLevel > 0.0F) {
                  this.saturationLevel = Math.max(this.saturationLevel - 1.0F, 0.0F);

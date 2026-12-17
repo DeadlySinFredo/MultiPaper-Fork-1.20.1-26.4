@@ -1,14 +1,14 @@
 --- a/net/minecraft/world/level/storage/PrimaryLevelData.java
 +++ b/net/minecraft/world/level/storage/PrimaryLevelData.java
 @@ -37,6 +_,7 @@
- import net.minecraft.world.level.timers.TimerCallbacks;
  import net.minecraft.world.level.timers.TimerQueue;
+ import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
 +import puregero.multipaper.MultiPaperRainHandler;
  
  public class PrimaryLevelData implements ServerLevelData, WorldData {
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -395,6 +_,8 @@
+@@ -383,6 +_,8 @@
          }
          // CraftBukkit end
          this.thundering = thundering;
@@ -17,7 +17,7 @@
      }
  
      @Override
-@@ -435,6 +_,8 @@
+@@ -423,6 +_,8 @@
          }
          // CraftBukkit end
          this.raining = isRaining;

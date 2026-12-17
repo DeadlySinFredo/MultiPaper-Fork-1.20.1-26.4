@@ -76,8 +76,8 @@ public class PlayerRespawnPacket extends ExternalServerPacket {
         MultiPaper.runSync(() -> {
             ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
             if (player == null) return;
-            Location location = world == null ? null : new Location(Bukkit.getWorld(world), x, y, z, yaw, pitch);
-            MinecraftServer.getServer().getPlayerList().respawn(player, alive, removalReason, reason, location);
+            // 1.21.11 PlayerList.respawn takes no target location any more (the packet's location is always null there)
+            MinecraftServer.getServer().getPlayerList().respawn(player, alive, removalReason, reason);
         });
     }
 }

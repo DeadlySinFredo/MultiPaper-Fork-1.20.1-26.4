@@ -1,14 +1,14 @@
 --- a/net/minecraft/commands/synchronization/ArgumentTypeInfos.java
 +++ b/net/minecraft/commands/synchronization/ArgumentTypeInfos.java
-@@ -64,6 +_,7 @@
+@@ -63,6 +_,7 @@
+ import net.minecraft.commands.synchronization.brigadier.LongArgumentInfo;
+ import net.minecraft.commands.synchronization.brigadier.StringArgumentSerializer;
  import net.minecraft.core.Registry;
- import net.minecraft.gametest.framework.TestClassNameArgument;
- import net.minecraft.gametest.framework.TestFunctionArgument;
 +import puregero.multipaper.BanListGameProfileArgument;
  
  public class ArgumentTypeInfos {
      private static final Map<Class<?>, ArgumentTypeInfo<?, ?>> BY_CLASS = Maps.newHashMap();
-@@ -84,6 +_,7 @@
+@@ -83,6 +_,7 @@
          register(registry, "brigadier:string", StringArgumentType.class, new StringArgumentSerializer());
          register(registry, "entity", EntityArgument.class, new EntityArgument.Info());
          register(registry, "game_profile", GameProfileArgument.class, SingletonArgumentInfo.contextFree(GameProfileArgument::gameProfile));

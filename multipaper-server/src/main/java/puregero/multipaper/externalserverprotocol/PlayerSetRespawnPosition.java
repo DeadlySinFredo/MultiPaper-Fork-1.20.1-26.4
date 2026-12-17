@@ -4,10 +4,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.LevelData;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import puregero.multipaper.ExternalServerConnection;
@@ -28,15 +29,16 @@ public class PlayerSetRespawnPosition extends ExternalServerPacket {
 
     public PlayerSetRespawnPosition(ServerPlayer player) {
         this.uuid = player.getUUID();
-        this.dimension = player.respawnDimension;
-        this.pos = player.respawnPosition;
-        this.angle = player.respawnAngle;
-        this.forced = player.respawnForced;
+        ServerPlayer.RespawnConfig config = player.getRespawnConfig();
+        this.dimension = config != null ? config.respawnData().dimension() : Level.OVERWORLD;
+        this.pos = config != null ? config.respawnData().pos() : null;
+        this.angle = config != null ? config.respawnData().yaw() : 0.0F;
+        this.forced = config != null && config.forced();
     }
 
     public PlayerSetRespawnPosition(FriendlyByteBuf in) {
         uuid = in.readUUID();
-        dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(in.readUtf()));
+        dimension = ResourceKey.create(Registries.DIMENSION, Identifier.parse(in.readUtf()));
         pos = in.readBoolean() ? BlockPos.of(in.readLong()) : null;
         angle = in.readFloat();
         forced = in.readBoolean();
@@ -45,7 +47,7 @@ public class PlayerSetRespawnPosition extends ExternalServerPacket {
     @Override
     public void write(FriendlyByteBuf out) {
         out.writeUUID(uuid);
-        out.writeUtf(dimension.location().toString());
+        out.writeUtf(dimension.identifier().toString());
 
         out.writeBoolean(pos != null);
         if (pos != null) {
@@ -67,7 +69,7 @@ public class PlayerSetRespawnPosition extends ExternalServerPacket {
             }
 
             settingRespawnPosition = true;
-            player.setRespawnPosition(dimension, pos, angle, forced, false);
+            player.setRespawnPosition(pos == null ? null : new ServerPlayer.RespawnConfig(LevelData.RespawnData.of(dimension, pos, angle, 0.0F), forced), false);
             settingRespawnPosition = false;
         });
     }

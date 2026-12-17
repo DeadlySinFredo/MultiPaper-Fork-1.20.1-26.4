@@ -1,28 +1,29 @@
 --- a/net/minecraft/server/players/UserWhiteList.java
 +++ b/net/minecraft/server/players/UserWhiteList.java
-@@ -2,6 +_,9 @@
+@@ -1,6 +_,9 @@
+ package net.minecraft.server.players;
  
  import com.google.gson.JsonObject;
- import com.mojang.authlib.GameProfile;
 +import puregero.multipaper.externalserverprotocol.RemoveWhiteListedPlayerPacket;
 +import puregero.multipaper.externalserverprotocol.WhiteListPlayerPacket;
 +
  import java.io.File;
  import java.util.Objects;
+ import net.minecraft.server.notifications.NotificationService;
+@@ -31,6 +_,8 @@
+                 this.notificationService.playerAddedToAllowlist(entry.getUser());
+             }
  
-@@ -36,6 +_,7 @@
-         }
- 
-         super.add(entry);
-+        WhiteListPlayerPacket.broadcast(entry.getUser().getName(), entry.getUser().getId()); // MultiPaper
-     }
- 
-     @Override
-@@ -45,6 +_,7 @@
-         }
- 
-         super.remove(profile);
-+        RemoveWhiteListedPlayerPacket.broadcast(profile.getName(), profile.getId()); // MultiPaper
-     }
-     // Paper end - Add whitelist events
- }
++            WhiteListPlayerPacket.broadcast(entry.getUser().name(), entry.getUser().id()); // MultiPaper
++
+             return true;
+         } else {
+             return false;
+@@ -46,6 +_,7 @@
+         // Paper end - Add whitelist events
+         if (super.remove(user)) {
+             this.notificationService.playerRemovedFromAllowlist(user);
++            RemoveWhiteListedPlayerPacket.broadcast(user.name(), user.id()); // MultiPaper
+             return true;
+         } else {
+             return false;

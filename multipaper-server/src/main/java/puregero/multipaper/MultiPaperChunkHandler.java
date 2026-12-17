@@ -159,8 +159,8 @@ public class MultiPaperChunkHandler {
                 });
             } else if (packet instanceof ClientboundBlockEntityDataPacket update) {
                 BlockEntity existingBlockEntity = blockUpdateChunk.getBlockEntity(update.getPos());
-                if (existingBlockEntity != null && existingBlockEntity.minecraftKey.toString().equals(update.getTag().getString("id"))) {
-                    existingBlockEntity.loadWithComponents(update.getTag(), net.minecraft.server.MinecraftServer.getServer().registryAccess());
+                if (existingBlockEntity != null && existingBlockEntity.minecraftKey.toString().equals(update.getTag().getStringOr("id", ""))) {
+                    existingBlockEntity.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, net.minecraft.server.MinecraftServer.getServer().registryAccess(), update.getTag()));
                     holder.vanillaChunkHolder.blockChanged(update.getPos());
                 } else if (!blockUpdateChunk.getBlockState(update.getPos()).hasBlockEntity() && depth < 1) {
                     MCUtil.scheduleTask(1, () -> handleBlockUpdate(world, packet, depth + 1));
@@ -201,14 +201,14 @@ public class MultiPaperChunkHandler {
 
     private static void setBlockInUnloadedChunk(ChunkAccess chunk, BlockPos pos, BlockState blockState) {
         if (chunk instanceof LevelChunk levelChunk) {
-            levelChunk.setBlockState(pos, blockState, false, false);
+            levelChunk.setBlockState(pos, blockState, net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE); // not moving, don't place (1.21.5+ flags)
         } else {
-            chunk.setBlockState(pos, blockState, false);
+            chunk.setBlockState(pos, blockState, 0);
         }
     }
 
     private static void setBlock(LevelChunk chunk, BlockPos pos, BlockState blockState) {
-        BlockState oldState = chunk.setBlockState(pos, blockState, false, false);
+        BlockState oldState = chunk.setBlockState(pos, blockState, net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE); // not moving, don't place (1.21.5+ flags)
         holder.vanillaChunkHolder.blockChanged(pos);
 
         if (oldState != null && blockState != oldState && (blockState.getLightBlock() != oldState.getLightBlock() || blockState.getLightEmission() != oldState.getLightEmission() || blockState.useShapeForLightOcclusion() || oldState.useShapeForLightOcclusion())) {

@@ -38,7 +38,7 @@ public class DifficultyUpdatePacket extends ExternalServerPacket {
             World bukkitWorld = Bukkit.getWorld(world);
             if (bukkitWorld instanceof CraftWorld craftWorld) {
                 updatingDifficulty = true;
-                craftWorld.getHandle().getServer().setDifficulty(craftWorld.getHandle(), Difficulty.byName(difficulty), true);
+                craftWorld.getHandle().getServer().setDifficulty(craftWorld.getHandle(), Difficulty.byName(difficulty), null, true);
                 updatingDifficulty = false;
             }
         });

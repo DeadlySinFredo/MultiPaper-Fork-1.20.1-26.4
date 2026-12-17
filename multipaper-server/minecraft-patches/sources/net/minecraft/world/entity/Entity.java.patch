@@ -5,9 +5,9 @@
  
 +import java.util.Collections; // MultiPaper
  import com.google.common.collect.ImmutableList;
- import com.google.common.collect.Iterables;
  import com.google.common.collect.Lists;
-@@ -17,6 +_,7 @@
+ import com.google.common.collect.Sets;
+@@ -18,6 +_,7 @@
  import java.util.ArrayList;
  import java.util.Arrays;
  import java.util.HashSet;
@@ -15,32 +15,33 @@
  import java.util.List;
  import java.util.Locale;
  import java.util.Objects;
-@@ -26,6 +_,7 @@
+@@ -27,6 +_,7 @@
  import java.util.concurrent.atomic.AtomicInteger;
  import java.util.function.BiConsumer;
  import java.util.function.Predicate;
 +import java.util.stream.Collectors;
  import java.util.stream.Stream;
- import javax.annotation.Nullable;
- import net.minecraft.BlockUtil;
-@@ -80,11 +_,13 @@
- import net.minecraft.util.RandomSource;
+ import net.minecraft.CrashReport;
+ import net.minecraft.CrashReportCategory;
+@@ -85,12 +_,14 @@
+ import net.minecraft.util.debug.DebugValueSource;
  import net.minecraft.util.profiling.Profiler;
  import net.minecraft.util.profiling.ProfilerFiller;
 +import net.minecraft.world.Container;
  import net.minecraft.world.InteractionHand;
  import net.minecraft.world.InteractionResult;
  import net.minecraft.world.Nameable;
+ import net.minecraft.world.attribute.EnvironmentAttributes;
  import net.minecraft.world.damagesource.DamageSource;
  import net.minecraft.world.damagesource.DamageSources;
 +import net.minecraft.world.entity.boss.enderdragon.EnderDragon; // MultiPaper
  import net.minecraft.world.entity.item.ItemEntity;
  import net.minecraft.world.entity.player.Player;
  import net.minecraft.world.entity.projectile.Projectile;
-@@ -133,7 +_,21 @@
- import net.minecraft.world.scores.PlayerTeam;
- import net.minecraft.world.scores.ScoreHolder;
- import net.minecraft.world.scores.Team;
+@@ -150,7 +_,21 @@
+ import net.minecraft.world.waypoints.WaypointTransmitter;
+ import org.jetbrains.annotations.Contract;
+ import org.jspecify.annotations.Nullable;
 +import org.bukkit.entity.HumanEntity;
 +import org.bukkit.event.inventory.InventoryCloseEvent;
  import org.slf4j.Logger;
@@ -57,26 +58,26 @@
 +import puregero.multipaper.externalserverprotocol.EntityUpdateWithDependenciesPacket;
 +// CraftBukkit end
  
- public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess, ScoreHolder, ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity, ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerEntity {  // Paper - rewrite chunk system // Paper - optimise entity tracker
+ public abstract class Entity implements SyncedDataHolder, DebugValueSource, Nameable, ItemOwner, SlotProvider, EntityAccess, ScoreHolder, DataComponentGetter, ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity, ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerEntity { // Paper - rewrite chunk system // Paper - optimise entity tracker
      public static javax.script.ScriptEngine scriptEngine = new javax.script.ScriptEngineManager().getEngineByName("rhino"); // Purpur - Configurable entity base attributes
-@@ -216,7 +_,7 @@
-     public static final String UUID_TAG = "UUID";
+@@ -248,7 +_,7 @@
      private static double viewScale = 1.0;
      private final EntityType<?> type;
+     private boolean requiresPrecisePosition;
 -    private int id = ENTITY_COUNTER.incrementAndGet();
 +    private int id = MultiPaperEntityIdManager.next(); // MultiPaper - sync entity ids
      public boolean blocksBuilding;
      public ImmutableList<Entity> passengers = ImmutableList.of();
      protected int boardingCooldown;
-@@ -257,6 +_,7 @@
+@@ -286,6 +_,7 @@
+     public float maxUpStep; // Purpur - Add option to set armorstand step height
      public boolean noPhysics;
-     private boolean wasOnFire;
      public final RandomSource random; // Paper - Share random for entities to make them more random // Add toggle for RNG manipulation
 +    public boolean sendChangesThisTick = false; // MultiPaper
      public int tickCount;
-     private int remainingFireTicks = -this.getFireImmuneTicks();
+     private int remainingFireTicks;
      public boolean wasTouchingWater;
-@@ -274,6 +_,8 @@
+@@ -303,6 +_,8 @@
      public static final int FLAG_INVISIBLE = 5;
      protected static final int FLAG_GLOWING = 6;
      protected static final int FLAG_FALL_FLYING = 7;
@@ -85,16 +86,16 @@
      private static final EntityDataAccessor<Integer> DATA_AIR_SUPPLY_ID = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.INT);
      private static final EntityDataAccessor<Optional<Component>> DATA_CUSTOM_NAME = SynchedEntityData.defineId(
          Entity.class, EntityDataSerializers.OPTIONAL_COMPONENT
-@@ -281,7 +_,7 @@
+@@ -310,7 +_,7 @@
      private static final EntityDataAccessor<Boolean> DATA_CUSTOM_NAME_VISIBLE = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BOOLEAN);
      private static final EntityDataAccessor<Boolean> DATA_SILENT = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BOOLEAN);
      private static final EntityDataAccessor<Boolean> DATA_NO_GRAVITY = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BOOLEAN);
 -    protected static final EntityDataAccessor<Pose> DATA_POSE = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.POSE);
 +    public static final EntityDataAccessor<Pose> DATA_POSE = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.POSE); // MultiPaper - make public
-     private static final EntityDataAccessor<Integer> DATA_TICKS_FROZEN = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.INT);
+     public static final EntityDataAccessor<Integer> DATA_TICKS_FROZEN = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.INT);
      private EntityInLevelCallback levelCallback = EntityInLevelCallback.NULL;
      private final VecDeltaCodec packetPositionCodec = new VecDeltaCodec();
-@@ -345,6 +_,7 @@
+@@ -376,6 +_,7 @@
      public boolean isTemporarilyActive;
      public long activatedImmunityTick = Integer.MIN_VALUE;
      public @Nullable Boolean immuneToFire = null; // Purpur - Fire immune API
@@ -102,13 +103,13 @@
  
      public void inactiveTick() {
      }
-@@ -711,15 +_,17 @@
+@@ -736,15 +_,17 @@
      }
      // Paper end
  
 -    @Override
--    public boolean equals(Object object) {
--        return object instanceof Entity && ((Entity)object).id == this.id;
+-    public boolean equals(Object other) {
+-        return other instanceof Entity && ((Entity)other).id == this.id;
 -    }
 -
 -    @Override
@@ -129,27 +130,26 @@
  
      public void remove(Entity.RemovalReason reason) {
          // CraftBukkit start - add Bukkit remove cause
-@@ -1662,7 +_,18 @@
-                         return;
-                     }
- 
--                    BlockState blockState = this.level().getBlockState(blockPos);
+@@ -1757,7 +_,17 @@
+                     return false;
+                 } else {
+                     atomicInteger.set(index);
+-                    BlockState blockState = this.level().getBlockState(pos);
 +                    // MultiPaper start - Only check for blocks on our server (or portals)
 +                    // Lazy load - Load blockState here only if we'll use it for the check
-+                    BlockState blockState = this instanceof ServerPlayer ? this.level().getBlockState(blockPos) : null;
++                    BlockState blockState = this instanceof ServerPlayer ? this.level().getBlockState(pos) : null;
 +
 +                    boolean tickOnLocalServer = blockState != null && (blockState.getBlock() instanceof net.minecraft.world.level.block.NetherPortalBlock || blockState.getBlock() instanceof net.minecraft.world.level.block.EndPortalBlock || blockState.getBlock() instanceof net.minecraft.world.level.block.PowderSnowBlock || blockState.getBlock() instanceof net.minecraft.world.level.block.SweetBerryBushBlock || blockState.getBlock() instanceof net.minecraft.world.level.block.WebBlock);
-+                    if (!(tickOnLocalServer && MultiPaper.isRealPlayer(this)) && MultiPaper.isChunkExternal(this.level.getChunkAt(blockPos))) continue;
-+                    if (tickOnLocalServer && MultiPaper.isExternalPlayer(this)) continue;
++                    if (!(tickOnLocalServer && MultiPaper.isRealPlayer(this)) && MultiPaper.isChunkExternal(this.level.getChunkAt(pos))) return true;
++                    if (tickOnLocalServer && MultiPaper.isExternalPlayer(this)) return true;
 +
 +                    // Lazy load - Fully load blockState here since we passed the check and will use it now
-+                    blockState = blockState != null ? blockState : this.level().getBlockState(blockPos);
++                    blockState = blockState != null ? blockState : this.level().getBlockState(pos);
 +                    // MultiPaper end
-+
-                     if (!blockState.isAir() && set.add(blockPos.asLong())) {
-                         try {
-                             VoxelShape entityInsideCollisionShape = blockState.getEntityInsideCollisionShape(this.level(), blockPos);
-@@ -1877,6 +_,82 @@
+                     if (blockState.isAir()) {
+                         if (flag1) {
+                             this.debugBlockIntersection((ServerLevel)this.level(), pos.immutable(), false, false);
+@@ -2015,6 +_,82 @@
      }
  
      public boolean isInWater() {
@@ -232,7 +232,7 @@
          return this.wasTouchingWater;
      }
  
-@@ -2395,7 +_,7 @@
+@@ -2538,7 +_,7 @@
              return false;
          } else {
              String encodeId = this.getEncodeId(includeNonSaveable); // Paper - Raw entity serialization API
@@ -240,51 +240,51 @@
 +            if (((!isSyncing && !this.persist) && !forceSerialization) || encodeId == null) { // CraftBukkit - persist flag // Paper - Raw entity serialization API // MultiPaper - only use the persist flag if we're not syncing between servers
                  return false;
              } else {
-                 compound.putString("id", encodeId);
-@@ -2406,7 +_,7 @@
+                 output.putString("id", encodeId);
+@@ -2549,7 +_,7 @@
      }
  
-     public boolean save(CompoundTag compound) {
--        return !this.isPassenger() && this.saveAsPassenger(compound);
-+        return !this.isSyncing && this.isPassenger() ? false : this.saveAsPassenger(compound); // MultiPaper - Save passengers when syncing
+     public boolean save(ValueOutput output) {
+-        return !this.isPassenger() && this.saveAsPassenger(output);
++        return !this.isSyncing && this.isPassenger() ? false : this.saveAsPassenger(output); // MultiPaper - Save passengers when syncing
      }
  
-     public CompoundTag saveWithoutId(CompoundTag compound) {
-@@ -2419,6 +_,13 @@
+     public void saveWithoutId(ValueOutput output) {
+@@ -2562,6 +_,13 @@
          // Paper end - Raw entity serialization API
          // CraftBukkit end
          try {
 +            // MultiPaper start
-+            if (this.isSyncing && MultiPaperConfiguration.get().syncSettings.syncEntityIds) compound.putInt("EntityId", this.getId());
++            if (this.isSyncing && MultiPaperConfiguration.get().syncSettings.syncEntityIds) output.putInt("EntityId", this.getId());
 +            if (this.isSavingVehicle && MultiPaperConfiguration.get().syncSettings.persistentVehicleEntityIdsSeconds > 0) {
-+                compound.putInt("VehicleEntityId", this.getId());
-+                compound.putLong("VehicleEntityIdExpireTime", System.currentTimeMillis());
++                output.putInt("VehicleEntityId", this.getId());
++                output.putLong("VehicleEntityIdExpireTime", System.currentTimeMillis());
 +            }
 +            // MultiPaper end
-             // CraftBukkit start - selectively save position
-             if (includeAll) {
-                 if (this.vehicle != null) {
-@@ -2517,9 +_,13 @@
+             if (includeAll) { // CraftBukkit - selectively save position
+             if (this.vehicle != null) {
+                 output.store("Pos", Vec3.CODEC, new Vec3(this.vehicle.getX(), this.getY(), this.vehicle.getZ()));
+@@ -2656,9 +_,13 @@
  
                  for (Entity entity : this.getPassengers()) {
-                     CompoundTag compoundTag = new CompoundTag();
+                     ValueOutput valueOutput = valueOutputList.addChild();
 +                    if (this.isSyncing) entity.isSyncing = true; // MultiPaper
 +                    if (this.isSavingVehicle) entity.isSavingVehicle = true; // MultiPaper
-                     if (entity.saveAsPassenger(compoundTag, includeAll, includeNonSaveable, forceSerialization)) { // CraftBukkit - pass on includeAll // Paper - Raw entity serialization API
-                         listTag.add(compoundTag);
+                     if (!entity.saveAsPassenger(valueOutput, includeAll, includeNonSaveable, forceSerialization)) { // CraftBukkit - pass on includeAll // Paper - Raw entity serialization API
+                         valueOutputList.discardLast();
                      }
 +                    if (this.isSyncing) entity.isSyncing = false; // MultiPaper
 +                    if (this.isSavingVehicle) entity.isSavingVehicle = false; // MultiPaper
                  }
  
-                 if (!listTag.isEmpty()) {
-@@ -2572,6 +_,28 @@
+                 if (valueOutputList.isEmpty()) {
+@@ -2708,6 +_,28 @@
  
-     public void load(CompoundTag compound) {
+     public void load(ValueInput input) {
          try {
 +            // MultiPaper start
-+            if (!(this instanceof ServerPlayer) && compound.contains("EntityId") && MultiPaperConfiguration.get().syncSettings.syncEntityIds) {
-+                int entityId = compound.getInt("EntityId");
++            if (!(this instanceof ServerPlayer) && MultiPaperConfiguration.get().syncSettings.syncEntityIds && input.getInt("EntityId").isPresent()) {
++                int entityId = input.getInt("EntityId").get();
 +                if (getId() != entityId) {
 +                    if (level != null && level.getEntity(getId()) != null) {
 +                        new Exception("Failed to sync entity id " + entityId + " for " + this + ". This entity id is already mapped to: " + level.getEntity(getId())).printStackTrace();
@@ -293,8 +293,8 @@
 +                    }
 +                }
 +            }
-+            if (!(this instanceof ServerPlayer) && compound.contains("VehicleEntityId") && compound.contains("VehicleEntityIdExpireTime") && compound.getLong("VehicleEntityIdExpireTime") > System.currentTimeMillis() - MultiPaperConfiguration.get().syncSettings.persistentVehicleEntityIdsSeconds * 1000) {
-+                int entityId = compound.getInt("VehicleEntityId");
++            if (!(this instanceof ServerPlayer) && input.getInt("VehicleEntityId").isPresent() && input.getLong("VehicleEntityIdExpireTime").isPresent() && input.getLong("VehicleEntityIdExpireTime").get() > System.currentTimeMillis() - MultiPaperConfiguration.get().syncSettings.persistentVehicleEntityIdsSeconds * 1000) {
++                int entityId = input.getInt("VehicleEntityId").get();
 +                if (getId() != entityId) {
 +                    if (level != null && level.getEntity(getId()) != null) {
 +                        new Exception("Failed to persist vehicle entity id " + entityId + " for " + this + ". This entity id is already mapped to: " + level.getEntity(getId())).printStackTrace();
@@ -304,48 +304,50 @@
 +                }
 +            }
 +            // MultiPaper end
-             ListTag list = compound.getList("Pos", 6);
-             ListTag list1 = compound.getList("Motion", 6);
-             ListTag list2 = compound.getList("Rotation", 5);
-@@ -2606,6 +_,7 @@
-                 this.uuid = compound.getUUID("UUID");
+             Vec3 vec3 = input.read("Pos", Vec3.CODEC).orElse(Vec3.ZERO);
+             Vec3 vec31 = input.read("Motion", Vec3.CODEC).orElse(Vec3.ZERO);
+             Vec2 vec2 = input.read("Rotation", Vec2.CODEC).orElse(Vec2.ZERO);
+@@ -2730,6 +_,8 @@
+                 this.uuid = uuid;
                  this.stringUUID = this.uuid.toString();
-             }
+             });
 +            if (this instanceof EnderDragon) ((EnderDragon)this).regenerateUUIDs(); // MultiPaper
- 
++
              if (!Double.isFinite(this.getX()) || !Double.isFinite(this.getY()) || !Double.isFinite(this.getZ())) {
                  throw new IllegalStateException("Entity has invalid position");
-@@ -2738,7 +_,7 @@
+             } else if (Double.isFinite(this.getYRot()) && Double.isFinite(this.getXRot())) {
+@@ -2841,7 +_,7 @@
          // Paper end - Raw entity serialization API
          EntityType<?> type = this.getType();
-         ResourceLocation key = EntityType.getKey(type);
--        return (type.canSerialize() || includeNonSaveable) && key != null ? key.toString() : null; // Paper - Raw entity serialization API
-+        return (type.canSerialize() || includeNonSaveable || (isSyncing && !(this instanceof ServerPlayer))) && key != null ? key.toString() : null; // Paper - Raw entity serialization API // MultiPaper - add isSyncing
+         Identifier key = EntityType.getKey(type);
+-        return (type.canSerialize() || includeNonSaveable) ? key.toString() : null; // Paper - Raw entity serialization API
++        return (type.canSerialize() || includeNonSaveable || (isSyncing && !(this instanceof ServerPlayer))) ? key.toString() : null; // Paper - Raw entity serialization API // MultiPaper - add isSyncing
      }
  
-     // CraftBukkit start - allow excluding certain data when saving
-@@ -3086,7 +_,7 @@
-                 if (vehicle.getBukkitEntity() instanceof org.bukkit.entity.Vehicle && this.getBukkitEntity() instanceof org.bukkit.entity.LivingEntity) {
-                     org.bukkit.event.vehicle.VehicleEnterEvent event = new org.bukkit.event.vehicle.VehicleEnterEvent((org.bukkit.entity.Vehicle) vehicle.getBukkitEntity(), this.getBukkitEntity());
+     protected abstract void readAdditionalSaveData(ValueInput input);
+@@ -3299,7 +_,7 @@
+                 if (entity.getBukkitEntity() instanceof org.bukkit.entity.Vehicle && this.getBukkitEntity() instanceof org.bukkit.entity.LivingEntity) {
+                     org.bukkit.event.vehicle.VehicleEnterEvent event = new org.bukkit.event.vehicle.VehicleEnterEvent((org.bukkit.entity.Vehicle) entity.getBukkitEntity(), this.getBukkitEntity());
                      // Suppress during worldgen
 -                    if (this.valid) {
 +                    if (this.valid && !MultiPaperEntitiesHandler.modifyingPassengers) { // MultiPaper - don't call VehicleEnterEvent if we're syncing the passengers from another server
                          org.bukkit.Bukkit.getPluginManager().callEvent(event);
                      }
                      if (event.isCancelled()) {
-@@ -3096,7 +_,7 @@
+@@ -3309,7 +_,7 @@
  
-                 org.bukkit.event.entity.EntityMountEvent event = new org.bukkit.event.entity.EntityMountEvent(this.getBukkitEntity(), vehicle.getBukkitEntity());
+                 org.bukkit.event.entity.EntityMountEvent event = new org.bukkit.event.entity.EntityMountEvent(this.getBukkitEntity(), entity.getBukkitEntity());
                  // Suppress during worldgen
 -                if (this.valid) {
 +                if (this.valid && !MultiPaperEntitiesHandler.modifyingPassengers) { // MultiPaper - don't call EntityMountEvent if we're syncing the passengers from another server
                      org.bukkit.Bukkit.getPluginManager().callEvent(event);
                  }
                  if (event.isCancelled()) {
-@@ -3113,6 +_,12 @@
-                 vehicle.getIndirectPassengersStream()
-                     .filter(entity1 -> entity1 instanceof ServerPlayer)
-                     .forEach(entity1 -> CriteriaTriggers.START_RIDING_TRIGGER.trigger((ServerPlayer)entity1));
+@@ -3329,7 +_,12 @@
+                         .filter(entity2 -> entity2 instanceof ServerPlayer)
+                         .forEach(entity2 -> CriteriaTriggers.START_RIDING_TRIGGER.trigger((ServerPlayer)entity2));
+                 }
+-
 +                // MultiPaper start - inform the player's server that they are now riding an entity and hand them the entity's data
 +                Entity rootVehicle = this.getRootVehicle();
 +                if (MultiPaperEntitiesHandler.getControllingPassenger(rootVehicle) == this && MultiPaper.isChunkLocal(level.getChunkIfLoaded(rootVehicle.blockPosition)) && this instanceof ExternalPlayer player) {
@@ -355,7 +357,7 @@
                  return true;
              } else {
                  return false;
-@@ -3130,6 +_,15 @@
+@@ -3347,6 +_,15 @@
          }
      }
  
@@ -371,7 +373,7 @@
      public void removeVehicle() {
          // Paper start - Force entity dismount during teleportation
          this.removeVehicle(false);
-@@ -3137,11 +_,48 @@
+@@ -3355,6 +_,7 @@
      public void removeVehicle(boolean suppressCancellation) {
          // Paper end - Force entity dismount during teleportation
          if (this.vehicle != null) {
@@ -379,6 +381,10 @@
              Entity entity = this.vehicle;
              this.vehicle = null;
              if (!entity.removePassenger(this, suppressCancellation)) this.vehicle = entity; // CraftBukkit // Paper - Force entity dismount during teleportation
+@@ -3362,8 +_,44 @@
+             if (removalReason == null || removalReason.shouldDestroy()) {
+                 this.level().gameEvent(this, GameEvent.ENTITY_DISMOUNT, entity.position);
+             }
 -        }
 -    }
 +
@@ -422,7 +428,7 @@
  
      public void stopRiding() {
          // Paper start - Force entity dismount during teleportation
-@@ -3199,7 +_,7 @@
+@@ -3419,7 +_,7 @@
                          (org.bukkit.entity.LivingEntity) passenger.getBukkitEntity(), !suppressCancellation // Paper - Force entity dismount during teleportation
                  );
                  // Suppress during worldgen
@@ -431,7 +437,7 @@
                      org.bukkit.Bukkit.getPluginManager().callEvent(event);
                  }
                  org.bukkit.craftbukkit.entity.CraftEntity craftn = (org.bukkit.craftbukkit.entity.CraftEntity) passenger.getBukkitEntity().getVehicle();
-@@ -3211,7 +_,7 @@
+@@ -3431,7 +_,7 @@
  
              org.bukkit.event.entity.EntityDismountEvent event = new org.bukkit.event.entity.EntityDismountEvent(passenger.getBukkitEntity(), this.getBukkitEntity(), !suppressCancellation); // Paper - Force entity dismount during teleportation
              // Suppress during worldgen
@@ -440,7 +446,7 @@
                  org.bukkit.Bukkit.getPluginManager().callEvent(event);
              }
              if (event.isCancelled()) {
-@@ -3231,6 +_,11 @@
+@@ -3451,6 +_,11 @@
              } else {
                  this.passengers = this.passengers.stream().filter(entity -> entity != passenger).collect(ImmutableList.toImmutableList());
              }
@@ -451,20 +457,20 @@
 +            // MultiPaper end
  
              passenger.boardingCooldown = 60;
-             this.gameEvent(GameEvent.ENTITY_DISMOUNT, passenger);
-@@ -3888,6 +_,11 @@
+         }
+@@ -4160,6 +_,11 @@
              profilerFiller.pop();
              return null;
          } else {
 +            // MultiPaper start - Load chunk fully for portals
 +            BlockPos multipaperPortalPos = BlockPos.containing(teleportTransition.position());
-+            level.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(multipaperPortalPos), 1, multipaperPortalPos);
-+            level.getChunkAt(multipaperPortalPos);
++            newLevel.getChunkSource().addTicketWithRadius(TicketType.PORTAL, new ChunkPos(multipaperPortalPos), 1);
++            newLevel.getChunkAt(multipaperPortalPos);
 +            // MultiPaper end - Load chunk fully for portals
              // Paper start - Fix item duplication and teleport issues
              if (this instanceof Leashable leashable) {
                  leashable.dropLeash(); // Paper drop lead
-@@ -4381,7 +_,7 @@
+@@ -4623,7 +_,7 @@
          return false;
      }
  
@@ -473,15 +479,15 @@
          if (this.passengers.isEmpty()) { return Stream.of(); } // Paper - Optimize indirect passenger iteration
          return this.passengers.stream().flatMap(Entity::getSelfAndPassengers);
      }
-@@ -4758,6 +_,7 @@
- 
+@@ -5005,6 +_,7 @@
      public void addDeltaMovement(Vec3 addend) {
-         this.setDeltaMovement(this.getDeltaMovement().add(addend));
-+        AddDeltaMovementPacket.broadcast(this, addend); // MultiPaper
+         if (addend.isFinite()) {
+             this.setDeltaMovement(this.getDeltaMovement().add(addend));
++            AddDeltaMovementPacket.broadcast(this, addend); // MultiPaper
+         }
      }
  
-     public void setDeltaMovement(double x, double y, double z) {
-@@ -4865,6 +_,9 @@
+@@ -5105,6 +_,9 @@
              int floor = Mth.floor(x);
              int floor1 = Mth.floor(y);
              int floor2 = Mth.floor(z);
@@ -491,9 +497,9 @@
              if (floor != this.blockPosition.getX() || floor1 != this.blockPosition.getY() || floor2 != this.blockPosition.getZ()) {
                  this.blockPosition = new BlockPos(floor, floor1, floor2);
                  this.inBlockState = null;
-@@ -4983,6 +_,10 @@
-         org.bukkit.craftbukkit.event.CraftEventFactory.callEntityRemoveEvent(this, cause);
-         // CraftBukkit end
+@@ -5251,6 +_,10 @@
+         // Paper end - rewrite chunk system
+         org.bukkit.craftbukkit.event.CraftEventFactory.callEntityRemoveEvent(this, cause); // CraftBukkit
          final boolean alreadyRemoved = this.removalReason != null; // Paper - Folia schedulers
 +
 +        MultiPaperEntitiesHandler.onEntityRemove(this, removalReason); // MultiPaper
@@ -502,7 +508,7 @@
          if (this.removalReason == null) {
              this.removalReason = removalReason;
          }
-@@ -5023,7 +_,8 @@
+@@ -5296,7 +_,8 @@
  
      @Override
      public boolean shouldBeSaved() {
@@ -512,7 +518,7 @@
              && !this.isPassenger()
              && (!this.isVehicle() || !((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)this).moonrise$hasAnyPlayerPassengers()); // Paper - rewrite chunk system
      }
-@@ -5189,4 +_,19 @@
+@@ -5536,4 +_,19 @@
          return false;
      }
      // Purpur end - Ridables
@@ -525,7 +531,7 @@
 +    @net.minecraft.obfuscate.DontObfuscate
 +    public void setFake() {
 +        // we need to make sure that actual players are not set fake
-+        if (this instanceof ServerPlayer serverPlayer && getServer().getPlayerList().players.contains(serverPlayer)) {
++        if (this instanceof ServerPlayer serverPlayer && serverPlayer.level().getServer().getPlayerList().players.contains(serverPlayer)) {
 +            throw new IllegalStateException("Online player cannot be set as fake entity");
 +        }
 +        this.fake = true;

@@ -62,7 +62,7 @@
              LOGGER.warn("UUID of added entity already exists: {}", entity);
              return false;
          } else {
-@@ -267,12 +_,26 @@
+@@ -271,12 +_,26 @@
          org.spigotmc.AsyncCatcher.catchOp("Entity chunk process pending loads"); // Paper
          ChunkEntities<T> chunkEntities;
          while ((chunkEntities = this.loadingInbox.poll()) != null) {
@@ -90,7 +90,7 @@
          }
      }
  
-@@ -335,7 +_,7 @@
+@@ -339,7 +_,7 @@
      }
  
      public boolean isLoaded(UUID uuid) {
@@ -99,7 +99,7 @@
      }
  
      public LevelEntityGetter<T> getEntityGetter() {
-@@ -504,7 +_,7 @@
+@@ -508,7 +_,7 @@
          }
      }
  

@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/command/Command.java
 +++ b/src/main/java/org/bukkit/command/Command.java
-@@ -116,7 +_,7 @@
+@@ -115,7 +_,7 @@
          Player senderPlayer = sender instanceof Player ? (Player) sender : null;
  
          ArrayList<String> matchedPlayers = new ArrayList<String>();

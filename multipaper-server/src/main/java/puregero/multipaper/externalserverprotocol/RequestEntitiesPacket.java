@@ -59,9 +59,9 @@ public class RequestEntitiesPacket extends ExternalServerPacket {
                 connection.send(new SendEntitiesPacket(world, cx, cz, null));
                 return;
             }
-            ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
-                sendChunkLater(connection, world, cx, cz, depth + 1);
-            }, 1, "ExternalServerConnection-sendEntitiesLater");
+            // retry in about a tick on the chunk executor: it also runs while the main thread waits in syncLoad (the Bukkit scheduler does not)
+            java.util.concurrent.CompletableFuture.delayedExecutor(50, java.util.concurrent.TimeUnit.MILLISECONDS).execute(() ->
+                level.getChunkSource().mainThreadProcessor.scheduleOnMain(() -> sendChunkLater(connection, world, cx, cz, depth + 1)));
         } else {
             try {
                 connection.send(new SendEntitiesPacket(level.getWorld().getName(), cx, cz, SendEntitiesPacket.getEntities(level, new ChunkPos(cx, cz), player -> {

@@ -1,9 +1,9 @@
 --- a/net/minecraft/world/entity/ai/goal/FollowOwnerGoal.java
 +++ b/net/minecraft/world/entity/ai/goal/FollowOwnerGoal.java
 @@ -8,6 +_,8 @@
- import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
  import net.minecraft.world.entity.ai.navigation.PathNavigation;
  import net.minecraft.world.level.pathfinder.PathType;
+ import org.jspecify.annotations.Nullable;
 +import org.bukkit.craftbukkit.entity.CraftPlayer; // MultiPaper
 +import puregero.multipaper.ExternalPlayer; // MultiPaper
  

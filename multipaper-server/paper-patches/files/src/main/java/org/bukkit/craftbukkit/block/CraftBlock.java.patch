@@ -8,7 +8,7 @@
  
  public class CraftBlock implements Block {
      private final net.minecraft.world.level.LevelAccessor world;
-@@ -442,6 +_,20 @@
+@@ -441,6 +_,20 @@
      public int getBlockPower() {
          return this.getBlockPower(BlockFace.SELF);
      }

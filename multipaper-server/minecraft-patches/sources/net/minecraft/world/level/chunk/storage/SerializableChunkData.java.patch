@@ -1,22 +1,22 @@
 --- a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
 +++ b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
-@@ -92,6 +_,7 @@
+@@ -93,6 +_,7 @@
      List<CompoundTag> blockEntities,
      CompoundTag structureData
-     , @Nullable net.minecraft.nbt.Tag persistentDataContainer // CraftBukkit - persistentDataContainer
+     , net.minecraft.nbt.@Nullable Tag persistentDataContainer // CraftBukkit - persistentDataContainer
 +    , boolean shouldSave // MultiPaper - chunks sent to other servers stay unsaved
  ) {
-     public static final Codec<PalettedContainer<BlockState>> BLOCK_STATE_CODEC = PalettedContainer.codecRW(
-         Block.BLOCK_STATE_REGISTRY, BlockState.CODEC, PalettedContainer.Strategy.SECTION_STATES, Blocks.AIR.defaultBlockState(), null // Paper - Anti-Xray
-@@ -294,6 +_,7 @@
-                 list6,
-                 compound1
+     private static final Codec<List<SavedTick<Block>>> BLOCK_TICKS_CODEC = SavedTick.codec(BuiltInRegistries.BLOCK.byNameCodec()).listOf();
+     private static final Codec<List<SavedTick<Fluid>>> FLUID_TICKS_CODEC = SavedTick.codec(BuiltInRegistries.FLUID.byNameCodec()).listOf();
+@@ -257,6 +_,7 @@
+                 list4,
+                 compoundOrEmpty
                  , tag.get("ChunkBukkitValues") // CraftBukkit - ChunkBukkitValues
-+                , tag.getBoolean("shouldSave") // MultiPaper
++                , tag.getBooleanOr("shouldSave", false) // MultiPaper
              );
          }
      }
-@@ -406,6 +_,10 @@
+@@ -369,6 +_,10 @@
                  postLoadChunk(level, this.entities, this.blockEntities),
                  BlendingData.unpack(this.blendingData)
              );
@@ -27,7 +27,7 @@
          } else {
              ProtoChunkTicks<Block> protoChunkTicks = ProtoChunkTicks.load(this.packedTicks.blocks());
              ProtoChunkTicks<Fluid> protoChunkTicks1 = ProtoChunkTicks.load(this.packedTicks.fluids());
-@@ -445,6 +_,8 @@
+@@ -415,6 +_,8 @@
          Heightmap.primeHeightmaps(chunkAccess, set);
          chunkAccess.setAllStarts(unpackStructureStart(StructurePieceSerializationContext.fromLevel(level), this.structureData, level.getSeed()));
          chunkAccess.setAllReferences(unpackStructureReferences(level.registryAccess(), pos, this.structureData));
@@ -35,8 +35,8 @@
 +        if (this.shouldSave) chunkAccess.markUnsaved(); // MultiPaper
  
          for (int i = 0; i < this.postProcessingSections.length; i++) {
-             chunkAccess.addPackedPostProcess(this.postProcessingSections[i], i);
-@@ -607,6 +_,7 @@
+             ShortList list = this.postProcessingSections[i];
+@@ -558,6 +_,7 @@
                  list1,
                  compoundTag
                  , persistentDataContainer // CraftBukkit - persistentDataContainer
@@ -44,29 +44,28 @@
              );
          }
      }
-@@ -618,6 +_,7 @@
+@@ -569,6 +_,7 @@
          compoundTag.putInt("zPos", this.chunkPos.z);
          compoundTag.putLong("LastUpdate", this.lastUpdateTime); // Paper - Diff on change
          compoundTag.putLong("InhabitedTime", this.inhabitedTime);
 +        if (this.shouldSave) compoundTag.putBoolean("shouldSave", true); // MultiPaper
          compoundTag.putString("Status", BuiltInRegistries.CHUNK_STATUS.getKey(this.chunkStatus).toString());
-         if (this.blendingData != null) {
-             BlendingData.Packed.CODEC
-@@ -761,8 +_,23 @@
+         compoundTag.storeNullable("blending_data", BlendingData.Packed.CODEC, this.blendingData);
+         compoundTag.storeNullable("below_zero_retrogen", BelowZeroRetrogen.CODEC, this.belowZeroRetrogen);
+@@ -689,8 +_,22 @@
+                         }
                      }
                  }
-             }
 +
-+            // MultiPaper start - Keep copy of entities and block entities until they're loaded
-+            chunk.entitiesToLoad = null;
-+            chunk.blockEntitiesToLoad = null;
-+            // MultiPaper end
-         };
++                // MultiPaper start - Keep copy of entities and block entities until they're loaded
++                chunk.entitiesToLoad = null;
++                chunk.blockEntitiesToLoad = null;
++                // MultiPaper end
+             };
      }
 +
 +    // MultiPaper start
-+    @Nullable
-+    private static net.minecraft.nbt.ListTag listOfCompoundsOrNull(List<CompoundTag> list) {
++    private static net.minecraft.nbt.@Nullable ListTag listOfCompoundsOrNull(List<CompoundTag> list) {
 +        if (list.isEmpty()) return null;
 +        net.minecraft.nbt.ListTag listTag = new net.minecraft.nbt.ListTag();
 +        listTag.addAll(list);

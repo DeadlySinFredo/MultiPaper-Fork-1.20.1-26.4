@@ -1,7 +1,7 @@
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
-@@ -59,6 +_,8 @@
- import net.minecraft.world.level.storage.LevelStorageSource;
+@@ -76,6 +_,8 @@
+ import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
  
 +import puregero.multipaper.MultiPaper;
@@ -9,15 +9,15 @@
  public class DedicatedServer extends MinecraftServer implements ServerInterface {
      static final Logger LOGGER = LogUtils.getLogger();
      private static final int CONVERSION_RETRY_DELAY_MS = 5000;
-@@ -217,6 +_,7 @@
+@@ -266,6 +_,7 @@
              return false;
          }
          org.purpurmc.purpur.PurpurConfig.registerCommands();
 +        ((org.bukkit.craftbukkit.command.CraftCommandMap) this.server.getCommandMap()).setDefaultCommands(); // MultiPaper
-         // Purpur end - Configurable void damage height and damage
+         // Purpur end - Migrate Setting to reintroduce end void rings
          // Paper start - initialize global and world-defaults configuration
          this.paperConfigurations.initializeGlobalConfiguration(this.registryAccess());
-@@ -275,6 +_,7 @@
+@@ -319,6 +_,7 @@
              this.setPort(properties.serverPort);
          }
          bindAddress = new java.net.InetSocketAddress(inetAddress, this.getPort());
@@ -25,12 +25,20 @@
          }
          // Paper end - Unix domain socket support
  
-@@ -314,6 +_,8 @@
-             }
+@@ -359,6 +_,8 @@
          }
          // Purpur end - UPnP Port Forwarding
-+
-+        MultiPaper.onStart(bindAddress); // MultiPaper
  
++        MultiPaper.onStart(bindAddress); // MultiPaper
++
          // CraftBukkit start
-         // this.setPlayerList(new DedicatedPlayerList(this, this.registries(), this.playerDataStorage)); // Spigot - moved up
+         this.server.loadPlugins();
+         this.server.enablePlugins(org.bukkit.plugin.PluginLoadOrder.STARTUP);
+@@ -466,6 +_,7 @@
+     public void setUsingWhitelist(boolean usingWhitelist) {
+         new com.destroystokyo.paper.event.server.WhitelistToggleEvent(usingWhitelist).callEvent(); // Paper - WhitelistToggleEvent
+         this.settings.update(dedicatedServerProperties -> dedicatedServerProperties.whiteList.update(this.registryAccess(), usingWhitelist));
++        if (!puregero.multipaper.externalserverprotocol.WhitelistTogglePacket.updatingWhitelistToggle) puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.WhitelistTogglePacket(usingWhitelist)); // MultiPaper
+     }
+ 
+     @Override

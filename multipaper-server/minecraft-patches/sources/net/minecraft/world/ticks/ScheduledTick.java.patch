@@ -1,8 +1,8 @@
 --- a/net/minecraft/world/ticks/ScheduledTick.java
 +++ b/net/minecraft/world/ticks/ScheduledTick.java
 @@ -5,7 +_,16 @@
- import javax.annotation.Nullable;
  import net.minecraft.core.BlockPos;
+ import org.jspecify.annotations.Nullable;
  
 -public record ScheduledTick<T>(T type, BlockPos pos, long triggerTick, TickPriority priority, long subTickOrder) {
 +// MultiPaper start - transform ScheduledTick from a record into a class

@@ -1,23 +1,23 @@
 --- a/net/minecraft/world/level/block/state/BlockBehaviour.java
 +++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
-@@ -17,6 +_,7 @@
+@@ -15,6 +_,7 @@
+ import java.util.function.Predicate;
+ import java.util.function.ToIntFunction;
  import java.util.stream.Stream;
- import javax.annotation.Nullable;
- import net.minecraft.Util;
 +import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.Direction;
  import net.minecraft.core.Holder;
-@@ -31,6 +_,8 @@
- import net.minecraft.tags.TagKey;
+@@ -29,6 +_,8 @@
  import net.minecraft.util.Mth;
  import net.minecraft.util.RandomSource;
+ import net.minecraft.util.Util;
 +import net.minecraft.world.CompoundContainer;
 +import net.minecraft.world.Container;
  import net.minecraft.world.InteractionHand;
  import net.minecraft.world.InteractionResult;
  import net.minecraft.world.MenuProvider;
-@@ -53,13 +_,25 @@
+@@ -52,13 +_,24 @@
  import net.minecraft.world.level.LevelAccessor;
  import net.minecraft.world.level.LevelReader;
  import net.minecraft.world.level.ScheduledTickAccess;
@@ -31,7 +31,6 @@
 +import net.minecraft.world.level.block.EnchantingTableBlock;
 +import net.minecraft.world.level.block.EnderChestBlock;
  import net.minecraft.world.level.block.EntityBlock;
-+import net.minecraft.world.level.block.FletchingTableBlock;
 +import net.minecraft.world.level.block.GrindstoneBlock;
 +import net.minecraft.world.level.block.LoomBlock;
  import net.minecraft.world.level.block.Mirror;
@@ -44,9 +43,9 @@
  import net.minecraft.world.level.block.entity.BlockEntity;
  import net.minecraft.world.level.block.entity.BlockEntityTicker;
 @@ -83,6 +_,10 @@
- import net.minecraft.world.phys.shapes.CollisionContext;
  import net.minecraft.world.phys.shapes.Shapes;
  import net.minecraft.world.phys.shapes.VoxelShape;
+ import org.jspecify.annotations.Nullable;
 +import puregero.multipaper.ExternalPlayer;
 +import puregero.multipaper.MultiPaper;
 +import puregero.multipaper.MultiPaperContainerHandler;
@@ -54,7 +53,7 @@
  
  public abstract class BlockBehaviour implements FeatureElement {
      protected static final Direction[] UPDATE_SHAPE_ORDER = new Direction[]{
-@@ -904,6 +_,37 @@
+@@ -899,6 +_,37 @@
          }
  
          public InteractionResult useWithoutItem(Level level, Player player, BlockHitResult hitResult) {
@@ -65,7 +64,7 @@
 +                    this.getBlock() instanceof EnderChestBlock ||
 +                    this.getBlock() instanceof AnvilBlock ||
 +                    this.getBlock() instanceof LoomBlock ||
-+                    this.getBlock() instanceof FletchingTableBlock ||
++                    this.getBlock() == net.minecraft.world.level.block.Blocks.FLETCHING_TABLE ||
 +                    this.getBlock() instanceof CartographyTableBlock ||
 +                    this.getBlock() instanceof GrindstoneBlock ||
 +                    this.getBlock() instanceof SmithingTableBlock ||

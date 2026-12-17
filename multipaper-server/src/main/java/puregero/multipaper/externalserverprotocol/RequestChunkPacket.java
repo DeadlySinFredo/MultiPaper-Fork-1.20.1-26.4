@@ -115,7 +115,7 @@ public class RequestChunkPacket extends ExternalServerPacket {
                     blockEntitiesToLoad = levelChunk.blockEntitiesToLoad;
                 }
 
-                CompoundTag tag = net.minecraft.world.level.chunk.storage.SerializableChunkData.copyOf(level, chunk).write();
+                CompoundTag tag = net.minecraft.world.level.chunk.storage.SerializableChunkData.copyOf(level, fullChunk).write(); // MultiPaper - 1.21.11: ImposterProtoChunk.canBeSerialized() is false, serialize the wrapped chunk
 
                 if (entitiesToLoad != null) {
                     tag.put("entities", entitiesToLoad);

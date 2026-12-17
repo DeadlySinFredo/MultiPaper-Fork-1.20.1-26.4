@@ -1,64 +1,84 @@
 --- a/net/minecraft/stats/ServerStatsCounter.java
 +++ b/net/minecraft/stats/ServerStatsCounter.java
-@@ -19,6 +_,7 @@
- import java.util.Optional;
+@@ -24,6 +_,7 @@
+ import java.util.HashMap;
+ import java.util.Map;
  import java.util.Set;
- import java.util.Map.Entry;
-+import java.util.UUID;
++import java.util.UUID; // MultiPaper
+ import java.util.stream.Collectors;
  import net.minecraft.SharedConstants;
- import net.minecraft.Util;
  import net.minecraft.core.registries.BuiltInRegistries;
-@@ -32,6 +_,8 @@
+@@ -37,6 +_,8 @@
+ import net.minecraft.util.datafix.DataFixTypes;
  import net.minecraft.world.entity.player.Player;
- import org.apache.commons.io.FileUtils;
  import org.slf4j.Logger;
 +import puregero.multipaper.ExternalPlayer;
 +import puregero.multipaper.MultiPaper;
  
  public class ServerStatsCounter extends StatsCounter {
-     private static final Logger LOGGER = LogUtils.getLogger();
-@@ -42,11 +_,18 @@
-     public ServerStatsCounter(MinecraftServer server, File file) {
-         this.server = server;
+     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+@@ -49,6 +_,7 @@
+             map.forEach((statType, map2) -> map1.putAll((Map<? extends Stat<?>, ? extends Integer>)map2));
+             return map1;
+         }, map -> map.entrySet().stream().collect(Collectors.groupingBy(entry -> entry.getKey().getType(), Util.toMap())));
++    private final MinecraftServer server; // MultiPaper
+     private final Path file;
+     private final Set<Stat<?>> dirty = Sets.newHashSet();
+ 
+@@ -65,12 +_,19 @@
+ 
+     public ServerStatsCounter(MinecraftServer server, Path file) {
          this.file = file;
--        if (file.isFile()) {
+-        if (Files.isRegularFile(file)) {
+-            try (Reader bufferedReader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+-                JsonElement jsonElement = StrictJsonParser.parse(bufferedReader);
+-                this.parse(server.getFixerUpper(), jsonElement);
+-            } catch (IOException var8) {
+-                LOGGER.error("Couldn't read statistics file {}", file, var8);
++        this.server = server; // MultiPaper
 +        // MultiPaper start
-+        String json = null, uuid = this.file.getName().split("\\.")[0];
++        String json = null, uuid = this.file.getFileName().toString().split("\\.")[0];
 +        try {
 +            json = ExternalPlayer.loadedStats.remove(UUID.fromString(uuid));
 +        } catch (IllegalArgumentException e) {
 +            LOGGER.warn("Invalid UUID was passed, possible a plugin doing weird stuff?, you can safely ignore this if you are using such plugins: {}", e.getMessage());
 +        }
 +        if (json == null) json = MultiPaper.readStats(server.storageSource.levelDirectory.path().getFileName().toString(), uuid);
-+        if (json != null && !json.isEmpty() /*file.isFile()*/) {
++        if (json != null && !json.isEmpty() /*Files.isRegularFile(file)*/) {
 +        // MultiPaper end
-             try {
--                this.parseLocal(server.getFixerUpper(), FileUtils.readFileToString(file));
--            } catch (IOException var4) {
--                LOGGER.error("Couldn't read statistics file {}", file, var4);
-+                this.parseLocal(server.getFixerUpper(), json /*FileUtils.readFileToString(file)*/); // MultiPaper
-             } catch (JsonParseException var5) {
-                 LOGGER.error("Couldn't parse statistics file {}", file, var5);
++            try {
++                this.parse(server.getFixerUpper(), StrictJsonParser.parse(json)); // MultiPaper
+             } catch (JsonParseException var9) {
+                 LOGGER.error("Couldn't parse statistics file {}", file, var9);
              }
-@@ -66,11 +_,7 @@
+@@ -90,15 +_,7 @@
  
      public void save() {
          if (org.spigotmc.SpigotConfig.disableStatSaving) return; // Spigot
 -        try {
--            FileUtils.writeStringToFile(this.file, this.toJson());
--        } catch (IOException var2) {
--            LOGGER.error("Couldn't save stats", (Throwable)var2);
+-            FileUtil.createDirectoriesSafe(this.file.getParent());
+-
+-            try (Writer bufferedWriter = Files.newBufferedWriter(this.file, StandardCharsets.UTF_8)) {
+-                GSON.toJson(this.toJson(), GSON.newJsonWriter(bufferedWriter));
+-            }
+-        } catch (JsonIOException | IOException var6) {
+-            LOGGER.error("Couldn't save stats to {}", this.file, var6);
 -        }
-+        MultiPaper.writeStats(server.storageSource.levelDirectory.path().getFileName().toString(), this.file.getName().split("\\.")[0], this.toJson()); // MultiPaper
++        MultiPaper.writeStats(this.server.storageSource.levelDirectory.path().getFileName().toString(), this.file.getFileName().toString().split("\\.")[0], this.toJson()); // MultiPaper
      }
  
      @Override
-@@ -159,7 +_,7 @@
-         return compoundTag;
+@@ -126,11 +_,11 @@
+             );
      }
  
--    protected String toJson() {
-+    public String toJson() { // MultiPaper - make public
-         Map<StatType<?>, JsonObject> map = Maps.newHashMap();
+-    protected JsonElement toJson() {
++    public String toJson() { // MultiPaper - make public and return the json as a string
+         JsonObject jsonObject = new JsonObject();
+         jsonObject.add("stats", STATS_CODEC.encodeStart(JsonOps.INSTANCE, this.stats).getOrThrow());
+         jsonObject.addProperty("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
+-        return jsonObject;
++        return GSON.toJson(jsonObject); // MultiPaper
+     }
  
-         for (it.unimi.dsi.fastutil.objects.Object2IntMap.Entry<Stat<?>> entry : this.stats.object2IntEntrySet()) {
+     public void markAllDirty() {

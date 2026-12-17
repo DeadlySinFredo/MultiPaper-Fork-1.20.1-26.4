@@ -3,6 +3,7 @@ package puregero.multipaper.externalserverprotocol;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.players.NameAndId;
 import puregero.multipaper.ExternalServerConnection;
 import puregero.multipaper.MultiPaper;
 import puregero.multipaper.config.MultiPaperConfiguration;
@@ -48,7 +49,7 @@ public class RemoveWhiteListedPlayerPacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             handlingPacket = true;
-            MinecraftServer.getServer().getPlayerList().getWhiteList().remove(new GameProfile(uuid, name));
+            MinecraftServer.getServer().getPlayerList().getWhiteList().remove(new NameAndId(uuid, name));
             handlingPacket = false;
         });
     }
