@@ -1,0 +1,53 @@
+--- a/net/minecraft/world/level/LevelAccessor.java
++++ b/net/minecraft/world/level/LevelAccessor.java
+@@ -18,12 +_,15 @@
+ import net.minecraft.world.level.block.Block;
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.chunk.ChunkSource;
++import net.minecraft.world.level.chunk.LevelChunk;
+ import net.minecraft.world.level.gameevent.GameEvent;
++import net.minecraft.world.level.material.Fluid;
+ import net.minecraft.world.level.redstone.NeighborUpdater;
+ import net.minecraft.world.level.storage.LevelData;
+ import net.minecraft.world.phys.Vec3;
+ import net.minecraft.world.ticks.ScheduledTick;
+ import net.minecraft.world.ticks.TickPriority;
++import puregero.multipaper.MultiPaperExternalBlocksHandler;
+ 
+ public interface LevelAccessor extends CommonLevelAccessor, LevelTimeAccess, ScheduledTickAccess {
+     @Override
+@@ -41,6 +_,34 @@
+     @Override
+     default <T> ScheduledTick<T> createTick(BlockPos pos, T type, int delay) {
+         return new ScheduledTick<>(type, pos, this.getLevelData().getGameTime() + delay, this.nextSubTickCount());
++    }
++
++    @Override
++    default void scheduleTick(BlockPos pos, Block block, int delay, TickPriority priority) {
++        if (!(this instanceof net.minecraft.server.level.WorldGenRegion) && this.getChunkIfLoadedImmediately(pos.getX() >> 4, pos.getZ() >> 4) instanceof LevelChunk levelChunk) levelChunk.markUnsaved(); // MultiPaper - world gen regions throw outside their bounds
++        MultiPaperExternalBlocksHandler.onBlockScheduled(getMinecraftWorld(), pos); // MultiPaper
++        this.getBlockTicks().schedule(this.createTick(pos, block, delay, priority));
++    }
++
++    @Override
++    default void scheduleTick(BlockPos pos, Block block, int delay) {
++        if (!(this instanceof net.minecraft.server.level.WorldGenRegion) && this.getChunkIfLoadedImmediately(pos.getX() >> 4, pos.getZ() >> 4) instanceof LevelChunk levelChunk) levelChunk.markUnsaved(); // MultiPaper - world gen regions throw outside their bounds
++        MultiPaperExternalBlocksHandler.onBlockScheduled(getMinecraftWorld(), pos); // MultiPaper
++        this.getBlockTicks().schedule(this.createTick(pos, block, delay));
++    }
++
++    @Override
++    default void scheduleTick(BlockPos pos, Fluid fluid, int delay, TickPriority priority) {
++        if (!(this instanceof net.minecraft.server.level.WorldGenRegion) && this.getChunkIfLoadedImmediately(pos.getX() >> 4, pos.getZ() >> 4) instanceof LevelChunk levelChunk) levelChunk.markUnsaved(); // MultiPaper - world gen regions throw outside their bounds
++        MultiPaperExternalBlocksHandler.onBlockScheduled(getMinecraftWorld(), pos); // MultiPaper
++        this.getFluidTicks().schedule(this.createTick(pos, fluid, delay, priority));
++    }
++
++    @Override
++    default void scheduleTick(BlockPos pos, Fluid fluid, int delay) {
++        if (!(this instanceof net.minecraft.server.level.WorldGenRegion) && this.getChunkIfLoadedImmediately(pos.getX() >> 4, pos.getZ() >> 4) instanceof LevelChunk levelChunk) levelChunk.markUnsaved(); // MultiPaper - world gen regions throw outside their bounds
++        MultiPaperExternalBlocksHandler.onBlockScheduled(getMinecraftWorld(), pos); // MultiPaper
++        this.getFluidTicks().schedule(this.createTick(pos, fluid, delay));
+     }
+ 
+     LevelData getLevelData();

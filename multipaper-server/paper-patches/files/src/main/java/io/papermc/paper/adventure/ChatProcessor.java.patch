@@ -1,0 +1,18 @@
+--- a/src/main/java/io/papermc/paper/adventure/ChatProcessor.java
++++ b/src/main/java/io/papermc/paper/adventure/ChatProcessor.java
+@@ -45,6 +_,7 @@
+ import org.checkerframework.checker.nullness.qual.Nullable;
+ import org.checkerframework.framework.qual.DefaultQualifier;
+ import org.intellij.lang.annotations.Subst;
++import puregero.multipaper.externalserverprotocol.AddPendingMessagePacket;
+ 
+ import static net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection;
+ 
+@@ -205,6 +_,7 @@
+         } else {
+             outgoingChat.sendOriginal(player, viewers, chatType);
+         }
++        AddPendingMessagePacket.flush(); // MultiPaper
+     }
+ 
+     interface OutgoingChat {

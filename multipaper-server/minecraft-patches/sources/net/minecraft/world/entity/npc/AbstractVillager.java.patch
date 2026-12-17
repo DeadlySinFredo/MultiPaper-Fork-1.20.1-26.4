@@ -1,0 +1,25 @@
+--- a/net/minecraft/world/entity/npc/AbstractVillager.java
++++ b/net/minecraft/world/entity/npc/AbstractVillager.java
+@@ -1,5 +_,6 @@
+ package net.minecraft.world.entity.npc;
+ 
++import io.papermc.paper.util.MCUtil; // MultiPaper
+ import com.google.common.collect.Lists;
+ import com.mojang.logging.LogUtils;
+ import java.util.ArrayList;
+@@ -42,6 +_,7 @@
+ import org.bukkit.craftbukkit.inventory.CraftMerchant;
+ import org.bukkit.craftbukkit.inventory.CraftMerchantRecipe;
+ import org.bukkit.event.entity.VillagerAcquireTradeEvent;
++import org.spigotmc.AsyncCatcher;
+ // CraftBukkit end
+ 
+ public abstract class AbstractVillager extends AgeableMob implements InventoryCarrier, Npc, Merchant {
+@@ -127,6 +_,7 @@
+             throw new IllegalStateException("Cannot load Villager offers on the client");
+         } else {
+             if (this.offers == null) {
++                if (!io.papermc.paper.util.MCUtil.isMainThread()) return new MerchantOffers(); // MultiPaper - don't calculate trade offers async
+                 this.offers = new MerchantOffers();
+                 this.updateTrades();
+             }

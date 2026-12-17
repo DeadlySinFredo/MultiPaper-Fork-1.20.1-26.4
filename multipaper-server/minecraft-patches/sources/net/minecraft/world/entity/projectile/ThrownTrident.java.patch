@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/entity/projectile/ThrownTrident.java
++++ b/net/minecraft/world/entity/projectile/ThrownTrident.java
+@@ -22,6 +_,7 @@
+ import net.minecraft.world.phys.BlockHitResult;
+ import net.minecraft.world.phys.EntityHitResult;
+ import net.minecraft.world.phys.Vec3;
++import puregero.multipaper.MultiPaper;
+ 
+ public class ThrownTrident extends AbstractArrow {
+     private static final EntityDataAccessor<Byte> ID_LOYALTY = SynchedEntityData.defineId(ThrownTrident.class, EntityDataSerializers.BYTE);
+@@ -192,6 +_,7 @@
+ 
+     @Override
+     public void playerTouch(Player entity) {
++        if (MultiPaper.isChunkLocal(this.level().getChunkIfLoaded(this.blockPosition()))) // MultiPaper - ensure we're still ticking this entity
+         if (this.ownedBy(entity) || this.getOwner() == null) {
+             super.playerTouch(entity);
+         }

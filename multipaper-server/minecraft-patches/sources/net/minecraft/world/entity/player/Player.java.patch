@@ -1,0 +1,73 @@
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -114,6 +_,8 @@
+ import net.minecraft.world.scores.Scoreboard;
+ import net.minecraft.world.scores.Team;
+ import org.slf4j.Logger;
++import puregero.multipaper.MultiPaperEntityInteractHandler;
++import puregero.multipaper.externalserverprotocol.PlayerResetAttackStrengthPacket;
+ 
+ public abstract class Player extends LivingEntity {
+     private static final Logger LOGGER = LogUtils.getLogger();
+@@ -153,7 +_,7 @@
+     private static final EntityDataAccessor<Float> DATA_PLAYER_ABSORPTION_ID = SynchedEntityData.defineId(Player.class, EntityDataSerializers.FLOAT);
+     private static final EntityDataAccessor<Integer> DATA_SCORE_ID = SynchedEntityData.defineId(Player.class, EntityDataSerializers.INT);
+     public static final EntityDataAccessor<Byte> DATA_PLAYER_MODE_CUSTOMISATION = SynchedEntityData.defineId(Player.class, EntityDataSerializers.BYTE);
+-    protected static final EntityDataAccessor<Byte> DATA_PLAYER_MAIN_HAND = SynchedEntityData.defineId(Player.class, EntityDataSerializers.BYTE);
++    public static final EntityDataAccessor<Byte> DATA_PLAYER_MAIN_HAND = SynchedEntityData.defineId(Player.class, EntityDataSerializers.BYTE); // MultiPaper - make public
+     protected static final EntityDataAccessor<CompoundTag> DATA_SHOULDER_LEFT = SynchedEntityData.defineId(Player.class, EntityDataSerializers.COMPOUND_TAG);
+     protected static final EntityDataAccessor<CompoundTag> DATA_SHOULDER_RIGHT = SynchedEntityData.defineId(Player.class, EntityDataSerializers.COMPOUND_TAG);
+     public static final int CLIENT_LOADED_TIMEOUT_TIME = 60;
+@@ -175,7 +_,7 @@
+     public double xCloak;
+     public double yCloak;
+     public double zCloak;
+-    public int sleepCounter;
++    public int sleepCounter; public int getSleepCounter() { return this.sleepCounter; } public void setSleepCounter(int sleepCounter) { this.sleepCounter = sleepCounter; } // MultiPaper - add getter and setter
+     protected boolean wasUnderwater;
+     private final Abilities abilities = new Abilities();
+     public int experienceLevel;
+@@ -355,14 +_,25 @@
+             this.setPos(d, this.getY(), d1);
+         }
+ 
++    // MultiPaper start
++        tickAttackStrength();
++        tickAttackStrengthAfter();
++    }
++
++    public void tickAttackStrength() {
+         this.attackStrengthTicker++;
++    }
++
++    public void tickAttackStrengthAfter() {
++    // MultiPaper end
++
+         ItemStack mainHandItem = this.getMainHandItem();
+-        if (!ItemStack.matches(this.lastItemInMainHand, mainHandItem)) {
++        if (this.lastItemInMainHand != mainHandItem && !ItemStack.matches(this.lastItemInMainHand, mainHandItem)) { // MultiPaper - don't compare items if they're the same item
+             if (!ItemStack.isSameItem(this.lastItemInMainHand, mainHandItem)) {
+                 this.resetAttackStrengthTicker();
+             }
+ 
+-            this.lastItemInMainHand = mainHandItem.copy();
++            this.lastItemInMainHand = mainHandItem; // MultiPaper - don't compare items if they're the same item
+         }
+ 
+         if (!this.isEyeInFluid(FluidTags.WATER) && this.isEquipped(Items.TURTLE_HELMET)) {
+@@ -699,6 +_,7 @@
+     }
+ 
+     private void touch(Entity entity) {
++        if (MultiPaperEntityInteractHandler.touchEntity(this, entity)) return; // MultiPaper
+         entity.playerTouch(this);
+     }
+ 
+@@ -2245,6 +_,7 @@
+     }
+ 
+     public void resetAttackStrengthTicker() {
++        PlayerResetAttackStrengthPacket.broadcastResetAttackStrength(this);
+         this.attackStrengthTicker = 0;
+     }
+ 

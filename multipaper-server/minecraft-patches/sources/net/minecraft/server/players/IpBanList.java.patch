@@ -1,0 +1,31 @@
+--- a/net/minecraft/server/players/IpBanList.java
++++ b/net/minecraft/server/players/IpBanList.java
+@@ -1,6 +_,9 @@
+ package net.minecraft.server.players;
+ 
+ import com.google.gson.JsonObject;
++import puregero.multipaper.externalserverprotocol.BanIpPacket;
++import puregero.multipaper.externalserverprotocol.PardonIpPacket;
++
+ import java.io.File;
+ import java.net.SocketAddress;
+ import javax.annotation.Nullable;
+@@ -42,4 +_,18 @@
+ 
+         return string;
+     }
++
++    // MultiPaper start
++    @Override
++    public void add(IpBanListEntry entry) {
++        super.add(entry);
++        BanIpPacket.broadcast(entry.getUser(), entry.created, entry.expires, entry.reason, entry.source);
++    }
++
++    @Override
++    public void remove(String key) {
++        super.remove(key);
++        PardonIpPacket.broadcast(key);
++    }
++    // MultiPaper end
+ }

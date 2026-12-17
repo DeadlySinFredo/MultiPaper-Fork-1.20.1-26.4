@@ -1,0 +1,34 @@
+--- a/net/minecraft/world/food/FoodData.java
++++ b/net/minecraft/world/food/FoodData.java
+@@ -6,6 +_,8 @@
+ import net.minecraft.util.Mth;
+ import net.minecraft.world.Difficulty;
+ import net.minecraft.world.level.GameRules;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.externalserverprotocol.PlayerFoodUpdatePacket;
+ 
+ public class FoodData {
+     public int foodLevel = 20;
+@@ -38,6 +_,7 @@
+         if (!event.isCancelled()) {
+             if (serverPlayer.level().purpurConfig.playerBurpWhenFull && event.getFoodLevel() == 20 && oldFoodLevel < 20) serverPlayer.burpDelay = serverPlayer.level().purpurConfig.playerBurpDelay; // Purpur - Burp after eating food fills hunger bar completely
+             this.add(event.getFoodLevel() - oldFoodLevel, foodProperties.saturation());
++            MultiPaper.broadcastPacketToExternalServers(serverPlayer, new PlayerFoodUpdatePacket(serverPlayer)); // MultiPaper
+         }
+         serverPlayer.getBukkitEntity().sendHealthUpdate();
+     }
+@@ -50,12 +_,14 @@
+             this.exhaustionLevel -= 4.0F;
+             if (this.saturationLevel > 0.0F) {
+                 this.saturationLevel = Math.max(this.saturationLevel - 1.0F, 0.0F);
++                MultiPaper.broadcastPacketToExternalServers(player, new PlayerFoodUpdatePacket(player)); // MultiPaper
+             } else if (difficulty != Difficulty.PEACEFUL) {
+                 // CraftBukkit start
+                 org.bukkit.event.entity.FoodLevelChangeEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.callFoodLevelChangeEvent(player, Math.max(this.foodLevel - 1, 0));
+ 
+                 if (!event.isCancelled()) {
+                     this.foodLevel = event.getFoodLevel();
++                    MultiPaper.broadcastPacketToExternalServers(player, new PlayerFoodUpdatePacket(player)); // MultiPaper
+                 }
+ 
+                 player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetHealthPacket(player.getBukkitEntity().getScaledHealth(), this.foodLevel, this.saturationLevel));

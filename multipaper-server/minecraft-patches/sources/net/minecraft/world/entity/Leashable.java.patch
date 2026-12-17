@@ -1,0 +1,27 @@
+--- a/net/minecraft/world/entity/Leashable.java
++++ b/net/minecraft/world/entity/Leashable.java
+@@ -140,7 +_,7 @@
+             entity.setLeashData(null);
+             entity.onLeashRemoved();
+             if (entity.level() instanceof ServerLevel serverLevel) {
+-                if (dropItem) {
++                if (dropItem && puregero.multipaper.MultiPaper.isChunkLocal(entity.level().getChunkIfLoaded(entity.blockPosition()))) { // MultiPaper - only drop leads on the local server
+                     entity.forceDrops = true; // CraftBukkit
+                     entity.spawnAtLocation(serverLevel, Items.LEAD);
+                     entity.forceDrops = false; // CraftBukkit
+@@ -152,6 +_,15 @@
+             }
+         }
+     }
++
++    // MultiPaper start - restore a leash after the entity was updated from another server
++    static <E extends Entity & Leashable> void restoreLeashFromSave(E entity) {
++        Leashable.LeashData leashData = entity.getLeashData();
++        if (leashData != null && leashData.delayedLeashInfo != null) {
++            Leashable.restoreLeashFromSave(entity, leashData);
++        }
++    }
++    // MultiPaper end
+ 
+     static <E extends Entity & Leashable> void tickLeash(ServerLevel level, E entity) {
+         Leashable.LeashData leashData = entity.getLeashData();

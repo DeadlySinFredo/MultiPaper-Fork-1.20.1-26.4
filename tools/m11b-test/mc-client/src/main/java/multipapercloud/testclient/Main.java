@@ -96,7 +96,13 @@ public final class Main {
             Object factory = Class.forName("org.geysermc.mcprotocollib.network.factory.ClientNetworkSessionFactory")
                     .getMethod("factory").invoke(null);
             factory = factory.getClass().getMethod("setAddress", String.class, int.class).invoke(factory, host, port);
-            factory = factory.getClass().getMethod("setProtocol", Class.forName("org.geysermc.mcprotocollib.network.packet.PacketProtocol")).invoke(factory, protocol);
+            // setProtocol takes a PacketProtocol in 26.x and a MinecraftProtocol in 1.21.4
+            for (java.lang.reflect.Method method : factory.getClass().getMethods()) {
+                if (method.getName().equals("setProtocol") && method.getParameterCount() == 1 && method.getParameterTypes()[0].isInstance(protocol)) {
+                    factory = method.invoke(factory, protocol);
+                    break;
+                }
+            }
             return (Session) factory.getClass().getMethod("create").invoke(factory);
         } catch (ClassNotFoundException old) {
             return (Session) Class.forName("org.geysermc.mcprotocollib.network.tcp.TcpClientSession")

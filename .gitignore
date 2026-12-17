@@ -53,3 +53,10 @@ MultiPaper-API
 multipaper.jar
 
 !gradle/wrapper/gradle-wrapper.jar
+
+# paperweight 2.0 generated trees
+paper-api/
+paper-server/
+purpur-api/
+purpur-server/
+multipaper-server/src/minecraft/

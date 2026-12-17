@@ -1,0 +1,79 @@
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
+@@ -10,6 +_,7 @@
+ import java.util.Set;
+ import java.util.UUID;
+ import io.papermc.paper.entity.LookAnchor;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.nbt.Tag;
+ import net.minecraft.network.chat.Component;
+@@ -61,6 +_,9 @@
+ import org.bukkit.util.BoundingBox;
+ import org.bukkit.util.NumberConversions;
+ import org.bukkit.util.Vector;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.MultiPaperDirtyCraftPersistentDataContainer;
++import puregero.multipaper.externalserverprotocol.EntityTeleportPacket;
+ 
+ import net.md_5.bungee.api.chat.BaseComponent; // Spigot
+ 
+@@ -72,7 +_,7 @@
+     protected Entity entity;
+     private final EntityType entityType;
+     private EntityDamageEvent lastDamageEvent;
+-    private final CraftPersistentDataContainer persistentDataContainer = new CraftPersistentDataContainer(CraftEntity.DATA_TYPE_REGISTRY);
++    private final CraftPersistentDataContainer persistentDataContainer = new MultiPaperDirtyCraftPersistentDataContainer(this, CraftEntity.DATA_TYPE_REGISTRY); // MultiPaper - sync persistent data container
+     protected net.kyori.adventure.pointer.Pointers adventure$pointers; // Paper - implement pointers
+     // Paper start - Folia shedulers
+     public final io.papermc.paper.threadedregions.EntityScheduler taskScheduler = new io.papermc.paper.threadedregions.EntityScheduler(this);
+@@ -304,6 +_,12 @@
+             return true;
+         }
+ 
++        // MultiPaper start
++        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(entity);
++        if (newChunkHolder != null && newChunkHolder.externalOwner != null && !newChunkHolder.externalOwner.isMe()) {
++            newChunkHolder.externalOwner.getConnection().send(new EntityTeleportPacket(entity, location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch()));
++        }
++        // MultiPaper end
+         // entity.setLocation() throws no event, and so cannot be cancelled
+         entity.moveTo(location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch()); // Paper - use proper moveTo, as per vanilla teleporting
+         // SPIGOT-619: Force sync head rotation also
+@@ -363,6 +_,20 @@
+         return this.entity.getId();
+     }
+ 
++    // MultiPaper start
++
++    @Override
++    public boolean isInExternalChunk() {
++        return MultiPaper.isChunkExternal(entity.level().getChunkIfLoaded(entity.blockPosition()));
++    }
++
++    @Override
++    public boolean isInLocalChunk() {
++        return MultiPaper.isChunkLocal(entity.level().getChunkIfLoaded(entity.blockPosition()));
++    }
++
++    // MultiPaper end
++
+     @Override
+     public int getFireTicks() {
+         return this.entity.getRemainingFireTicks();
+@@ -1376,4 +_,15 @@
+         return !getHandle().dismountsUnderwater();
+     }
+     // Purpur end - Ridables
++    // MultiPaper start - add fake entity api
++    @Override
++    public void setFake() {
++        this.getHandle().setFake();
++    }
++
++    @Override
++    public boolean isFake() {
++        return this.getHandle().isFake();
++    }
++    // MultiPaper end
+ }

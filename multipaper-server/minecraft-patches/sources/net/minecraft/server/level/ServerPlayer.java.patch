@@ -1,0 +1,231 @@
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -1,14 +_,17 @@
+ package net.minecraft.server.level;
+ 
++import java.util.concurrent.ConcurrentHashMap; // MultiPaper
+ import com.google.common.net.InetAddresses;
+ import com.mojang.authlib.GameProfile;
+ import com.mojang.datafixers.util.Either;
+ import com.mojang.logging.LogUtils;
+ import com.mojang.serialization.Dynamic;
+ import java.net.InetSocketAddress;
++import java.util.ArrayList;
+ import java.util.Collection;
+ import java.util.HashSet;
+ import java.util.List;
++import java.util.Map;
+ import java.util.Optional;
+ import java.util.OptionalInt;
+ import java.util.Set;
+@@ -177,6 +_,9 @@
+ import net.minecraft.world.scores.Team;
+ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+ import org.slf4j.Logger;
++import puregero.multipaper.*;
++import puregero.multipaper.config.MultiPaperConfiguration;
++import puregero.multipaper.externalserverprotocol.*;
+ 
+ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patches.chunk_system.player.ChunkSystemServerPlayer { // Paper - rewrite chunk system
+     private static final Logger LOGGER = LogUtils.getLogger();
+@@ -234,11 +_,11 @@
+     private Vec3 enteredLavaOnVehiclePosition;
+     private SectionPos lastSectionPos = SectionPos.of(0, 0, 0);
+     private ChunkTrackingView chunkTrackingView = ChunkTrackingView.EMPTY;
+-    private ResourceKey<Level> respawnDimension = Level.OVERWORLD;
++    public ResourceKey<Level> respawnDimension = Level.OVERWORLD; // MultiPaper - make public
+     @Nullable
+-    private BlockPos respawnPosition;
+-    private boolean respawnForced;
+-    private float respawnAngle;
++    public BlockPos respawnPosition; // MultiPaper - make public
++    public boolean respawnForced; // MultiPaper - make public
++    public float respawnAngle; // MultiPaper - make public
+     private final TextFilter textFilter;
+     private boolean textFilteringEnabled;
+     private boolean allowsListing;
+@@ -247,6 +_,8 @@
+     @Nullable
+     private BlockPos raidOmenPosition;
+     private Vec3 lastKnownClientMovement = Vec3.ZERO;
++    public boolean hasRegisteredOnMaster = false; // MultiPaper
++    public boolean didMultiPaperJoin = false; // MultiPaper
+     private Input lastClientInput = Input.EMPTY;
+     private final Set<ThrownEnderpearl> enderPearls = new HashSet<>();
+     public final ContainerSynchronizer containerSynchronizer = new ContainerSynchronizer() {
+@@ -367,14 +_,17 @@
+         // CraftBukkit end
+     };
+     private int containerCounter;
++    @Nullable public ExternalServer openContainer; // MultiPaper
++    public boolean destroyAndAckHandledByExternalServer = false; /// MultiPaper
+     public boolean wonGame;
+-    private int containerUpdateDelay; // Paper - Configurable container update tick rate
++    public int containerUpdateDelay; // Paper - Configurable container update tick rate // MultiPaper - make public
+     public long loginTime; // Paper - Replace OfflinePlayer#getLastPlayed
+     public int patrolSpawnDelay; // Paper - Pillager patrol spawn settings and per player options
+     // Paper start - cancellable death event
+     public boolean queueHealthUpdatePacket;
+     public net.minecraft.network.protocol.game.ClientboundSetHealthPacket queuedHealthUpdatePacket;
+     // Paper end - cancellable death event
++    public static final Map<java.util.UUID, Integer> persistentEntityIds = new ConcurrentHashMap<>(); // MultiPaper - persistent entity ids for players across servers
+     // Paper start - Optional per player mob spawns
+     public static final int MOBCATEGORY_TOTAL_ENUMS = net.minecraft.world.entity.MobCategory.values().length;
+     public final int[] mobCounts = new int[MOBCATEGORY_TOTAL_ENUMS];
+@@ -437,6 +_,19 @@
+ 
+     public ServerPlayer(MinecraftServer server, ServerLevel level, GameProfile gameProfile, ClientInformation clientInformation) {
+         super(level, level.getSharedSpawnPos(), level.getSharedSpawnAngle(), gameProfile);
++
++        // MultiPaper start - persistent entity ids for players across servers
++        if (MultiPaperConfiguration.get().syncSettings.persistentPlayerEntityIds) {
++            if (!(this instanceof ExternalPlayer)) {
++                Integer value = persistentEntityIds.get(gameProfile.getId());
++                if (value != null) {
++                    setId(value);
++                }
++            }
++            persistentEntityIds.put(gameProfile.getId(), getId());
++        }
++        // MultiPaper end - persistent entity ids for players across servers
++
+         this.textFilter = server.createTextFilterForPlayer(this);
+         this.gameMode = server.createGameModeForPlayer(this);
+         this.recipeBook = new ServerRecipeBook((recipe, output) -> server.getRecipeManager().listDisplaysForRecipe(recipe, output));
+@@ -452,6 +_,7 @@
+         this.adventure$displayName = net.kyori.adventure.text.Component.text(this.getScoreboardName()); // Paper
+         this.bukkitPickUpLoot = true;
+         this.maxHealthCache = this.getMaxHealth();
++        enderChestInventory.addListener(new MultiPaperEnderChestHandler(this)); // MultiPaper
+     }
+ 
+     @Override
+@@ -642,7 +_,9 @@
+             // CraftBukkit end
+             CompoundTag compoundTag = new CompoundTag();
+             CompoundTag compoundTag1 = new CompoundTag();
++            rootVehicle.isSavingVehicle = true; // MultiPaper
+             rootVehicle.save(compoundTag1);
++            rootVehicle.isSavingVehicle = false; // MultiPaper
+             compoundTag.putUUID("Attach", vehicle.getUUID());
+             compoundTag.put("Entity", compoundTag1);
+             tag.put("RootVehicle", compoundTag);
+@@ -777,6 +_,20 @@
+         this.lastSentExp = -1;
+     }
+ 
++    // MultiPaper start - sync xp
++    public float lastExperienceProgress = 0;
++    public int lastTotalExperience = 0;
++    public int lastExperienceLevel = 0;
++    public void syncExperience() {
++        if (experienceProgress != lastExperienceProgress || totalExperience != lastTotalExperience || experienceLevel != lastExperienceLevel) {
++            lastExperienceProgress = experienceProgress;
++            lastTotalExperience = totalExperience;
++            lastExperienceLevel = experienceLevel;
++            MultiPaper.broadcastPacketToExternalServers(this, new PlayerExperienceUpdatePacket(this, experienceProgress, totalExperience, experienceLevel));
++        }
++    }
++    // MultiPaper end
++
+     public void initMenu(AbstractContainerMenu menu) {
+         menu.addSlotListener(this.containerListener);
+         menu.setSynchronizer(this.containerSynchronizer);
+@@ -1513,6 +_,26 @@
+                     this.stopUsingItem();
+                 }
+                 // Paper end - Reset shield blocking on dimension change
++
++                // MultiPaper start
++                ServerLevel destination = level;
++                List<ExternalServerConnection> serversToCreatePlayerOn = new ArrayList<>();
++                MultiPaper.forEachExternalServer(externalServer -> {
++                    if (externalServer.getConnection() != null && externalServer.getConnection().isOpen()) {
++                        boolean subscribedToSoruce = externalServer.getConnection().subscribedWorlds.contains(serverLevel.getWorld().getName());
++                        boolean subscribedToDestination = externalServer.getConnection().subscribedWorlds.contains(destination.getWorld().getName());
++
++                        if (subscribedToSoruce && subscribedToDestination) {
++                            externalServer.getConnection().send(new PlayerChangeDimensionPacket(this, false));
++                        } else if (subscribedToDestination) {
++                            serversToCreatePlayerOn.add(externalServer.getConnection());
++                        } else if (subscribedToSoruce) {
++                            externalServer.getConnection().send(new PlayerRemovePacket(this));
++                        }
++                    }
++                });
++                PlayerCreatePacket.sendPlayer(this, serversToCreatePlayerOn.toArray(ExternalServerConnection[]::new));
++                // MultiPaper end
+                 return this;
+             }
+         }
+@@ -1577,7 +_,7 @@
+     @Override
+     public void take(Entity entity, int quantity) {
+         super.take(entity, quantity);
+-        this.containerMenu.broadcastChanges();
++        if (!MultiPaperEntitiesHandler.takingItem) this.containerMenu.broadcastChanges(); // MultiPaper
+     }
+ 
+     // CraftBukkit start - moved bed result checks from below into separate method
+@@ -2230,12 +_,12 @@
+ 
+     @Override
+     public void crit(Entity entityHit) {
+-        this.serverLevel().getChunkSource().broadcastAndSend(this, new ClientboundAnimatePacket(entityHit, 4));
++        this.serverLevel().getChunkSource().broadcastAndSend(entityHit, new ClientboundAnimatePacket(entityHit, 4)); // MultiPaper
+     }
+ 
+     @Override
+     public void magicCrit(Entity entityHit) {
+-        this.serverLevel().getChunkSource().broadcastAndSend(this, new ClientboundAnimatePacket(entityHit, 5));
++        this.serverLevel().getChunkSource().broadcastAndSend(entityHit, new ClientboundAnimatePacket(entityHit, 5)); // MultiPaper
+     }
+ 
+     @Override
+@@ -2275,6 +_,8 @@
+                 }
+             }
+ 
++            MultiPaper.broadcastPacketToExternalServers(this, new PlayerChangeGamemodePacket(this)); // MultiPaper
++
+             this.onUpdateAbilities();
+             this.updateEffectVisibility();
+             return event; // Paper - Expand PlayerGameModeChangeEvent
+@@ -2574,6 +_,8 @@
+ 
+             this.connection.send(new ClientboundSetCameraPacket(this.camera));
+             this.connection.resetPosition();
++
++            if (!PlayerSetCameraPacket.handlingSetCamera) MultiPaper.broadcastPacketToExternalServers(this, new PlayerSetCameraPacket(this, entityToSpectate)); // MultiPaper
+         }
+     }
+ 
+@@ -2708,6 +_,8 @@
+             this.respawnForced = false;
+         }
+ 
++        PlayerSetRespawnPosition.broadcastRespawnPosition(this); // MultiPaper
++
+         return true; // Paper - Add PlayerSetSpawnEvent
+     }
+ 
+@@ -3217,6 +_,19 @@
+             this.giveExperiencePoints(this.newExp);
+         }
+         this.keepLevel = false;
++        // MultiPaper start - Syncing experience after reset
++        if (MultiPaper.isRealPlayer(this)) {
++            // Force resync of local player experience onto other servers if it's non-zero
++            this.lastExperienceProgress = 0;
++            this.lastExperienceLevel = 0;
++            this.lastTotalExperience = 0;
++        } else {
++            // Don't sync experience for external players
++            this.lastExperienceProgress = this.experienceProgress;
++            this.lastExperienceLevel = this.experienceLevel;
++            this.lastTotalExperience = this.totalExperience;
++        }
++        // MultiPaper end - Syncing experience after reset
+         this.setDeltaMovement(0, 0, 0); // CraftBukkit - SPIGOT-6948: Reset velocity on death
+         this.skipDropExperience = false; // CraftBukkit - SPIGOT-7462: Reset experience drop skip, so that further deaths drop xp
+     }

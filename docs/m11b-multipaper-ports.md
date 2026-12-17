@@ -54,7 +54,7 @@ Für die Tests wird kein Image geladen: `debian:12` liegt vor, das JDK des Hosts
 |---|---|---|---|---|---|
 | 1.20.6 | ja (143 Server, 9 API) | ja | ja | ja | ja |
 | 1.21.1 | ja (149 Server, 8 API) | ja | ja | ja | ja |
-| 1.21.4 | offen | offen | offen | offen | offen |
+| 1.21.4 | ja (116 Minecraft, 23 Paper-Server, 15 Paper-API; 127 neue Server-Dateien, 4 API) | ja | ja | ja | ja |
 | 1.21.11 | offen | offen | offen | offen | offen |
 | 26.1.2 | offen | offen | offen | offen | offen |
 | 26.2 | offen | offen | offen | offen | offen |
@@ -124,3 +124,33 @@ Gebaute Jars (lokal, nicht im Repo), Ordner `../MultiPaperCloud-m11b-work/dist/1
 | `multipaper-paperclip-1.21.1-R0.1-SNAPSHOT-mojmap.jar` (Verteil-Jar) | `abc764f1da0ca49af02393064efa4ff1550b2856b6cd3f86f7dcc27a97968dec` |
 | `multipaper-bundler-1.21.1-R0.1-SNAPSHOT-mojmap.jar` (Testlauf ohne Download) | `272718c31192513c6e0a3eff151120302c4b8a92f98642ef1fd268653c11d21a` |
 | `multipaper-master-2.12.3-all.jar` | `d38619c2d093525f14aa508e838123a9df63825150da3ebb787058440de2d7b9` |
+
+## 1.21.4: Ergebnis
+
+Upstream Purpur `ver/1.21.4` (Commit `51aafbc731b33dfebc4b6180970570cfbbd14d3c`), paperweight 2.0.0-beta.14, Gradle 8.12, Java 21.
+
+Aufbau nach dem Hardfork, nach dem Muster der Purpur-Forks auf paperweight 2.0:
+- `multipaper-server/minecraft-patches/sources`: 116 Datei-Patches auf die Minecraft-Quellen (enthält jetzt auch Moonrise unter `ca/spottedleaf/moonrise`).
+- `multipaper-server/paper-patches/files`: 23 Datei-Patches auf `paper-server` (CraftBukkit, Spigot, Paper).
+- `multipaper-api/paper-patches/files`: 15 Datei-Patches auf `paper-api`.
+- `multipaper-server/src/main/java` und `multipaper-api/src/main/java`: die eigenen Klassen (`puregero.*`), keine Patches.
+- `multipaper-server/build.gradle.kts.patch`, `multipaper-api/build.gradle.kts.patch`: Fork-Registrierung (`forks = purpur`, `activeFork = multipaper`), Abhängigkeiten und Branding.
+- Erzeugte Bäume (`paper-server`, `paper-api`, `purpur-server`, `purpur-api`, `multipaper-server/src/minecraft`) sind ignoriert; `./gradlew applyAllPatches` erzeugt sie.
+
+Portierung: 3-Wege-Merge je Datei (Basis Purpur 1.21.1, MultiPaper 1.21.1, Ziel Purpur 1.21.4), dann Konflikte und Compilerfehler von Hand. Wichtigste Anpassungen:
+- `ChunkSerializer` ist jetzt `SerializableChunkData` (Record); `shouldSave` ist ein zusätzliches Feld, Entities und Block-Entities werden aus den Listen des Records vorgehalten.
+- `RegionFileIOThread` heißt `MoonriseRegionFileIO`, `ChunkSystem`-Hooks liegen in `BaseChunkSystemHooks`.
+- Timings gibt es nicht mehr (MultiPaper-Timer entfernt). `ChunkAccess.setUnsaved` heißt `markUnsaved`/`tryMarkSaved`.
+- Positions-Sync: der Tracker sendet `ClientboundEntityPositionSyncPacket`; MultiPaper sendet und verarbeitet dieses Paket (dazu weiter `ClientboundTeleportEntityPacket` mit relativen Werten).
+- `FoodData` kennt den Spieler nicht mehr; der Hunger-Sync läuft an den Aufrufstellen mit Spieler (Essen, Tick, Kuchen, Sättigungseffekt).
+- Schadensquelle: `sweep`/`melting`/`poison` sind Schadensarten geworden; das Wire-Format bleibt (immer `false`). Explosionen senden den Rückstoß über `AddDeltaMovementPacket`.
+- Rezeptbuch: wird zwischen Servern nicht synchronisiert, daher erlauben `RecipeCraftingHolder` und `handlePlaceRecipe` jedes Rezept (wie in 1.21.1 über `RecipeBook.contains`).
+- javac braucht 4 GB Heap (`forkOptions.memoryMaximumSize`).
+
+Prüfung:
+- `applyAllPatches` zweimal: Bäume identisch (minecraft `9b3bae0598f15bc7ee6f9741e13788071dfff93c`, paper-server `8985244918eaf0550b03f8691d505ac35069ef91`, paper-api `d496e0f3f6d97167e7dc4a25af61e02232d7d295`).
+- Test `test/1214b` (frische Welten, zwei Server, Master, Velocity 4.4.1, Client MCProtocolLib `1.21.4-SNAPSHOT`): SYNC TEST PASSED, PLAYER TEST PASSED (Beitritt über Velocity auf s1 und per Forced Host auf s2, `/servers`, Tab-Liste und Spieler-Entity in beide Richtungen, Schwein von s1 auf s2 sichtbar, keine Exceptions in den Logs).
+- Der Test-Client wählt `setProtocol` jetzt per Parametertyp (1.21.4: `MinecraftProtocol`, 26.x: `PacketProtocol`).
+
+Offen: dieselben Warnungen wie in 1.21.1 (Tick-Listen an noch generierende Chunks, Entity-Abmeldungen für entladene Chunks); kein Fehlerbild.
+

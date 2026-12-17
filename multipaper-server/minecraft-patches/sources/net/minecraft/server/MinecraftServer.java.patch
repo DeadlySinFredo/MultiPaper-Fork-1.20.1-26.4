@@ -1,0 +1,154 @@
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -13,6 +_,7 @@
+ import com.mojang.jtracy.DiscontinuousFrame;
+ import com.mojang.jtracy.TracyClient;
+ import com.mojang.logging.LogUtils;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import it.unimi.dsi.fastutil.longs.LongIterator;
+ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+ import it.unimi.dsi.fastutil.objects.ObjectArraySet;
+@@ -173,6 +_,12 @@
+ import net.minecraft.world.phys.Vec3;
+ import org.slf4j.Logger;
+ 
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.MultiPaperDirtyCraftPersistentDataContainer;
++import puregero.multipaper.MultiPaperExternalBlocksHandler;
++import puregero.multipaper.MultiPaperFileSyncer;
++import puregero.multipaper.externalserverprotocol.DifficultyUpdatePacket;
++
+ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements ServerInfo, ChunkIOErrorReporter, CommandSource, ca.spottedleaf.moonrise.patches.chunk_system.server.ChunkSystemMinecraftServer { // Paper - rewrite chunk system
+     private static MinecraftServer SERVER; // Paper
+     public static final Logger LOGGER = LogUtils.getLogger();
+@@ -1002,7 +_,43 @@
+             this.cancelRecordingMetrics();
+         }
+ 
+-        LOGGER.info("Stopping server");
++        // MultiPaper start - add a watchdog to the server stopping
++        Thread shutdownWatchdog = new Thread(() -> {
++            long start = System.currentTimeMillis();
++            int count = 0;
++            while (true) {
++                try {
++                    Thread.sleep(10000);
++                } catch (InterruptedException e) {
++                    e.printStackTrace();
++                }
++                LOGGER.error("The server has not stopped after {} seconds! Creating thread dump", (System.currentTimeMillis() - start) / 1000);
++                if (shutdownThread.isAlive()) {
++                    LOGGER.error("{} Stack:", shutdownThread.getName());
++                    for (StackTraceElement element : io.papermc.paper.util.StacktraceDeobfuscator.INSTANCE.deobfuscateStacktrace(shutdownThread.getStackTrace())) {
++                        LOGGER.error("\t{}", element);
++                    }
++                } else {
++                    LOGGER.error("\tThe shutdown thread isn't alive!!!");
++                }
++
++                if ((++count) % 6 == 0) {
++                    LOGGER.error("All thread stacks:");
++                    for (Map.Entry<Thread, StackTraceElement[]> entry : Thread.getAllStackTraces().entrySet()) {
++                        Thread thread = entry.getKey();
++                        LOGGER.error("\t{} Stack:", thread.getName());
++                        for (StackTraceElement element : io.papermc.paper.util.StacktraceDeobfuscator.INSTANCE.deobfuscateStacktrace(entry.getValue())) {
++                            LOGGER.error("\t\t{}", element);
++                        }
++                    }
++                }
++            }
++        }, "Stopping-Watchdog");
++        shutdownWatchdog.setDaemon(true);
++        shutdownWatchdog.start();
++        // MultiPaper end
++
++        MinecraftServer.LOGGER.info("Stopping server");
+         Commands.COMMAND_SENDING_POOL.shutdownNow(); // Paper - Perf: Async command map building; Shutdown and don't bother finishing
+         // Purpur start - UPnP Port Forwarding
+         if (upnp) {
+@@ -1021,7 +_,21 @@
+         }
+         // CraftBukkit end
+         if (io.papermc.paper.plugin.PluginInitializerManager.instance().pluginRemapper != null) io.papermc.paper.plugin.PluginInitializerManager.instance().pluginRemapper.shutdown(); // Paper - Plugin remapping
+-        this.getConnection().stop();
++        if (this.getConnection() != null) { // MultiPaper
++            this.getConnection().stop();
++        } // MultiPaper
++
++        // MultiPaper start
++        for (ServerLevel world : this.getAllLevels()) {
++            for (net.minecraft.server.level.ServerChunkCache.ChunkAndHolder chunkAndHolder : world.moonrise$getEntityTickingChunks().copy()) {
++                net.minecraft.world.level.chunk.LevelChunk chunk = chunkAndHolder.chunk();
++                NewChunkHolder chunkHolder = chunk.getChunkHolder();
++                if (chunkHolder.hasExternalLockRequest) {
++                    MultiPaper.unlockChunk(chunkHolder, chunk, chunkHolder.getEntityChunk());
++                }
++            }
++        }
++        // MultiPaper end
+         this.isSaving = true;
+         if (this.playerList != null) {
+             LOGGER.info("Saving players");
+@@ -1078,6 +_,10 @@
+         }
+         // Paper end - rewrite chunk system
+         // Paper start - Improved watchdog support - move final shutdown items here
++        LOGGER.info("Flushing MultiPaper Master connection"); // MultiPaper
++        MultiPaper.flushMasterConnectionAsync().join(); // MultiPaper
++        LOGGER.info("Closing MultiPaper File Syncer"); // MultiPaper
++        MultiPaperFileSyncer.onStop().join(); // MultiPaper
+         Util.shutdownExecutors();
+         try {
+             net.minecrell.terminalconsole.TerminalConsoleAppender.close(); // Paper - Use TerminalConsoleAppender
+@@ -1578,6 +_,8 @@
+             this.status = this.buildServerStatus();
+         }
+ 
++        MultiPaper.tick(); // MultiPaper
++
+         this.ticksUntilAutosave--;
+         // Paper start - Incremental chunk and player saving
+         final ProfilerFiller profiler = Profiler.get();
+@@ -1624,6 +_,7 @@
+         this.tickTimes10s.add(this.tickCount, l);
+         this.tickTimes60s.add(this.tickCount, l);
+         // Paper end - Add tick times API and /mspt command
++        MultiPaper.sendTickTime(Util.getNanos() - nanos, recentTps[0]); // MultiPaper
+         this.logTickMethodTime(nanos);
+         profilerFiller.pop();
+     }
+@@ -1736,6 +_,7 @@
+             long worldTime = level.getGameTime();
+             final ClientboundSetTimePacket worldPacket = new ClientboundSetTimePacket(worldTime, dayTime, doDaylight);
+             for (Player entityhuman : level.players()) {
++                if (MultiPaper.isExternalPlayer(entityhuman)) continue; // MultiPaper - Don't send the time to external players
+                 if (!(entityhuman instanceof ServerPlayer) || (!level.isForceTime() && (tickCount + entityhuman.getId()) % 20 != 0)) { // Purpur - Configurable daylight cycle
+                     continue;
+                 }
+@@ -1750,6 +_,9 @@
+         }
+ 
+         this.isIteratingOverLevels = true; // Paper - Throw exception on world create while being ticked
++
++        MultiPaperExternalBlocksHandler.tick(); // MultiPaper
++
+         for (ServerLevel serverLevel : this.getAllLevels()) {
+             serverLevel.hasPhysicsEvent = org.bukkit.event.block.BlockPhysicsEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - BlockPhysicsEvent
+             serverLevel.hasEntityMoveEvent = io.papermc.paper.event.entity.EntityMoveEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - Add EntityMoveEvent
+@@ -1781,6 +_,8 @@
+         }
+         this.isIteratingOverLevels = false; // Paper - Throw exception on world create while being ticked
+ 
++        MultiPaperDirtyCraftPersistentDataContainer.tick(); // MultiPaper
++
+         profilerFiller.popPush("connection");
+         this.tickConnection();
+         profilerFiller.popPush("players");
+@@ -1983,6 +_,7 @@
+             level.setSpawnSettings(worldData.getDifficulty() != Difficulty.PEACEFUL && ((net.minecraft.server.dedicated.DedicatedServer) this).settings.getProperties().spawnMonsters);
+             // this.getPlayerList().getPlayers().forEach(this::sendDifficultyUpdate);
+             // Paper end - per level difficulty
++            if (!DifficultyUpdatePacket.updatingDifficulty) MultiPaper.broadcastPacketToExternalServers(level.getWorld().getName(), new DifficultyUpdatePacket(level)); // MultiPaper
+         }
+     }
+ 

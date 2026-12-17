@@ -1,0 +1,87 @@
+--- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+@@ -1,8 +_,11 @@
+ package net.minecraft.world.level.block.entity;
+ 
++import net.minecraft.server.level.ServerLevel; // MultiPaper
+ import java.util.List;
+ import java.util.function.BooleanSupplier;
+ import javax.annotation.Nullable;
++
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.core.HolderLookup;
+@@ -26,7 +_,12 @@
+ import net.minecraft.world.level.block.ChestBlock;
+ import net.minecraft.world.level.block.HopperBlock;
+ import net.minecraft.world.level.block.state.BlockState;
++import net.minecraft.world.level.chunk.LevelChunk;
+ import net.minecraft.world.phys.AABB;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.MultiPaperContainerHandler;
++import puregero.multipaper.MultiPaperEntityInteractHandler;
++import puregero.multipaper.externalserverprotocol.PullItemFromContainerPacket;
+ 
+ public class HopperBlockEntity extends RandomizableContainerBlockEntity implements Hopper {
+     public static final int MOVE_ITEM_SPEED = 8;
+@@ -250,7 +_,7 @@
+                         origItemStack.setCount(originalItemCount - movedItemCount + remainingItemCount);
+                     }
+                     hopper.setItem(i, origItemStack);
+-                    destination.setChanged();
++                    hopper.setChanged(); // destination.setChanged(); // MultiPaper - redundant to have destination, handled in addItem, changed to hopper
+                     return true;
+                 }
+                 origItemStack.setCount(originalItemCount);
+@@ -280,6 +_,20 @@
+             }
+         }
+ 
++        // MultiPaper start - logic for pulling from double chests that span multiple servers
++        if (container instanceof net.minecraft.world.CompoundContainer compoundContainer) {
++            BlockEntity primaryChest = MultiPaperContainerHandler.getPrimaryChest(compoundContainer);
++            NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) primaryChest.getLevel(), primaryChest.getBlockPos());
++            if (MultiPaper.isChunkExternal(newChunkHolder)) {
++                newChunkHolder.externalOwner.getConnection().send(new PullItemFromContainerPacket(primaryChest, i, origItemStack, hopper));
++                if (level.paperConfig().hopper.cooldownWhenFull) {
++                    applyCooldown(hopper);
++                }
++                return true;
++            }
++        }
++        // MultiPaper end
++
+         final ItemStack remainingItem = addItem(container, hopper, movedItem, null);
+         final int remainingItemCount = remainingItem.getCount();
+         if (remainingItemCount != movedItemCount) {
+@@ -527,7 +_,12 @@
+         BlockPos blockPos = BlockPos.containing(hopper.getLevelX(), hopper.getLevelY() + 1.0, hopper.getLevelZ());
+         BlockState blockState = level.getBlockState(blockPos);
+         Container sourceContainer = getSourceContainer(level, hopper, blockPos, blockState);
+-        if (sourceContainer != null) {
++        // MultiPaper start - don't suck from external minecarts and boats
++        if (sourceContainer != null
++                && !(sourceContainer instanceof Entity entity && MultiPaperEntityInteractHandler.getOwner(entity) != null)
++                && !(sourceContainer instanceof net.minecraft.world.CompoundContainer compoundContainer && !MultiPaper.isChunkLocal(level.getChunkIfLoaded(MultiPaperContainerHandler.getPrimaryChest(compoundContainer).getBlockPos())))
++                && !(sourceContainer instanceof BlockEntity blockEntity && !MultiPaper.isChunkLocal(level.getChunkIfLoaded(blockEntity.getBlockPos())))) {
++        // MultiPaper end
+             Direction direction = Direction.DOWN;
+             skipPullModeEventFire = skipHopperEvents; // Paper - Perf: Optimize Hoppers
+ 
+@@ -667,6 +_,7 @@
+ 
+     private static ItemStack tryMoveInItem(@Nullable Container source, Container destination, ItemStack stack, int slot, @Nullable Direction direction) {
+         ItemStack item = destination.getItem(slot);
++        int startingStackSize = item.getCount(); // MultiPaper
+         if (canPlaceItemInContainer(destination, stack, slot, direction)) {
+             boolean flag = false;
+             boolean isEmpty = destination.isEmpty();
+@@ -701,6 +_,7 @@
+                     hopperBlockEntity.setCooldown(hopperBlockEntity.level.spigotConfig.hopperTransfer - min); // Spigot
+                 }
+ 
++                if (!MultiPaperContainerHandler.increaseItemExternal(destination, slot, destination.getItem(slot), destination.getItem(slot).getCount() - startingStackSize)) // MultiPaper - don't change external containers
+                 destination.setChanged();
+             }
+         }

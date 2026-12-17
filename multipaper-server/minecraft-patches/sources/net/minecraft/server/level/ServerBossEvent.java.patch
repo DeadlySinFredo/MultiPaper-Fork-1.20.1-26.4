@@ -1,0 +1,23 @@
+--- a/net/minecraft/server/level/ServerBossEvent.java
++++ b/net/minecraft/server/level/ServerBossEvent.java
+@@ -6,6 +_,7 @@
+ import java.util.Collection;
+ import java.util.Collections;
+ import java.util.Set;
++import java.util.UUID;
+ import java.util.function.Function;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
+@@ -16,6 +_,12 @@
+     private final Set<ServerPlayer> players = Sets.newHashSet();
+     private final Set<ServerPlayer> unmodifiablePlayers = Collections.unmodifiableSet(this.players);
+     public boolean visible = true;
++
++    // MultiPaper start - allow for a specified uuid
++    public ServerBossEvent(UUID uuid, Component name, BossEvent.BossBarColor color, BossEvent.BossBarOverlay overlay) {
++        super(uuid, name, color, overlay);
++    }
++    // MultiPaper end - allow for a specified uuid
+ 
+     public ServerBossEvent(Component name, BossEvent.BossBarColor color, BossEvent.BossBarOverlay overlay) {
+         super(Mth.createInsecureUUID(), name, color, overlay);

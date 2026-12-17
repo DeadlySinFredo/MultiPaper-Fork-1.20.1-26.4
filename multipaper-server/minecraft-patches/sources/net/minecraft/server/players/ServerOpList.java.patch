@@ -1,0 +1,31 @@
+--- a/net/minecraft/server/players/ServerOpList.java
++++ b/net/minecraft/server/players/ServerOpList.java
+@@ -2,6 +_,9 @@
+ 
+ import com.google.gson.JsonObject;
+ import com.mojang.authlib.GameProfile;
++import puregero.multipaper.externalserverprotocol.DeopPlayerPacket;
++import puregero.multipaper.externalserverprotocol.OpPlayerPacket;
++
+ import java.io.File;
+ import java.util.Objects;
+ 
+@@ -29,4 +_,18 @@
+     protected String getKeyForUser(GameProfile obj) {
+         return obj.getId().toString();
+     }
++
++    // MultiPaper start
++    @Override
++    public void add(ServerOpListEntry entry) {
++        super.add(entry);
++        OpPlayerPacket.broadcast(entry.getUser().getName(), entry.getUser().getId(), entry.getLevel(), entry.getBypassesPlayerLimit());
++    }
++
++    @Override
++    public void remove(GameProfile key) {
++        super.remove(key);
++        DeopPlayerPacket.broadcast(key.getName(), key.getId());
++    }
++    // MultiPaper end
+ }

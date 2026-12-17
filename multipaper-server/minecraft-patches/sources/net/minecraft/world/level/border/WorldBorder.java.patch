@@ -1,0 +1,35 @@
+--- a/net/minecraft/world/level/border/WorldBorder.java
++++ b/net/minecraft/world/level/border/WorldBorder.java
+@@ -14,6 +_,7 @@
+ import net.minecraft.world.phys.shapes.BooleanOp;
+ import net.minecraft.world.phys.shapes.Shapes;
+ import net.minecraft.world.phys.shapes.VoxelShape;
++import puregero.multipaper.MultiPaperWorldBorderHandler;
+ 
+ public class WorldBorder {
+     public static final double MAX_SIZE = 5.999997E7F;
+@@ -30,6 +_,8 @@
+     public static final WorldBorder.Settings DEFAULT_SETTINGS = new WorldBorder.Settings(0.0, 0.0, 0.2, 5.0, 5, 15, 5.999997E7F, 0L, 0.0);
+     public net.minecraft.server.level.ServerLevel world; // CraftBukkit
+ 
++    public WorldBorder() { listeners.add(new MultiPaperWorldBorderHandler()); } // MultiPaper - Add our own world border listener
++
+     public boolean isWithinBounds(BlockPos pos) {
+         return this.isWithinBounds(pos.getX(), pos.getZ());
+     }
+@@ -299,6 +_,7 @@
+     }
+ 
+     public void applySettings(WorldBorder.Settings serializer) {
++        MultiPaperWorldBorderHandler.updatingWorldBorder = true; // MultiPaper
+         this.setCenter(serializer.getCenterX(), serializer.getCenterZ());
+         this.setDamagePerBlock(serializer.getDamagePerBlock());
+         this.setDamageSafeZone(serializer.getSafeZone());
+@@ -309,6 +_,7 @@
+         } else {
+             this.setSize(serializer.getSize());
+         }
++        MultiPaperWorldBorderHandler.updatingWorldBorder = false; // MultiPaper
+     }
+ 
+     interface BorderExtent {

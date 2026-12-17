@@ -1,0 +1,54 @@
+--- a/net/minecraft/world/entity/player/Inventory.java
++++ b/net/minecraft/world/entity/player/Inventory.java
+@@ -17,10 +_,12 @@
+ import net.minecraft.tags.TagKey;
+ import net.minecraft.world.Container;
+ import net.minecraft.world.ContainerHelper;
++import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.Nameable;
+ import net.minecraft.world.item.Item;
+ import net.minecraft.world.item.ItemStack;
+ import net.minecraft.world.level.block.state.BlockState;
++import puregero.multipaper.NonNullListFilter; // MultiPaper
+ 
+ public class Inventory implements Container, Nameable {
+     public static final int POP_TIME_DURATION = 5;
+@@ -28,10 +_,12 @@
+     public static final int SELECTION_SIZE = 9;
+     public static final int SLOT_OFFHAND = 40;
+     public static final int NOT_FOUND_INDEX = -1;
+-    public final NonNullList<ItemStack> items = NonNullList.withSize(36, ItemStack.EMPTY);
+-    public final NonNullList<ItemStack> armor = NonNullList.withSize(4, ItemStack.EMPTY);
+-    public final NonNullList<ItemStack> offhand = NonNullList.withSize(1, ItemStack.EMPTY);
+-    public final List<NonNullList<ItemStack>> compartments = ImmutableList.of(this.items, this.armor, this.offhand);
++    // MultiPaper start - Use NonNullListFilter instead of NonNullList
++    public final NonNullListFilter<ItemStack> items;
++    public final NonNullListFilter<ItemStack> armor;
++    public final NonNullListFilter<ItemStack> offhand;
++    public final List<NonNullListFilter<ItemStack>> compartments;
++    // MultiPaper end
+     public int selected;
+     public final Player player;
+     private int timesChanged;
+@@ -85,6 +_,12 @@
+     // CraftBukkit end
+ 
+     public Inventory(Player player) {
++        // MultiPaper start - Filter the inventory and sync it with other server
++        this.items = NonNullListFilter.withSize(36, ItemStack.EMPTY, player, "items");
++        this.armor = NonNullListFilter.withSize(4, ItemStack.EMPTY, player, "armor");
++        this.offhand = NonNullListFilter.withSize(1, ItemStack.EMPTY, player, "offhand");
++        // MultiPaper end
++        this.compartments = ImmutableList.of(this.items, this.armor, this.offhand);
+         this.player = player;
+     }
+ 
+@@ -382,6 +_,8 @@
+ 
+             index -= list1.size();
+         }
++
++        if (list != null) ((NonNullListFilter<ItemStack>) list).markDirty(index); // MultiPaper
+ 
+         return list != null && !list.get(index).isEmpty() ? ContainerHelper.removeItem(list, index, count) : ItemStack.EMPTY;
+     }

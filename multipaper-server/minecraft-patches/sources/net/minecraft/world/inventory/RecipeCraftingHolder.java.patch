@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/inventory/RecipeCraftingHolder.java
++++ b/net/minecraft/world/inventory/RecipeCraftingHolder.java
+@@ -29,7 +_,7 @@
+     default boolean setRecipeUsed(ServerPlayer player, RecipeHolder<?> recipe) {
+         if (!recipe.value().isSpecial()
+             && player.serverLevel().getGameRules().getBoolean(GameRules.RULE_LIMITED_CRAFTING)
+-            && !player.getRecipeBook().contains(recipe.id())) {
++            && !player.getRecipeBook().contains(recipe.id()) && false) { // MultiPaper - the recipe book is not synced between servers, allow any recipe
+             return false;
+         } else {
+             this.setRecipeUsed(recipe);

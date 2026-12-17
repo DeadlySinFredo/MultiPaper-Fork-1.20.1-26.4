@@ -1,0 +1,36 @@
+--- a/net/minecraft/world/entity/LightningBolt.java
++++ b/net/minecraft/world/entity/LightningBolt.java
+@@ -268,11 +_,31 @@
+     }
+ 
+     @Override
+-    protected void readAdditionalSaveData(CompoundTag compound) {
++    protected void readAdditionalSaveData(CompoundTag nbt) {
++        // MultiPaper start - save lightning bolt data
++        this.visualOnly = nbt.getBoolean("VisualOnly");
++        this.seed = nbt.getLong("Seed");
++        this.flashes = nbt.getInt("Flashes");
++        this.life = nbt.getInt("Life");
++
++        if (nbt.hasUUID("Cause")) {
++            this.cause = this.level().getServer().getPlayerList().getPlayer(nbt.getUUID("Cause"));
++        }
++        // MultiPaper end
+     }
+ 
+     @Override
+-    protected void addAdditionalSaveData(CompoundTag compound) {
++    protected void addAdditionalSaveData(CompoundTag nbt) {
++        // MultiPaper start - save lightning bolt data
++        nbt.putBoolean("VisualOnly", this.visualOnly);
++        nbt.putLong("Seed", this.seed);
++        nbt.putInt("Flashes", this.flashes);
++        nbt.putInt("Life", this.life);
++
++        if (this.cause != null) {
++            nbt.putUUID("Cause", this.cause.getUUID());
++        }
++        // MultiPaper end
+     }
+ 
+     public int getBlocksSetOnFire() {
