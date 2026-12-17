@@ -1,9 +1,9 @@
 --- a/net/minecraft/world/entity/LightningBolt.java
 +++ b/net/minecraft/world/entity/LightningBolt.java
-@@ -261,10 +_,31 @@
+@@ -265,10 +_,31 @@
  
      @Override
-     protected void readAdditionalSaveData(ValueInput input) {
+     protected void readAdditionalSaveData(final ValueInput input) {
 +        // MultiPaper start - save lightning bolt data
 +        this.visualOnly = input.getBooleanOr("VisualOnly", false);
 +        this.seed = input.getLongOr("Seed", 0L);
@@ -18,7 +18,7 @@
      }
  
      @Override
-     protected void addAdditionalSaveData(ValueOutput output) {
+     protected void addAdditionalSaveData(final ValueOutput output) {
 +        // MultiPaper start - save lightning bolt data
 +        output.putBoolean("VisualOnly", this.visualOnly);
 +        output.putLong("Seed", this.seed);

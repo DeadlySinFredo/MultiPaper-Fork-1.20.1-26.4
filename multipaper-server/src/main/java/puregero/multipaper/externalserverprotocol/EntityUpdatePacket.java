@@ -41,7 +41,7 @@ public class EntityUpdatePacket extends ExternalServerPacket {
         this.world = ((ServerLevel) entity.level()).uuid;
         this.uuid = entity.getUUID();
         this.packet = packet;
-        this.chunkPos = entity.chunkPosition().longKey;
+        this.chunkPos = entity.chunkPosition().longKey();
     }
 
     public EntityUpdatePacket(FriendlyByteBuf in) {
@@ -88,7 +88,7 @@ public class EntityUpdatePacket extends ExternalServerPacket {
                 // the spawn entity packet is probably coming later
 
                 // first we check if we really need to request the entity by checking if entity's chunk is loaded
-                if (!level.moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(this.chunkPos))) {
+                if (!level.moonrise$getEntityLookup().isChunkLoaded(ChunkPos.unpack(this.chunkPos))) {
                     return;
                 }
 

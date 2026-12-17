@@ -18,7 +18,7 @@
          serverPlayer.getBukkitEntity().sendHealthUpdate();
      }
 @@ -53,12 +_,14 @@
-             this.exhaustionLevel -= 4.0F;
+             this.exhaustionLevel = this.exhaustionLevel - FoodConstants.EXHAUSTION_DROP;
              if (this.saturationLevel > 0.0F) {
                  this.saturationLevel = Math.max(this.saturationLevel - 1.0F, 0.0F);
 +                MultiPaper.broadcastPacketToExternalServers(player, new PlayerFoodUpdatePacket(player)); // MultiPaper

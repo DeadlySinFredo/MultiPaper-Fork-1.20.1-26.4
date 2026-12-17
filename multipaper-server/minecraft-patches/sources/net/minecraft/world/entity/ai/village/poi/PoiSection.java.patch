@@ -1,11 +1,11 @@
 --- a/net/minecraft/world/entity/ai/village/poi/PoiSection.java
 +++ b/net/minecraft/world/entity/ai/village/poi/PoiSection.java
-@@ -134,7 +_,7 @@
+@@ -129,7 +_,7 @@
          return this.getPoiRecord(pos).map(PoiRecord::getPoiType);
      }
  
--    private Optional<PoiRecord> getPoiRecord(BlockPos pos) {
-+    public Optional<PoiRecord> getPoiRecord(BlockPos pos) { // MultiPaper - make public
+-    private Optional<PoiRecord> getPoiRecord(final BlockPos pos) {
++    public Optional<PoiRecord> getPoiRecord(final BlockPos pos) { // MultiPaper - make public
          return Optional.ofNullable(this.records.get(SectionPos.sectionRelativePos(pos)));
      }
  

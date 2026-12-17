@@ -30,8 +30,8 @@
 +    public int lastChangesSent; // MultiPaper
      private final Set<net.minecraft.server.network.ServerPlayerConnection> trackedPlayers; // Paper
  
-     public ServerEntity(ServerLevel level, Entity entity, int updateInterval, boolean trackDelta, ServerEntity.Synchronizer synchronizer, final Set<net.minecraft.server.network.ServerPlayerConnection> trackedPlayers) { // Paper
-@@ -116,6 +_,16 @@
+     public ServerEntity(
+@@ -117,6 +_,16 @@
              this.lastPassengers = passengers;
          }
  
@@ -45,27 +45,27 @@
 +        }
 +        // MultiPaper end
 +
-         if (!this.trackedPlayers.isEmpty() && this.entity instanceof ItemFrame itemFrame /*&& this.tickCount % 10 == 0*/) { // CraftBukkit - moved tickCount below // Paper - Perf: Only tick item frames if players can see it
-             ItemStack item = itemFrame.getItem();
-             if (this.level.paperConfig().maps.itemFrameCursorUpdateInterval > 0 && this.tickCount % this.level.paperConfig().maps.itemFrameCursorUpdateInterval == 0 && item.getItem() instanceof MapItem) { // CraftBukkit - Moved this.tickCounter % 10 logic here so item frames do not enter the other blocks // Paper - Make item frame map cursor update interval configurable
-@@ -136,11 +_,11 @@
+         if (!this.trackedPlayers.isEmpty() && this.entity instanceof ItemFrame frame /*&& this.tickCount % 10 == 0*/) { // CraftBukkit - moved tickCount below // Paper - Perf: Only tick item frames if players can see it
+             ItemStack itemStack = frame.getItem();
+             if (this.level.paperConfig().maps.itemFrameCursorUpdateInterval > 0 && this.tickCount % this.level.paperConfig().maps.itemFrameCursorUpdateInterval == 0 && itemStack.getItem() instanceof MapItem) { // CraftBukkit - Moved this.tickCounter % 10 logic here so item frames do not enter the other blocks // Paper - Make item frame map cursor update interval configurable
+@@ -137,11 +_,11 @@
              this.sendDirtyEntityData();
          }
  
 -        if (this.forceStateResync || this.tickCount % this.updateInterval == 0 || this.entity.needsSync || this.entity.getEntityData().isDirty()) { // Paper - fix desync when a player is added to the tracker
 +        if (this.forceStateResync || this.tickCount % this.updateInterval == 0 || this.entity.needsSync || this.entity.getEntityData().isDirty() || this.entity.sendChangesThisTick) { // Paper - fix desync when a player is added to the tracker // MultiPaper
-             byte b = Mth.packDegrees(this.entity.getYRot());
-             byte b1 = Mth.packDegrees(this.entity.getXRot());
-             boolean flag = Math.abs(b - this.lastSentYRot) >= 1 || Math.abs(b1 - this.lastSentXRot) >= 1;
+             byte yRotn = Mth.packDegrees(this.entity.getYRot());
+             byte xRotn = Mth.packDegrees(this.entity.getXRot());
+             boolean shouldSendRotation = Math.abs(yRotn - this.lastSentYRot) >= 1 || Math.abs(xRotn - this.lastSentXRot) >= 1;
 -            if (this.entity.isPassenger()) {
 +            if (!(this.entity instanceof ServerPlayer) && this.entity.isPassenger()) { // MultiPaper - Force full position update for players
-                 if (flag) {
-                     this.synchronizer.sendToTrackingPlayers(new ClientboundMoveEntityPacket.Rot(this.entity.getId(), b, b1, this.entity.onGround()));
-                     this.lastSentYRot = b;
+                 if (shouldSendRotation) {
+                     this.synchronizer.sendToTrackingPlayers(new ClientboundMoveEntityPacket.Rot(this.entity.getId(), yRotn, xRotn, this.entity.onGround()));
+                     this.lastSentYRot = yRotn;
 @@ -173,7 +_,7 @@
-                 boolean flag5 = l < -32768L || l > 32767L || l1 < -32768L || l1 > 32767L || l2 < -32768L || l2 > 32767L;
+                 boolean deltaTooBig = xa < -32768L || xa > 32767L || ya < -32768L || ya > 32767L || za < -32768L || za > 32767L;
                  if (this.forceStateResync || this.entity.getRequiresPrecisePosition() // Paper - fix desync when a player is added to the tracker
-                     || flag5
+                     || deltaTooBig
 -                    || this.teleportDelay > 400
 +                    || !((this.entity instanceof ServerPlayer && this.teleportDelay <= 60) || this.teleportDelay <= 400) // MultiPaper - increase teleport sync frequency
                      || this.wasRiding
@@ -73,17 +73,17 @@
                      this.wasOnGround = this.entity.onGround();
 @@ -302,13 +_,16 @@
  
-     public void removePairing(ServerPlayer player) {
+     public void removePairing(final ServerPlayer player) {
          this.entity.stopSeenByPlayer(player);
 +        if (MultiPaper.isRealPlayer(player)) // MultiPaper - Don't send to external players
          player.connection.send(new ClientboundRemoveEntitiesPacket(this.entity.getId()));
      }
  
-     public void addPairing(ServerPlayer player) {
-         List<Packet<? super ClientGamePacketListener>> list = new ArrayList<>();
+     public void addPairing(final ServerPlayer player) {
+         List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
 +        if (MultiPaper.isRealPlayer(player)) { // MultiPaper - Don't send to external players
-         this.sendPairingData(player, list::add);
-         player.connection.send(new ClientboundBundlePacket(list));
+         this.sendPairingData(player, packets::add);
+         player.connection.send(new ClientboundBundlePacket(packets));
 +        } // MultiPaper - Don't send to external players
          this.entity.startSeenByPlayer(player);
      }

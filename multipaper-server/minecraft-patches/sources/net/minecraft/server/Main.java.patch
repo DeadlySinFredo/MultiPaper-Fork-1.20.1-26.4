@@ -12,15 +12,15 @@
  public class Main {
      private static final Logger LOGGER = LogUtils.getLogger();
  
-@@ -111,6 +_,11 @@
+@@ -110,6 +_,11 @@
              org.purpurmc.purpur.PurpurConfig.registerMinecraftDebugCommands = purpurConfiguration.getBoolean("settings.register-minecraft-debug-commands"); // Purpur - register minecraft debug commands
              org.purpurmc.purpur.PurpurConfig.registerMinecraftDisabledCommands = purpurConfiguration.getBoolean("settings.register-minecraft-disabled-commands"); // Purpur - register disabled minecraft commands
              // Purpur end - Add toggle for enchant level clamping - load config files early
-+            MultiPaperConfigurationLoader.init((File) optionSet.valueOf("multipaper-settings")); // MultiPaper
++            MultiPaperConfigurationLoader.init((File) options.valueOf("multipaper-settings")); // MultiPaper
 +            System.setProperty("multipaper.master-connection.my-name", MultiPaperConfiguration.get().masterConnection.myName); // MultiPaper - remember this property even after config reloads
 +            MultiPaper.getConnection(); // MultiPaper - start connection
 +            MultiPaperFileSyncer.init(); // MultiPaper
-+            MultiPaperConfigurationLoader.init((File) optionSet.valueOf("multipaper-settings")); // MultiPaper - reload the config incase it was changed during the sync
++            MultiPaperConfigurationLoader.init((File) options.valueOf("multipaper-settings")); // MultiPaper - reload the config incase it was changed during the sync
  
-             io.papermc.paper.plugin.PluginInitializerManager.load(optionSet); // Paper
+             io.papermc.paper.plugin.PluginInitializerManager.load(options); // Paper
              Bootstrap.bootStrap();

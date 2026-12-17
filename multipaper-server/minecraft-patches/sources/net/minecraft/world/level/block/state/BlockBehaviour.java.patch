@@ -1,14 +1,14 @@
 --- a/net/minecraft/world/level/block/state/BlockBehaviour.java
 +++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
-@@ -15,6 +_,7 @@
+@@ -13,6 +_,7 @@
+ import java.util.function.Function;
  import java.util.function.Predicate;
  import java.util.function.ToIntFunction;
- import java.util.stream.Stream;
 +import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
  import net.minecraft.core.BlockPos;
  import net.minecraft.core.Direction;
  import net.minecraft.core.Holder;
-@@ -29,6 +_,8 @@
+@@ -27,6 +_,8 @@
  import net.minecraft.util.Mth;
  import net.minecraft.util.RandomSource;
  import net.minecraft.util.Util;
@@ -17,7 +17,7 @@
  import net.minecraft.world.InteractionHand;
  import net.minecraft.world.InteractionResult;
  import net.minecraft.world.MenuProvider;
-@@ -52,13 +_,24 @@
+@@ -50,13 +_,24 @@
  import net.minecraft.world.level.LevelAccessor;
  import net.minecraft.world.level.LevelReader;
  import net.minecraft.world.level.ScheduledTickAccess;
@@ -42,7 +42,7 @@
  import net.minecraft.world.level.block.SupportType;
  import net.minecraft.world.level.block.entity.BlockEntity;
  import net.minecraft.world.level.block.entity.BlockEntityTicker;
-@@ -83,6 +_,10 @@
+@@ -82,6 +_,10 @@
  import net.minecraft.world.phys.shapes.Shapes;
  import net.minecraft.world.phys.shapes.VoxelShape;
  import org.jspecify.annotations.Nullable;
@@ -53,10 +53,10 @@
  
  public abstract class BlockBehaviour implements FeatureElement {
      protected static final Direction[] UPDATE_SHAPE_ORDER = new Direction[]{
-@@ -899,6 +_,37 @@
+@@ -930,6 +_,37 @@
          }
  
-         public InteractionResult useWithoutItem(Level level, Player player, BlockHitResult hitResult) {
+         public InteractionResult useWithoutItem(final Level level, final Player player, final BlockHitResult hitResult) {
 +            // MultiPaper start - Open these menus on the player's server
 +            if ((player instanceof ExternalPlayer externalPlayer) && (
 +                    this.getBlock() instanceof CraftingTableBlock ||

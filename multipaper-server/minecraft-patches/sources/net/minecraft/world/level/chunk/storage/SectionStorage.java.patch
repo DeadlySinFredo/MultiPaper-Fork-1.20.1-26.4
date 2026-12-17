@@ -1,11 +1,11 @@
 --- a/net/minecraft/world/level/chunk/storage/SectionStorage.java
 +++ b/net/minecraft/world/level/chunk/storage/SectionStorage.java
 @@ -158,7 +_,7 @@
-         return this.levelHeightAccessor.isOutsideBuildHeight(blockPosY);
+         return this.levelHeightAccessor.isOutsideBuildHeight(y);
      }
  
--    protected R getOrCreate(long sectionKey) {
-+    public R getOrCreate(long sectionKey) { // MultiPaper - make public
-         if (this.outsideStoredRange(sectionKey)) {
+-    protected R getOrCreate(final long sectionPos) {
++    public R getOrCreate(final long sectionPos) { // MultiPaper - make public
+         if (this.outsideStoredRange(sectionPos)) {
              throw (IllegalArgumentException)Util.pauseInIde(new IllegalArgumentException("sectionPos out of bounds"));
-         } else {
+         }

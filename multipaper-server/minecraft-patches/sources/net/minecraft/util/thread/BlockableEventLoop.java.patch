@@ -1,10 +1,10 @@
 --- a/net/minecraft/util/thread/BlockableEventLoop.java
 +++ b/net/minecraft/util/thread/BlockableEventLoop.java
-@@ -157,11 +_,12 @@
+@@ -187,11 +_,12 @@
          this.blockingCount++;
  
          try {
--            while (!isDone.getAsBoolean()) {
+-            while (!condition.getAsBoolean()) {
 -                if (!this.pollTask()) {
 -                    this.waitForTasks();
 -                }
@@ -13,7 +13,7 @@
 +            do {
 +                while (this.pollTask());
 +                this.waitForTasks();
-+            } while (!isDone.getAsBoolean());
++            } while (!condition.getAsBoolean());
 +            // MultiPaper end - run all the queued tasks before the next tick
          } finally {
              this.blockingCount--;

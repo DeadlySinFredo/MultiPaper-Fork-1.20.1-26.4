@@ -12,30 +12,30 @@
 +    private final LevelStorageSource.LevelStorageAccess session; // MultiPaper
      protected final DataFixer fixerUpper;
  
-     public PlayerDataStorage(LevelStorageSource.LevelStorageAccess levelStorageAccess, DataFixer fixerUpper) {
-+        this.session = levelStorageAccess; // MultiPaper
+     public PlayerDataStorage(final LevelStorageSource.LevelStorageAccess levelAccess, final DataFixer fixerUpper) {
++        this.session = levelAccess; // MultiPaper
          this.fixerUpper = fixerUpper;
-         this.playerDir = levelStorageAccess.getLevelPath(LevelResource.PLAYER_DATA_DIR).toFile();
+         this.playerDir = levelAccess.getLevelPath(LevelResource.PLAYER_DATA_DIR).toFile();
          this.playerDir.mkdirs();
 @@ -35,6 +_,14 @@
-         try (ProblemReporter.ScopedCollector scopedCollector = new ProblemReporter.ScopedCollector(player.problemPath(), LOGGER)) {
-             TagValueOutput tagValueOutput = TagValueOutput.createWithContext(scopedCollector, player.registryAccess());
-             player.saveWithoutId(tagValueOutput);
+         try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(player.problemPath(), LOGGER)) {
+             TagValueOutput output = TagValueOutput.createWithContext(reporter, player.registryAccess());
+             player.saveWithoutId(output);
 +
 +            // MultiPaper start
 +            if (true) {
-+                MultiPaper.writePlayer(session.levelDirectory.path().getFileName().toString(), player.getStringUUID(), tagValueOutput.buildResult());
++                MultiPaper.writePlayer(session.levelDirectory.path().getFileName().toString(), player.getStringUUID(), output.buildResult());
 +                return;
 +            }
 +            // MultiPaper end
 +
-             Path path = this.playerDir.toPath();
-             Path path1 = Files.createTempFile(path, player.getStringUUID() + "-", ".dat");
-             CompoundTag compoundTag = tagValueOutput.buildResult();
+             Path playerDirPath = this.playerDir.toPath();
+             Path tmpFile = Files.createTempFile(playerDirPath, player.getStringUUID() + "-", ".dat");
+             CompoundTag dataToStore = output.buildResult();
 @@ -62,6 +_,19 @@
      }
  
-     private Optional<CompoundTag> load(NameAndId nameAndId, String suffix) {
+     private Optional<CompoundTag> load(final NameAndId nameAndId, final String suffix) {
 +        // MultiPaper start - player data lives on the master
 +        if (true) {
 +            if (!".dat".equals(suffix)) {
@@ -49,6 +49,6 @@
 +            }
 +        }
 +        // MultiPaper end
-         File file = new File(this.playerDir, nameAndId.id() + suffix);
+         File realFile = new File(this.playerDir, nameAndId.id() + suffix);
          // Spigot start
          boolean usingWrongFile = false;

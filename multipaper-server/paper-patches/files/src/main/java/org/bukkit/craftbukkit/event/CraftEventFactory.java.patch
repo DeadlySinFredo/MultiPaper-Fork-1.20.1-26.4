@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
 +++ b/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
-@@ -278,6 +_,7 @@
+@@ -277,6 +_,7 @@
  import org.bukkit.util.Vector;
  import org.jetbrains.annotations.NotNull;
  import org.jetbrains.annotations.Nullable;
@@ -8,16 +8,16 @@
  
  public class CraftEventFactory {
  
-@@ -777,7 +_,7 @@
+@@ -776,7 +_,7 @@
  
-                 List<Entity> entities = world.getEntities(entity, entity.getBoundingBox().inflate(radius, radius, radius));
+                 List<Entity> entities = level.getEntities(entity, entity.getBoundingBox().inflate(radius, radius, radius));
                  for (Entity e : entities) {
 -                    if (e instanceof net.minecraft.world.entity.ExperienceOrb loopItem) {
-+                    if (e instanceof net.minecraft.world.entity.ExperienceOrb loopItem && !MultiPaper.isChunkExternal(world.getChunkIfLoaded(e.blockPosition()))) { // MultiPaper - Don't merge exp orbs on external servers
++                    if (e instanceof net.minecraft.world.entity.ExperienceOrb loopItem && !MultiPaper.isChunkExternal(level.getChunkIfLoaded(e.blockPosition()))) { // MultiPaper - Don't merge exp orbs on external servers
                          // Paper start
                          if (!loopItem.isRemoved() && xp.count == loopItem.count && (mergeUnconditionally || loopItem.getValue() < maxValue) && new com.destroystokyo.paper.event.entity.ExperienceOrbMergeEvent((org.bukkit.entity.ExperienceOrb) entity.getBukkitEntity(), (org.bukkit.entity.ExperienceOrb) loopItem.getBukkitEntity()).callEvent()) { // Paper - ExperienceOrbMergeEvent
                              long newTotal = (long)xp.getValue() + (long)loopItem.getValue();
-@@ -2342,6 +_,7 @@
+@@ -2358,6 +_,7 @@
                  value = rule.deserialize(event.getValue()).getOrThrow(); // should never throw value is checked in the event
              }
              level.getGameRules().set(rule, value, level);

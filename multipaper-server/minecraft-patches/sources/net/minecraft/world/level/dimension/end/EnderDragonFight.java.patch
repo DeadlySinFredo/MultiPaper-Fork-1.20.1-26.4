@@ -1,0 +1,139 @@
+--- a/net/minecraft/world/level/dimension/end/EnderDragonFight.java
++++ b/net/minecraft/world/level/dimension/end/EnderDragonFight.java
+@@ -65,6 +_,8 @@
+ import net.minecraft.world.phys.AABB;
+ import org.jspecify.annotations.Nullable;
+ import org.slf4j.Logger;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.externalserverprotocol.SetEndDragonFightDataPacket;
+ 
+ public class EnderDragonFight extends SavedData {
+     private static final Logger LOGGER = LogUtils.getLogger();
+@@ -103,6 +_,7 @@
+     public @Nullable DragonRespawnStage respawnStage;
+     private int respawnTime;
+     public List<EntityReference<EndCrystal>> respawnCrystals;
++    private long gatewaysSeed; // MultiPaper - add ender dragon fight syncing
+     public static final Codec<EnderDragonFight> CODEC = RecordCodecBuilder.create(
+         i -> i.group(
+                 Codec.BOOL.fieldOf("needs_state_scanning").orElse(true).forGetter(fight -> fight.needsStateScanning),
+@@ -151,10 +_,11 @@
+         this.level = level;
+         this.origin = origin;
+         this.dragonEvent = new ServerBossEvent(
+-            Mth.createInsecureUUID(level.getRandom()), EVENT_DISPLAY_NAME, BossEvent.BossBarColor.PINK, BossEvent.BossBarOverlay.PROGRESS
++            UUID.fromString("479e9726-3019-4c90-8bef-0da73cb1ee85"), EVENT_DISPLAY_NAME, BossEvent.BossBarColor.PINK, BossEvent.BossBarOverlay.PROGRESS // MultiPaper - add specific uuid
+         );
+         this.dragonEvent.setPlayBossMusic(true).setCreateWorldFog(true);
+         this.validPlayer = EntitySelector.ENTITY_STILL_ALIVE.and(EntitySelector.withinDistance(origin.getX(), 128 + origin.getY(), origin.getZ(), 192.0));
++        this.gatewaysSeed = seed; // MultiPaper - add ender dragon fight syncing
+         // Paper start - Add config to disable ender dragon legacy check
+         if (this.isDirty() && !level.paperConfig().entities.spawning.scanForLegacyEnderDragon) {
+             this.needsStateScanning = false;
+@@ -169,6 +_,32 @@
+         }
+     }
+ 
++    // MultiPaper start - add ender dragon fight syncing
++    public void sendDataSync() {
++        MultiPaper.broadcastPacketToExternalServers(new SetEndDragonFightDataPacket(this.level, this));
++    }
++
++    // Copies the synced state from a fight decoded with CODEC
++    public void load(final EnderDragonFight data) {
++        this.needsStateScanning = data.needsStateScanning;
++        this.dragonUUID = data.dragonUUID;
++        this.dragonKilled = data.dragonKilled;
++        this.hasPreviouslyKilledDragon = data.hasPreviouslyKilledDragon;
++        this.respawnStage = data.respawnStage;
++        this.respawnTime = data.respawnTime;
++        this.exitPortalLocation = data.exitPortalLocation;
++        this.respawnCrystals = data.respawnCrystals;
++        this.gateways.clear();
++        this.gateways.addAll(data.gateways);
++        if (this.gateways.isEmpty()) {
++            ObjectArrayList<Integer> newGateways = new ObjectArrayList<>(ContiguousSet.create(Range.closedOpen(0, 20), DiscreteDomain.integers()));
++            Util.shuffle(newGateways, RandomSource.createThreadLocalInstance(this.gatewaysSeed));
++            this.gateways.addAll(newGateways);
++        }
++        this.setDirty();
++    }
++    // MultiPaper end - add ender dragon fight syncing
++
+     @Deprecated
+     @VisibleForTesting
+     public void skipArenaLoadedCheck() {
+@@ -183,7 +_,8 @@
+         }
+ 
+         if (!this.dragonEvent.getPlayers().isEmpty()) {
+-            this.level.getChunkSource().addTicketWithRadius(TicketType.DRAGON, new ChunkPos(0, 0), 9);
++            if (this.dragonEvent.getPlayers().stream().anyMatch(MultiPaper::isRealPlayer)) this.level.getChunkSource().addTicketWithRadius(TicketType.DRAGON, new ChunkPos(0, 0), 9); // MultiPaper - only request chunk ownership if we have a player there
++            if (!MultiPaper.isChunkLocal(this.level, new BlockPos(0, 0, 0))) return; // MultiPaper - only tick the dragon if we own the end island
+             if (!this.isArenaLoaded()) {
+                 return;
+             }
+@@ -259,6 +_,7 @@
+         }
+ 
+         this.setDirty();
++        this.sendDataSync(); // MultiPaper
+     }
+ 
+     private void findOrCreateDragon() {
+@@ -270,6 +_,7 @@
+             LOGGER.debug("Haven't seen our dragon, but found another one to use.");
+             this.dragonUUID = entities.get(0).getUUID();
+             this.setDirty();
++            this.sendDataSync(); // MultiPaper
+         }
+     }
+ 
+@@ -293,6 +_,7 @@
+         }
+ 
+         this.setDirty();
++        this.sendDataSync(); // MultiPaper
+     }
+ 
+     private boolean hasActiveExitPortal() {
+@@ -428,6 +_,7 @@
+             this.hasPreviouslyKilledDragon = true;
+             this.dragonKilled = true;
+             this.setDirty();
++            this.sendDataSync(); // MultiPaper
+         }
+     }
+ 
+@@ -455,6 +_,7 @@
+             int z = Mth.floor(96.0 * Math.sin(2.0 * (-Math.PI + (Math.PI / 20) * gateway)));
+             this.spawnNewGateway(new BlockPos(x, 75, z));
+             this.setDirty();
++            this.sendDataSync(); // MultiPaper
+             return true; // Paper - More DragonBattle API
+         }
+         return false; // Paper - More DragonBattle API
+@@ -506,6 +_,7 @@
+             this.dragonUUID = dragon.getUUID();
+             this.resetSpikeCrystals(); // Paper - Reset ender crystals on dragon spawn
+             this.setDirty();
++            this.sendDataSync(); // MultiPaper
+         }
+ 
+         return dragon;
+@@ -547,6 +_,7 @@
+         this.resetSpikeCrystals();
+         this.spawnExitPortal(true);
+         this.setDirty();
++        this.sendDataSync(); // MultiPaper
+     }
+ 
+     public boolean hasPreviouslyKilledDragon() {
+@@ -627,6 +_,7 @@
+             this.spawnExitPortal(false);
+             this.respawnCrystals = crystals.stream().map(EntityReference::of).toList();
+             this.setDirty();
++            this.sendDataSync(); // MultiPaper
+             return true; // CraftBukkit - return value
+         }
+         return false; // CraftBukkit - return value

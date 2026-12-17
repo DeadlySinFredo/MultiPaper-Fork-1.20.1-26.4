@@ -112,14 +112,14 @@ public class MultiPaperEntitiesHandler {
     }
 
     public static void onEntitiesUnload(NewChunkHolder newChunkHolder) {
-        MultiPaper.getConnection().send(new UnsubscribeEntitiesMessage(newChunkHolder.world.levelStorageAccess.getLevelId(), newChunkHolder.chunkX, newChunkHolder.chunkZ));
+        MultiPaper.getConnection().send(new UnsubscribeEntitiesMessage(newChunkHolder.world.getWorld().getName(), newChunkHolder.chunkX, newChunkHolder.chunkZ));
 
         // Clear our cache of other servers that are subscribed to this chunk
         newChunkHolder.externalEntitiesSubscribers.clear();
     }
 
     public static void willWriteEntities(NewChunkHolder newChunkHolder) {
-        MultiPaper.getConnection().send(new WillSaveEntitiesLaterMessage(newChunkHolder.world.levelStorageAccess.getLevelId(), newChunkHolder.chunkX, newChunkHolder.chunkZ));
+        MultiPaper.getConnection().send(new WillSaveEntitiesLaterMessage(newChunkHolder.world.getWorld().getName(), newChunkHolder.chunkX, newChunkHolder.chunkZ));
     }
 
     public static void onChunkMove(Entity entity, BlockPos to, BlockPos from) {
@@ -201,7 +201,7 @@ public class MultiPaperEntitiesHandler {
             VecDeltaCodec vecDeltaCodec = new VecDeltaCodec();
             vecDeltaCodec.setBase(entity.position());
             Vec3 vector = vecDeltaCodec.decode(moveEntityPacket.getXa(), moveEntityPacket.getYa(), moveEntityPacket.getZa());
-            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) vector.x, (int) vector.y, (int) vector.z)))) {
+            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(ChunkPos.containing(new BlockPos((int) vector.x, (int) vector.y, (int) vector.z)))) {
                 setRemovedRecursive(entity);
                 return;
             }
@@ -218,7 +218,7 @@ public class MultiPaperEntitiesHandler {
         } else if (packet instanceof ClientboundTeleportEntityPacket teleportEntityPacket) {
             if (!teleportEntity(entity, net.minecraft.world.entity.PositionMoveRotation.calculateAbsolute(net.minecraft.world.entity.PositionMoveRotation.of(entity), teleportEntityPacket.change(), teleportEntityPacket.relatives()), teleportEntityPacket.onGround())) return;
         } else if (packet instanceof ClientboundSetEntityMotionPacket setEntityMotionPacket) {
-            entity.setDeltaMovement(setEntityMotionPacket.getMovement());
+            entity.setDeltaMovement(setEntityMotionPacket.movement());
         } else if (packet instanceof ClientboundRotateHeadPacket rotateHeadPacket) {
             entity.setYHeadRot(rotateHeadPacket.getYHeadRot() * 360f / 256);
         } else if (packet instanceof ClientboundSetEntityDataPacket setEntityDataPacket) {
@@ -331,7 +331,7 @@ public class MultiPaperEntitiesHandler {
                 return;
             }
 
-            NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) entity.level(), entity.chunkPosition().x, entity.chunkPosition().z);
+            NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) entity.level(), entity.chunkPosition().x(), entity.chunkPosition().z());
             if (newChunkHolder != null) {
                 MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(entity));
                 MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new EntityUpdatePacket(entity, new ClientboundSetEntityDataPacket(entity.getId(), entity.getEntityData().getAll())));
@@ -353,7 +353,7 @@ public class MultiPaperEntitiesHandler {
         if (entity instanceof ExternalPlayer) return;
         if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK) return;
 
-        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) entity.level(), entity.chunkPosition().x, entity.chunkPosition().z);
+        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) entity.level(), entity.chunkPosition().x(), entity.chunkPosition().z());
         if (newChunkHolder != null) {
             MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new EntityRemovePacket(entity, reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER));
         } else {
@@ -405,7 +405,7 @@ public class MultiPaperEntitiesHandler {
 
     private static boolean teleportEntity(Entity entity, net.minecraft.world.entity.PositionMoveRotation change, boolean onGround) {
         net.minecraft.world.phys.Vec3 pos = change.position();
-        if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(BlockPos.containing(pos)))) {
+        if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(ChunkPos.containing(BlockPos.containing(pos)))) {
             setRemovedRecursive(entity);
             return false;
         }

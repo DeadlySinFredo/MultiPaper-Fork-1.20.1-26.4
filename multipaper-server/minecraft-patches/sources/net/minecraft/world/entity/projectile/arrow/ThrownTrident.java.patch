@@ -11,8 +11,8 @@
 @@ -205,6 +_,7 @@
  
      @Override
-     public void playerTouch(Player entity) {
+     public void playerTouch(final Player player) {
 +        if (MultiPaper.isChunkLocal(this.level().getChunkIfLoaded(this.blockPosition()))) // MultiPaper - ensure we're still ticking this entity
-         if (this.ownedBy(entity) || this.getOwner() == null) {
-             super.playerTouch(entity);
+         if (this.ownedBy(player) || this.getOwner() == null) {
+             super.playerTouch(player);
          }

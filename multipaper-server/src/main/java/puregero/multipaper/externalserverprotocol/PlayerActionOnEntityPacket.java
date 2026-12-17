@@ -74,7 +74,9 @@ public class PlayerActionOnEntityPacket extends ExternalServerPacket {
 
             // Refactor the entity id
             if (action instanceof ServerboundInteractPacket serverboundInteractPacket) {
-                newPacket = new ServerboundInteractPacket(entity.getId(), serverboundInteractPacket.isUsingSecondaryAction(), serverboundInteractPacket.getAction());
+                newPacket = new ServerboundInteractPacket(entity.getId(), serverboundInteractPacket.hand(), serverboundInteractPacket.location(), serverboundInteractPacket.usingSecondaryAction());
+            } else if (action instanceof net.minecraft.network.protocol.game.ServerboundAttackPacket) {
+                newPacket = new net.minecraft.network.protocol.game.ServerboundAttackPacket(entity.getId());
             } else {
                 LOGGER.error("Unhandled action on entity " + action);
                 return;

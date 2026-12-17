@@ -11,16 +11,16 @@
  import java.util.Objects;
  import net.minecraft.server.notifications.NotificationService;
 @@ -36,6 +_,8 @@
-                 this.notificationService.playerBanned(entry);
+                 this.notificationService.playerBanned(infos);
              }
  
-+            BanPlayerPacket.broadcast(entry.getUser().name(), entry.getUser().id(), entry.created, entry.expires, entry.reason, entry.source); // MultiPaper
++            BanPlayerPacket.broadcast(infos.getUser().name(), infos.getUser().id(), infos.created, infos.expires, infos.reason, infos.source); // MultiPaper
 +
              return true;
          } else {
              return false;
 @@ -46,6 +_,7 @@
-     public boolean remove(NameAndId user) {
+     public boolean remove(final NameAndId user) {
          if (super.remove(user)) {
              this.notificationService.playerUnbanned(user);
 +            PardonPlayerPacket.broadcast(user.name(), user.id()); // MultiPaper

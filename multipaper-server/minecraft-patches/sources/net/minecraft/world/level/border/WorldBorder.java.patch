@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/border/WorldBorder.java
 +++ b/net/minecraft/world/level/border/WorldBorder.java
-@@ -16,6 +_,7 @@
+@@ -17,6 +_,7 @@
  import net.minecraft.world.phys.shapes.BooleanOp;
  import net.minecraft.world.phys.shapes.Shapes;
  import net.minecraft.world.phys.shapes.VoxelShape;
@@ -8,23 +8,23 @@
  
  public class WorldBorder extends SavedData {
      public static final double MAX_SIZE = 5.999997E7F;
-@@ -42,6 +_,7 @@
+@@ -45,6 +_,7 @@
  
-     public WorldBorder(WorldBorder.Settings settings) {
+     public WorldBorder(final WorldBorder.Settings settings) {
          this.settings = settings;
 +        this.listeners.add(new MultiPaperWorldBorderHandler()); // MultiPaper - Add our own world border listener
      }
  
-     public boolean isWithinBounds(BlockPos pos) {
-@@ -356,6 +_,7 @@
+     public boolean isWithinBounds(final BlockPos pos) {
+@@ -357,6 +_,7 @@
  
      // Paper start - add back applySettings
-     public void applySettings(net.minecraft.world.level.border.WorldBorder.Settings settings) {
+     public void applySettings(WorldBorder.Settings settings) {
 +        MultiPaperWorldBorderHandler.updatingWorldBorder = true; // MultiPaper
          this.setCenter(settings.centerX(), settings.centerZ());
          this.setDamagePerBlock(settings.damagePerBlock());
          this.setSafeZone(settings.safeZone());
-@@ -367,6 +_,7 @@
+@@ -368,6 +_,7 @@
          } else {
              this.setSize(settings.size());
          }

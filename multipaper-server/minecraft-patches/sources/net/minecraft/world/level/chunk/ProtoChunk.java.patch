@@ -10,4 +10,4 @@
 +    public ProtoChunkTicks<Fluid> fluidTicks; // MultiPaper - make public and non-final
  
      public ProtoChunk(
-         ChunkPos chunkPos,
+         final ChunkPos chunkPos,

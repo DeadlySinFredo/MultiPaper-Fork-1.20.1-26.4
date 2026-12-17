@@ -11,10 +11,10 @@
  import java.util.Objects;
  import net.minecraft.server.notifications.NotificationService;
 @@ -31,6 +_,8 @@
-                 this.notificationService.playerAddedToAllowlist(entry.getUser());
+                 this.notificationService.playerAddedToAllowlist(infos.getUser());
              }
  
-+            WhiteListPlayerPacket.broadcast(entry.getUser().name(), entry.getUser().id()); // MultiPaper
++            WhiteListPlayerPacket.broadcast(infos.getUser().name(), infos.getUser().id()); // MultiPaper
 +
              return true;
          } else {

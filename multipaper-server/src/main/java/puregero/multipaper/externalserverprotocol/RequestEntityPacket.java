@@ -89,10 +89,10 @@ public class RequestEntityPacket extends ExternalServerPacket {
                 entity = entity.getRootVehicle();
 
                 // Check that the server is subscribed to the entity's chunk
-                Optional<NewChunkHolder> chunkHolder = Optional.ofNullable(level.chunkSource.chunkMap.getVisibleChunkIfPresent(entity.chunkPosition().longKey)).map(holder -> holder.newChunkHolder);
+                Optional<NewChunkHolder> chunkHolder = Optional.ofNullable(level.chunkSource.chunkMap.getVisibleChunkIfPresent(entity.chunkPosition().longKey())).map(holder -> holder.newChunkHolder);
 
                 if (chunkHolder.filter(holder -> holder.externalEntitiesSubscribers.contains(connection.externalServer)).isEmpty()) {
-                    LOGGER.warn(connection.externalServer.getName() + " requested entity " + uuid + ", but that entity is not in a chunk that server is subscribed to (" + craftWorld.getName() + "," + entity.chunkPosition().x + "," + entity.chunkPosition().z + ")");
+                    LOGGER.warn(connection.externalServer.getName() + " requested entity " + uuid + ", but that entity is not in a chunk that server is subscribed to (" + craftWorld.getName() + "," + entity.chunkPosition().x() + "," + entity.chunkPosition().z() + ")");
                     return;
                 }
 

@@ -3,7 +3,7 @@
 @@ -36,6 +_,12 @@
      }
  
-     private String getOverride(String name, String value) {
+     private String getOverride(final String name, final String value) {
 +        // MultiPaper start - Allow properties to be set from the command line
 +        if (System.getProperty("properties." + name) != null) {
 +            return System.getProperty("properties." + name);

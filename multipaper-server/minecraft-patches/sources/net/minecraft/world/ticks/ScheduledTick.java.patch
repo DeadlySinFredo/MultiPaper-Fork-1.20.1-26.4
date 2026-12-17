@@ -15,24 +15,24 @@
 +    public long subTickOrder; public long subTickOrder() { return subTickOrder; }
 +// MultiPaper end
 +
-     public static final Comparator<ScheduledTick<?>> DRAIN_ORDER = (scheduledTick, scheduledTick1) -> {
-         int i = Long.compare(scheduledTick.triggerTick, scheduledTick1.triggerTick);
-         if (i != 0) {
-@@ -35,14 +_,15 @@
+     public static final Comparator<ScheduledTick<?>> DRAIN_ORDER = (o1, o2) -> {
+         int compare = Long.compare(o1.triggerTick, o2.triggerTick);
+         if (compare != 0) {
+@@ -35,9 +_,15 @@
          this(type, pos, triggerTick, TickPriority.NORMAL, subTickOrder);
      }
  
-+    // MultiPaper start - transform ScheduledTick from a record into a class
-     public ScheduledTick(T type, BlockPos pos, long triggerTick, TickPriority priority, long subTickOrder) {
+-    public ScheduledTick {
 -        pos = pos.immutable();
-         this.type = type;
--        this.pos = pos;
++    // MultiPaper start - transform ScheduledTick from a record into a class
++    public ScheduledTick(final T type, final BlockPos pos, final long triggerTick, final TickPriority priority, final long subTickOrder) {
++        this.type = type;
 +        this.pos = pos.immutable();
-         this.triggerTick = triggerTick;
-         this.priority = priority;
-         this.subTickOrder = subTickOrder;
++        this.triggerTick = triggerTick;
++        this.priority = priority;
++        this.subTickOrder = subTickOrder;
      }
 +    // MultiPaper end
  
-     public static <T> ScheduledTick<T> probe(T type, BlockPos pos) {
+     public static <T> ScheduledTick<T> probe(final T type, final BlockPos pos) {
          return new ScheduledTick<>(type, pos, 0L, TickPriority.NORMAL, 0L);

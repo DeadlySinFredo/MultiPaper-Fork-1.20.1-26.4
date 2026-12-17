@@ -10,7 +10,7 @@
  import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 @@ -94,14 +_,16 @@
  
-     public EnderDragon(EntityType<? extends EnderDragon> type, Level level) {
+     public EnderDragon(final EntityType<? extends EnderDragon> type, final Level level) {
          super(EntityType.ENDER_DRAGON, level);
 -        this.head = new EnderDragonPart(this, "head", 1.0F, 1.0F);
 -        this.neck = new EnderDragonPart(this, "neck", 3.0F, 3.0F);

@@ -12,8 +12,8 @@
                  );
          }
  
--        if (this.level() instanceof ServerLevel serverLevel && !this.isRemoved()) {
-+        if (this.level() instanceof ServerLevel serverLevel && !this.isRemoved() && MultiPaper.isChunkLocal(serverLevel, this.blockPosition())) { // MultiPaper - Fix ender pearls on external entities
+-        if (this.level() instanceof ServerLevel level && !this.isRemoved()) {
++        if (this.level() instanceof ServerLevel level && !this.isRemoved() && MultiPaper.isChunkLocal(level, this.blockPosition())) { // MultiPaper - Fix ender pearls on external entities
              Entity owner = this.getOwner();
-             if (owner != null && isAllowedToTeleportOwner(owner, serverLevel)) {
-                 Vec3 vec3 = this.oldPosition();
+             if (owner != null && isAllowedToTeleportOwner(owner, level)) {
+                 Vec3 teleportPos = this.oldPosition();

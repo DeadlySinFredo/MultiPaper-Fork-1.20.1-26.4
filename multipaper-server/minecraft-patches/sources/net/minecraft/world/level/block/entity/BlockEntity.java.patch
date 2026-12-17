@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/block/entity/BlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BlockEntity.java
-@@ -20,6 +_,7 @@
+@@ -22,6 +_,7 @@
  import net.minecraft.network.chat.ComponentSerialization;
  import net.minecraft.network.protocol.Packet;
  import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -8,36 +8,36 @@
  import net.minecraft.server.level.ServerLevel;
  import net.minecraft.util.ProblemReporter;
  import net.minecraft.util.debug.DebugValueSource;
-@@ -37,7 +_,7 @@
+@@ -39,7 +_,7 @@
  import org.slf4j.Logger;
  
- public abstract class BlockEntity implements DebugValueSource {
+ public abstract class BlockEntity implements DebugValueSource, TypedInstance<BlockEntityType<?>> {
 -    static boolean ignoreBlockEntityUpdates; // Paper - Perf: Optimize Hoppers
 +    public static boolean ignoreBlockEntityUpdates; // Paper - Perf: Optimize Hoppers // MultiPaper - set public
      // CraftBukkit start - data containers
      private static final org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry DATA_TYPE_REGISTRY = new org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry();
      public final org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer persistentDataContainer;
-@@ -50,6 +_,7 @@
+@@ -52,6 +_,7 @@
      protected boolean remove;
      private BlockState blockState;
      private DataComponentMap components = DataComponentMap.EMPTY;
 +    public final Identifier minecraftKey; // MultiPaper
  
-     public BlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
+     public BlockEntity(final BlockEntityType<?> type, final BlockPos worldPosition, final BlockState blockState) {
          this.type = type;
-@@ -57,6 +_,7 @@
+@@ -59,6 +_,7 @@
          this.validateBlockState(blockState);
          this.blockState = blockState;
          this.persistentDataContainer = new org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer(DATA_TYPE_REGISTRY); // Paper - always init
-+        this.minecraftKey = BlockEntityType.getKey(this.type); // MultiPaper
++        this.minecraftKey = net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(this.type); // MultiPaper
      }
  
-     private void validateBlockState(BlockState state) {
-@@ -242,6 +_,7 @@
+     private void validateBlockState(final BlockState blockState) {
+@@ -230,6 +_,7 @@
      }
  
-     protected static void setChanged(Level level, BlockPos pos, BlockState state) {
-+        ((ServerLevel) level).getChunkSource().blockChanged(pos); // MultiPaper
-         level.blockEntityChanged(pos);
-         if (!state.isAir()) {
-             level.updateNeighbourForOutputSignal(pos, state.getBlock());
+     protected static void setChanged(final Level level, final BlockPos worldPosition, final BlockState blockState) {
++        ((ServerLevel) level).getChunkSource().blockChanged(worldPosition); // MultiPaper
+         level.blockEntityChanged(worldPosition);
+         if (!blockState.isAir()) {
+             level.updateNeighbourForOutputSignal(worldPosition, blockState.getBlock());

@@ -15,12 +15,12 @@
  import org.jspecify.annotations.Nullable;
 +import puregero.multipaper.MultiPaperExternalBlocksHandler;
  
- public interface LevelAccessor extends CommonLevelAccessor, LevelReader, ScheduledTickAccess {
+ public interface LevelAccessor extends CommonLevelAccessor, ScheduledTickAccess {
      long nextSubTickCount();
 @@ -34,6 +_,34 @@
      @Override
-     default <T> ScheduledTick<T> createTick(BlockPos pos, T type, int delay) {
-         return new ScheduledTick<>(type, pos, this.getGameTime() + delay, this.nextSubTickCount());
+     default <T> ScheduledTick<T> createTick(final BlockPos pos, final T type, final int tickDelay) {
+         return new ScheduledTick<>(type, pos, this.getGameTime() + tickDelay, this.nextSubTickCount());
 +    }
 +
 +    @Override

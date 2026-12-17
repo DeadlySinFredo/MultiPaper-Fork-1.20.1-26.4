@@ -1,8 +1,8 @@
 --- a/net/minecraft/world/entity/animal/squid/Squid.java
 +++ b/net/minecraft/world/entity/animal/squid/Squid.java
-@@ -198,6 +_,7 @@
-                 this.tentacleAngle = Mth.sin(f * f * (float) Math.PI) * (float) Math.PI * 0.25F;
-                 if (f > 0.75) {
+@@ -201,6 +_,7 @@
+                 this.tentacleAngle = Mth.sin(tentacleScale * tentacleScale * Mth.PI) * Mth.PI * 0.25F;
+                 if (tentacleScale > 0.75) {
                      if (this.isLocalInstanceAuthoritative()) {
 +                        if (!this.level().isClientSide() && !this.movementVector.equals(Vec3.ZERO) && !((ServerLevel) this.level()).isPositionEntityTicking(BlockPos.containing(this.position().add(this.movementVector)))) this.movementVector = Vec3.ZERO; // MultiPaper - don't allow squids to wander into non-ticking chunks
                          this.setDeltaMovement(this.movementVector);

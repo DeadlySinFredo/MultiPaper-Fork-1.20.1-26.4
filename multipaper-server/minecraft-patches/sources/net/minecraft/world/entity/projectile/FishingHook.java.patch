@@ -12,8 +12,8 @@
 @@ -314,6 +_,7 @@
      }
  
-     private void catchingFish(BlockPos pos) {
+     private void catchingFish(final BlockPos blockPos) {
 +        if (!MultiPaper.isChunkLocal(this.level().getChunkIfLoaded(this.blockPosition()))) return; // MultiPaper - Only catch fish on our own chunks
          ServerLevel serverLevel = (ServerLevel)this.level();
-         int i = 1;
-         BlockPos blockPos = pos.above();
+         int fishingSpeed = 1;
+         BlockPos above = blockPos.above();

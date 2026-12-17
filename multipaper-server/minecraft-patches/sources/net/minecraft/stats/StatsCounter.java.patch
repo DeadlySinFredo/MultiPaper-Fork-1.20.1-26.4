@@ -12,7 +12,7 @@
              return;
          }
          // CraftBukkit end
-+        puregero.multipaper.MultiPaperStatHandler.onStatIncrease(player, stat, amount); // MultiPaper
-         this.setValue(player, stat, i);
++        puregero.multipaper.MultiPaperStatHandler.onStatIncrease(player, stat, count); // MultiPaper
+         this.setValue(player, stat, result);
      }
  

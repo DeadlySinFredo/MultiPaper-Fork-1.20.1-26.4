@@ -24,18 +24,18 @@
 @@ -133,6 +_,9 @@
      // Paper end - add fields and methods
  
-     public Inventory(Player player, EntityEquipment equipment) {
+     public Inventory(final Player player, final EntityEquipment equipment) {
 +        // MultiPaper start - Filter the inventory and sync it with other server
 +        this.items = NonNullListFilter.withSize(36, ItemStack.EMPTY, player, "items");
 +        // MultiPaper end
          this.player = player;
          this.equipment = equipment;
      }
-@@ -435,6 +_,7 @@
+@@ -437,6 +_,7 @@
      @Override
-     public ItemStack removeItem(int index, int count) {
-         if (index < this.items.size()) {
-+            this.items.markDirty(index); // MultiPaper
-             return ContainerHelper.removeItem(this.items, index, count);
-         } else {
-             EquipmentSlot equipmentSlot = EQUIPMENT_SLOT_MAPPING.get(index);
+     public ItemStack removeItem(final int slot, final int count) {
+         if (slot < this.items.size()) {
++            this.items.markDirty(slot); // MultiPaper
+             return ContainerHelper.removeItem(this.items, slot, count);
+         }
+ 

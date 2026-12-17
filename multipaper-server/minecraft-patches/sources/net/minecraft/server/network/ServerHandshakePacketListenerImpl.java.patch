@@ -12,7 +12,7 @@
 @@ -35,6 +_,17 @@
  
      @Override
-     public void handleIntention(ClientIntentionPacket packet) {
+     public void handleIntention(final ClientIntentionPacket packet) {
 +        // MultiPaper start - Check if this is a MultiPaper peer connection
 +        for (String part : packet.hostName().split("\00")) {
 +            if (part.equals(MultiPaper.getConnection().secret)) {

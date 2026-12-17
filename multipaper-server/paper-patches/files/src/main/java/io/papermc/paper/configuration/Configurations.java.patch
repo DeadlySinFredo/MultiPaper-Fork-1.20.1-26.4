@@ -1,6 +1,6 @@
 --- a/src/main/java/io/papermc/paper/configuration/Configurations.java
 +++ b/src/main/java/io/papermc/paper/configuration/Configurations.java
-@@ -118,6 +_,21 @@
+@@ -117,6 +_,21 @@
          }
      }
  
@@ -22,7 +22,7 @@
      protected G initializeGlobalConfiguration(final RegistryAccess registryAccess, final CheckedFunction<ConfigurationNode, G, SerializationException> creator) throws ConfigurateException {
          final Path configFile = this.globalFolder.resolve(this.globalConfigFileName);
          final YamlConfigurationLoader loader = this.createGlobalLoaderBuilder(registryAccess)
-@@ -134,6 +_,7 @@
+@@ -133,6 +_,7 @@
              this.verifyGlobalConfigVersion(node);
          }
          this.applyGlobalConfigTransformations(node);
@@ -30,7 +30,7 @@
          final G instance = creator.apply(node);
          trySaveFileNode(loader, node, configFile.toString());
          return instance;
-@@ -174,6 +_,7 @@
+@@ -172,6 +_,7 @@
              this.verifyWorldConfigVersion(contextMap, node);
          }
          this.applyWorldConfigTransformations(contextMap, node, null);

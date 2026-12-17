@@ -36,7 +36,7 @@ public class SendTickListPacket extends ExternalServerPacket {
     private final CompoundTag tag;
 
     public SendTickListPacket(LevelChunk chunk) {
-        this.world = chunk.level.levelStorageAccess.getLevelId();
+        this.world = chunk.level.getWorld().getName();
         this.cx = chunk.locX;
         this.cz = chunk.locZ;
 
