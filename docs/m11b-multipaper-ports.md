@@ -156,6 +156,8 @@ Offen: dieselben Warnungen wie in 1.21.1 (Tick-Listen an noch generierende Chunk
 
 Nachtrag (beim 1.21.11-Port gefunden): Moonrise schreibt Region-Dateien über `RegionFileStorage.moonrise$startWrite/finishWrite`, nicht über `write()`. Der MultiPaper-Hook in `write()` greift daher nie: Chunks, Entities und POI landen lokal statt beim Master (in `test/1214` hat der Master keinen `region`-Ordner). In 1.21.4 fiel das nicht auf, weil die Spawn-Chunks geladen blieben. Der Fix aus 1.21.11 (siehe unten) muss nach 1.21.4 zurückportiert werden.
 
+Rückport erledigt: Branch `feat/m11b-1214-writefix`, Commit `0b152cb` (auf `624e2eb`), nur `RegionFileStorage.java.patch`. Patches wenden identisch erneut an. Test `test/1214c`: Sync- und Spielertest bestanden, der Master hat `region` (r.0.0, r.0.-1, r.-1.0, r.-1.-1) und `entities`, 0 Lese-Timeouts. Jars (`dist/1.21.4`): Bundler `571288605e426ada3154dbe08091464bd9a1ebc6ef51b711d9a55e2a5a101dd0`, Paperclip `bccf43e89d80727fe6d62f9a1c028dcd3f3a92389a2bb28dae6bb8b5d8eef326`, Master `2aa982e4775411921cb6c3d92d8d668705895916d63b5f7ef98efa70c29ceee0`. Offen: der Master hat keinen `poi`-Ordner (in keiner Linie geprüft). 1.21.1 braucht den Fix nicht: in `test/1211b` hat der Master `region` und `entities`.
+
 ## 1.21.11: Ergebnis
 
 Upstream Purpur `ver/1.21.11` (Commit `f57bd8659b5c3cbaf03984ee5a8ecdcc0849040a`), paperweight 2.0.0-beta.19, Gradle 9.2.0 (läuft nur mit Java 21 als Gradle-JVM), Java 21, Shadow `com.gradleup.shadow` 9.0.0 für den Master.
