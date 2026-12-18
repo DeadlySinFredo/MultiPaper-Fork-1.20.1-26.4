@@ -1,3 +1,72 @@
+# MultiPaper for Minecraft 1.20.1 to 26.4
+
+This fork ports [MultiPaper](https://github.com/MultiPaper/MultiPaper) (originally a
+1.20.1 Purpur fork) to newer Minecraft versions. Each version has its own branch and
+its own release with a ready-to-run server jar and a matching MultiPaper-Master jar.
+
+| Minecraft | Branch | Upstream | Java | Release |
+|---|---|---|---|---|
+| 1.20.1 | [`ver/1.20.1`](../../tree/ver/1.20.1) | Purpur 1.20.1 | 17+ | [v1.20.1](../../releases/tag/v1.20.1) |
+| 1.20.6 | [`ver/1.20.6`](../../tree/ver/1.20.6) | Purpur 1.20.6 | 21 | [v1.20.6](../../releases/tag/v1.20.6) |
+| 1.21.1 | [`ver/1.21.1`](../../tree/ver/1.21.1) | Purpur 1.21.1 | 21 | [v1.21.1](../../releases/tag/v1.21.1) |
+| 1.21.4 | [`ver/1.21.4`](../../tree/ver/1.21.4) | Purpur 1.21.4 | 21 | [v1.21.4](../../releases/tag/v1.21.4) |
+| 1.21.11 | [`ver/1.21.11`](../../tree/ver/1.21.11) | Purpur 1.21.11 | 21 | [v1.21.11](../../releases/tag/v1.21.11) |
+| 26.1.2 | [`ver/26.1.2`](../../tree/ver/26.1.2) | Purpur 26.1.2 | 25 | [v26.1.2](../../releases/tag/v26.1.2) |
+| 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2](../../releases/tag/v26.2) |
+| 26.3 | [`ver/26.3`](../../tree/ver/26.3) | Purpur 26.3 | 25 | [v26.3](../../releases/tag/v26.3) |
+| 26.4 | [`ver/26.4`](../../tree/ver/26.4) (also `main`) | Purpur 26.4 | 25 | [v26.4](../../releases/tag/v26.4) |
+
+### Running
+
+1. Download `multipaper-<version>.jar` and `multipaper-master-<version>.jar` from the release of your version.
+2. Start the master: `java -jar multipaper-master-<version>.jar`
+3. Start each server: `java -jar multipaper-<version>.jar`. On first start the jar
+   downloads the vanilla server from Mojang and patches it (Paperclip).
+4. Point every server at the master in `multipaper.yml`
+   (`master-connection.master-address`) and give each one its own `my-name`.
+
+The master jar is plain Java and speaks the same protocol on every version, but use
+the one from the same release as your servers.
+
+### What was changed besides the port
+
+- **Entity id sync:** when a server loads an entity that is already in its world under
+  another id, it now takes over the owning server's id (lookup and tracker are updated)
+  instead of logging `Failed to sync entity id`.
+- **External players in the entity tracker (1.21.x and 26.x):** players that live on
+  another server have no chunk data on this one; the tracker now finds nearby players
+  by chunk position. This fixes a crash and players that stayed invisible.
+- **1.21.4 and later:** region writes reach the master again (Moonrise `finishWrite`).
+- **1.20.6:** the player chunk loader waits for a chunk that is being reloaded with
+  another server's data instead of crashing.
+
+### How it was tested
+
+Every version: server and master build, the patches reapply to identical trees, and an
+integration test runs two servers and one master on one world, joined through Velocity.
+The test checks block sync, the tab list, player entities in both directions and entity
+visibility, and the logs must be free of exceptions.
+
+### Known limitations
+
+- 26.4: `/pardon` uses a rewritten argument type and has not been tried in game yet.
+- 26.3 and later: pause and rate of the new world clocks (`setClockPaused`,
+  `setClockRate`) are not synced between servers.
+- 26.4: `spigot.*` system property overrides are gone (spigot.yml moved into Paper's config).
+- 26.4 was tested with a snapshot build of the test client (MCProtocolLib 26.4-SNAPSHOT).
+- The GitHub Actions workflow still targets 1.20.1 (Java 17); build locally for newer versions.
+
+### Building
+
+- 1.20.1 to 1.21.1: `./gradlew applyPatches`, then `./gradlew createMojmapPaperclipJar shadowJar`.
+- 1.21.4 and later (paperweight 2.0 layout): `./gradlew applyAllPatches`, then
+  `./gradlew :multipaper-server:createMojmapPaperclipJar :multipaper-master:shadowJar`
+  (on 26.x the task is `createPaperclipJar`, there are no mappings any more).
+
+Port notes (German): [`docs/m11b-multipaper-ports.md`](docs/m11b-multipaper-ports.md).
+
+---
+
 # MultiPaper
 
 [![Discord](https://img.shields.io/discord/937309618743427113.svg?color=738ad6&label=Join%20the%20Discord%20server&logo=discord&logoColor=ffffff)](https://discord.gg/dN3WCZkSRV)
@@ -5,7 +74,7 @@
 **MultiPaper is in public beta.** Most features work for most players most of
 the time, however things can occasionally break.
 
-1.20.1 [Purpur](https://github.com/PurpurMC/Purpur) fork that enables a server admin
+[Purpur](https://github.com/PurpurMC/Purpur) fork that enables a server admin
 to scale a single world across multiple servers. Multiple MultiPaper servers run
 the same world and use a MultiPaper-Master to coordinate with each other and
 store server data. While the MultiPaper-Master is usually run as a standalone
