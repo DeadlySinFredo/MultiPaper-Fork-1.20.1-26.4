@@ -103,6 +103,28 @@
  
      public void inactiveTick() {
      }
+@@ -677,6 +_,21 @@
+         this.id = id;
+     }
+ 
++    // MultiPaper start - take over the id the owning server uses; update the entity lookup and re-track the entity if needed
++    private void multiPaperSyncId(final int newId) {
++        if (!(this.level instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
++            this.setId(newId);
++            return;
++        }
++        final boolean tracked = this.moonrise$getTrackedEntity() != null;
++        if (tracked) serverLevel.getChunkSource().removeEntity(this);
++        if (!serverLevel.moonrise$getEntityLookup().multiPaperChangeEntityId(this, newId)) {
++            LOGGER.warn("Entity id {} for {} is already used by {}, keeping id {}", newId, this, serverLevel.moonrise$getEntityLookup().get(newId), this.getId());
++        }
++        if (tracked) serverLevel.getChunkSource().addEntity(this);
++    }
++    // MultiPaper end
++
+     public Set<String> entityTags() {
+         return this.tags;
+     }
 @@ -752,15 +_,19 @@
      }
      // Paper end
@@ -280,7 +302,7 @@
                  }
  
                  if (passengersList.isEmpty()) {
-@@ -2725,6 +_,28 @@
+@@ -2725,6 +_,20 @@
  
      public void load(final ValueInput input) {
          try {
@@ -288,21 +310,13 @@
 +            if (!(this instanceof ServerPlayer) && MultiPaperConfiguration.get().syncSettings.syncEntityIds && input.getInt("EntityId").isPresent()) {
 +                int entityId = input.getInt("EntityId").get();
 +                if (getId() != entityId) {
-+                    if (level != null && level.getEntity(getId()) != null) {
-+                        new Exception("Failed to sync entity id " + entityId + " for " + this + ". This entity id is already mapped to: " + level.getEntity(getId())).printStackTrace();
-+                    } else {
-+                        setId(entityId);
-+                    }
++                    this.multiPaperSyncId(entityId); // MultiPaper - also when the entity is already in the world
 +                }
 +            }
 +            if (!(this instanceof ServerPlayer) && input.getInt("VehicleEntityId").isPresent() && input.getLong("VehicleEntityIdExpireTime").isPresent() && input.getLong("VehicleEntityIdExpireTime").get() > System.currentTimeMillis() - MultiPaperConfiguration.get().syncSettings.persistentVehicleEntityIdsSeconds * 1000) {
 +                int entityId = input.getInt("VehicleEntityId").get();
 +                if (getId() != entityId) {
-+                    if (level != null && level.getEntity(getId()) != null) {
-+                        new Exception("Failed to persist vehicle entity id " + entityId + " for " + this + ". This entity id is already mapped to: " + level.getEntity(getId())).printStackTrace();
-+                    } else {
-+                        setId(entityId);
-+                    }
++                    this.multiPaperSyncId(entityId); // MultiPaper - also when the entity is already in the world
 +                }
 +            }
 +            // MultiPaper end
