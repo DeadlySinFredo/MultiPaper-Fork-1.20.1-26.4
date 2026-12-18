@@ -1,7 +1,7 @@
 plugins {
     java
     id("com.gradleup.shadow") version "9.0.0" apply false
-    id("io.papermc.paperweight.patcher") version "2.0.0-beta.21"
+    id("io.papermc.paperweight.patcher") version "2.0.0-beta.24"
 }
 
 val paperMavenPublicUrl = "https://repo.papermc.io/repository/maven-public/"

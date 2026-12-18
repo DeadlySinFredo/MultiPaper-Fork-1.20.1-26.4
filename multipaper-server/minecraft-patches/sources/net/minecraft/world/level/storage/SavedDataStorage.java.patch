@@ -47,7 +47,7 @@
          } catch (IOException e) {
              LOGGER.error("Could not save data to {}", path.getFileName(), e);
          }
-@@ -227,4 +_,13 @@
+@@ -233,4 +_,13 @@
          this.saveAndJoin();
          this.closed = true;
      }

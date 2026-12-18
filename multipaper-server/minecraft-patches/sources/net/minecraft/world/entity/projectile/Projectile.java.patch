@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/projectile/Projectile.java
 +++ b/net/minecraft/world/entity/projectile/Projectile.java
-@@ -35,6 +_,9 @@
+@@ -41,6 +_,9 @@
  import net.minecraft.world.phys.HitResult;
  import net.minecraft.world.phys.Vec3;
  import org.jspecify.annotations.Nullable;
@@ -10,7 +10,7 @@
  
  public abstract class Projectile extends Entity implements TraceableEntity {
      private static final boolean DEFAULT_LEFT_OWNER = false;
-@@ -45,6 +_,7 @@
+@@ -56,6 +_,7 @@
      public boolean hasBeenShot = false;
      private @Nullable Entity lastDeflectedBy;
      protected boolean hitCancelled = false; // CraftBukkit
@@ -18,7 +18,7 @@
  
      protected Projectile(final EntityType<? extends Projectile> type, final Level level) {
          super(type, level);
-@@ -84,7 +_,7 @@
+@@ -114,7 +_,7 @@
      @Override
      protected void readAdditionalSaveData(final ValueInput input) {
          this.setOwner(EntityReference.read(input, "Owner"));
@@ -26,17 +26,17 @@
 +        // if (this instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl && this.level().paperConfig().fixes.disableUnloadedChunkEnderpearlExploit && this.level().paperConfig().misc.legacyEnderPearlBehavior) { this.owner = null; } // Paper - Reset pearls when they stop being ticked; Don't store shooter name for pearls to block enderpearl travel exploit // MultiPaper - This breaks enderpearls being synced between servers
          this.leftOwner = input.getBooleanOr("LeftOwner", false);
          this.hasBeenShot = input.getBooleanOr("HasBeenShot", false);
-     }
-@@ -373,6 +_,7 @@
-     protected void onItemBreak(final Item item) {
+         this.canBreak = input.read("can_break", AdventureModePredicate.CODEC).orElse(null);
+@@ -428,6 +_,7 @@
+     protected void onItemBreak(final ItemStack item) {
      }
  
 +    public void onHit0(final HitResult hitResult) { this.onHit(hitResult); } // MultiPaper - expose onHit
      protected void onHit(final HitResult hitResult) {
          HitResult.Type type = hitResult.getType();
          if (type == HitResult.Type.ENTITY) {
-@@ -382,6 +_,17 @@
-                 projectile.deflect(ProjectileDeflection.AIM_DEFLECT, this.getOwner(), this.owner, true);
+@@ -437,6 +_,17 @@
+                 this.onRedirectProjectile(projectile);
              }
  
 +            // MultiPaper start - handle entity hits on their server

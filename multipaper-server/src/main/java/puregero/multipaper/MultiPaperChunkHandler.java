@@ -120,7 +120,7 @@ public class MultiPaperChunkHandler {
         } else if (packet instanceof ClientboundBlockEntityDataPacket update) {
             holder = MultiPaper.getChunkHolder(world, update.getPos());
         } else if (packet instanceof ClientboundLightUpdatePacket update) {
-            holder = MultiPaper.getChunkHolder(world, update.getX(), update.getZ());
+            holder = MultiPaper.getChunkHolder(world, update.x(), update.z());
         }
 
         if (holder != null && holder.hasGenerationTask()) {
@@ -220,16 +220,16 @@ public class MultiPaperChunkHandler {
 
     // From the client
     private static void handleLightUpdatePacket(ServerLevel level, ChunkAccess chunk, ClientboundLightUpdatePacket packet) {
-        int i = packet.getX();
-        int j = packet.getZ();
+        int i = packet.x();
+        int j = packet.z();
         LevelLightEngine levellightengine = level.getChunkSource().getLightEngine();
-        BitSet bitset = packet.getLightData().getSkyYMask();
-        BitSet bitset1 = packet.getLightData().getEmptySkyYMask();
-        Iterator<byte[]> iterator = packet.getLightData().getSkyUpdates().iterator();
+        BitSet bitset = packet.lightData().skyYMask();
+        BitSet bitset1 = packet.lightData().emptySkyYMask();
+        Iterator<byte[]> iterator = packet.lightData().skyUpdates().iterator();
         readSectionList(chunk, i, j, levellightengine, LightLayer.SKY, bitset, bitset1, iterator);
-        BitSet bitset2 = packet.getLightData().getBlockYMask();
-        BitSet bitset3 = packet.getLightData().getEmptyBlockYMask();
-        Iterator<byte[]> iterator1 = packet.getLightData().getBlockUpdates().iterator();
+        BitSet bitset2 = packet.lightData().blockYMask();
+        BitSet bitset3 = packet.lightData().emptyBlockYMask();
+        Iterator<byte[]> iterator1 = packet.lightData().blockUpdates().iterator();
         readSectionList(chunk, i, j, levellightengine, LightLayer.BLOCK, bitset2, bitset3, iterator1);
     }
 

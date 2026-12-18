@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
-@@ -76,12 +_,14 @@
+@@ -78,12 +_,14 @@
  import org.bukkit.plugin.Plugin;
  import org.jetbrains.annotations.NotNull;
  import org.jetbrains.annotations.Nullable;
@@ -16,7 +16,7 @@
      private boolean op;
      private GameMode mode;
  
-@@ -257,12 +_,12 @@
+@@ -267,12 +_,12 @@
  
      @Override
      public boolean hasPermission(String name) {
@@ -31,7 +31,7 @@
      }
  
      @Override
-@@ -839,6 +_,7 @@
+@@ -847,6 +_,7 @@
      @Override
      public void setSaturation(float value) {
          this.getHandle().getFoodData().setSaturation(value);
@@ -39,7 +39,7 @@
      }
  
      @Override
-@@ -849,6 +_,7 @@
+@@ -857,6 +_,7 @@
      @Override
      public void setFoodLevel(int value) {
          this.getHandle().getFoodData().setFoodLevel(value);

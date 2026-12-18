@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -47,6 +_,7 @@
+@@ -53,6 +_,7 @@
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
  
@@ -8,16 +8,16 @@
  public class ServerEntity {
      private static final Logger LOGGER = LogUtils.getLogger();
      private static final int TOLERANCE_LEVEL_ROTATION = 1;
-@@ -55,7 +_,7 @@
+@@ -61,7 +_,7 @@
      private static final int FORCED_TELEPORT_PERIOD = 400;
      private final ServerLevel level;
      private final Entity entity;
--    private final int updateInterval;
-+    public final int updateInterval; // MultiPaper
+-    private final UpdateInterval updateInterval;
++    public final UpdateInterval updateInterval; // MultiPaper - make public
      private final boolean trackDelta;
      private final ServerEntity.Synchronizer synchronizer;
-     private final VecDeltaCodec positionCodec = new VecDeltaCodec();
-@@ -64,11 +_,12 @@
+     private final InterpolationTracker interpolationTracker;
+@@ -71,11 +_,12 @@
      private byte lastSentYHeadRot;
      private Vec3 lastSentMovement;
      private int tickCount;
@@ -29,9 +29,9 @@
      private @Nullable List<SynchedEntityData.DataValue<?>> trackedDataValues;
 +    public int lastChangesSent; // MultiPaper
      private final Set<net.minecraft.server.network.ServerPlayerConnection> trackedPlayers; // Paper
- 
-     public ServerEntity(
-@@ -117,6 +_,16 @@
+     // Paper start - Rework map holder tracking
+     private final Set<ServerPlayer> mapFrameViewers = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
+@@ -131,6 +_,16 @@
              this.lastPassengers = passengers;
          }
  
@@ -46,14 +46,14 @@
 +        // MultiPaper end
 +
          if (!this.trackedPlayers.isEmpty() && this.entity instanceof ItemFrame frame /*&& this.tickCount % 10 == 0*/) { // CraftBukkit - moved tickCount below // Paper - Perf: Only tick item frames if players can see it
+             this.updateFrameMapViewers(); // Paper - Rework map holder tracking
              ItemStack itemStack = frame.getItem();
-             if (this.level.paperConfig().maps.itemFrameCursorUpdateInterval > 0 && this.tickCount % this.level.paperConfig().maps.itemFrameCursorUpdateInterval == 0 && itemStack.getItem() instanceof MapItem) { // CraftBukkit - Moved this.tickCounter % 10 logic here so item frames do not enter the other blocks // Paper - Make item frame map cursor update interval configurable
-@@ -142,11 +_,11 @@
+@@ -157,11 +_,11 @@
              this.entity.syncPosition = false;
          }
  
--        if (this.forceStateResync || this.tickCount % this.updateInterval == 0 || this.entity.needsSync || this.entity.getEntityData().isDirty()) { // Paper - fix desync when a player is added to the tracker
-+        if (this.forceStateResync || this.tickCount % this.updateInterval == 0 || this.entity.needsSync || this.entity.getEntityData().isDirty() || this.entity.sendChangesThisTick) { // Paper - fix desync when a player is added to the tracker // MultiPaper
+-        if (this.forceStateResync || this.entity.needsSync || this.updateInterval.test(this.tickCount) || this.entity.getEntityData().isDirty()) { // Paper - fix desync when a player is added to the tracker
++        if (this.forceStateResync || this.entity.needsSync || this.updateInterval.test(this.tickCount) || this.entity.getEntityData().isDirty() || this.entity.sendChangesThisTick) { // Paper - fix desync when a player is added to the tracker // MultiPaper
              byte yRotn = Mth.packDegrees(this.entity.getYRot());
              byte xRotn = Mth.packDegrees(this.entity.getXRot());
              boolean shouldSendRotation = Math.abs(yRotn - this.lastSentYRot) >= 1 || Math.abs(xRotn - this.lastSentXRot) >= 1;
@@ -62,18 +62,18 @@
                  if (shouldSendRotation) {
                      this.synchronizer.sendToTrackingPlayers(new ClientboundMoveEntityPacket.Rot(this.entity.getId(), yRotn, xRotn, this.entity.onGround()));
                      this.lastSentYRot = yRotn;
-@@ -178,7 +_,7 @@
-                 boolean deltaTooBig = xa < -32768L || xa > 32767L || ya < -32768L || ya > 32767L || za < -32768L || za > 32767L;
-                 if (this.forceStateResync || this.entity.getRequiresPrecisePosition() // Paper - fix desync when a player is added to the tracker
-                     || deltaTooBig
--                    || this.teleportDelay > 400
-+                    || !((this.entity instanceof ServerPlayer && this.teleportDelay <= 60) || this.teleportDelay <= 400) // MultiPaper - increase teleport sync frequency
-                     || this.wasRiding
-                     || this.wasOnGround != this.entity.onGround()) {
-                     this.wasOnGround = this.entity.onGround();
-@@ -307,13 +_,16 @@
- 
-     public void removePairing(final ServerPlayer player) {
+@@ -271,7 +_,7 @@
+     private @Nullable MovementPacket<ClientGamePacketListener> createMovePacket(
+         final PositionPath position, final byte yRotn, final byte xRotn, final boolean shouldSendPosition, final boolean shouldSendRotation
+     ) {
+-        if (this.forceStateResync || this.entity.getRequiresPrecisePosition() || this.teleportDelay > 400 || this.wasRiding || this.wasOnGround != this.entity.onGround()) { // Paper - fix desync when a player is added to the tracker
++        if (this.forceStateResync || this.entity.getRequiresPrecisePosition() || !((this.entity instanceof ServerPlayer && this.teleportDelay <= 60) || this.teleportDelay <= 400) || this.wasRiding || this.wasOnGround != this.entity.onGround()) { // Paper - fix desync when a player is added to the tracker // MultiPaper - increase teleport sync frequency
+             this.wasOnGround = this.entity.onGround();
+             this.teleportDelay = 0;
+             return ClientboundEntityPositionSyncPacket.of(this.entity, position);
+@@ -351,13 +_,16 @@
+         }
+         // Paper end - Rework map holder tracking
          this.entity.stopSeenByPlayer(player);
 +        if (MultiPaper.isRealPlayer(player)) // MultiPaper - Don't send to external players
          player.connection.send(new ClientboundRemoveEntitiesPacket(this.entity.getId()));
@@ -86,5 +86,5 @@
          player.connection.send(new ClientboundBundlePacket(packets));
 +        } // MultiPaper - Don't send to external players
          this.entity.startSeenByPlayer(player);
-     }
- 
+         // Paper start - Rework map holder tracking - send the framed map right away instead of at the next frame update
+         if (this.entity instanceof ItemFrame) {

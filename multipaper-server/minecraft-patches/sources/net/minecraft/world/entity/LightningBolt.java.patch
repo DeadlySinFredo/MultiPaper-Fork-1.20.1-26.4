@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/LightningBolt.java
 +++ b/net/minecraft/world/entity/LightningBolt.java
-@@ -265,10 +_,31 @@
+@@ -267,10 +_,31 @@
  
      @Override
      protected void readAdditionalSaveData(final ValueInput input) {

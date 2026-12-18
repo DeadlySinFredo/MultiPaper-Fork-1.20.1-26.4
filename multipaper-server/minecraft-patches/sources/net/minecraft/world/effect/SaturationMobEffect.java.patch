@@ -1,8 +1,8 @@
 --- a/net/minecraft/world/effect/SaturationMobEffect.java
 +++ b/net/minecraft/world/effect/SaturationMobEffect.java
-@@ -18,6 +_,7 @@
+@@ -17,6 +_,7 @@
+             org.bukkit.event.entity.FoodLevelChangeEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.callFoodLevelChangeEvent(player, amplification + 1 + oldFoodLevel);
              if (!event.isCancelled()) {
-                 if (player.level().purpurConfig.playerBurpWhenFull && event.getFoodLevel() == 20 && oldFoodLevel < 20) player.burpDelay = player.level().purpurConfig.playerBurpDelay; // Purpur - Burp delay
                  player.getFoodData().eat(event.getFoodLevel() - oldFoodLevel, mob.level().purpurConfig.humanSaturationRegenAmount); // Purpur - Config MobEffect by world
 +                if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(serverPlayer, new puregero.multipaper.externalserverprotocol.PlayerFoodUpdatePacket(serverPlayer)); // MultiPaper
              }

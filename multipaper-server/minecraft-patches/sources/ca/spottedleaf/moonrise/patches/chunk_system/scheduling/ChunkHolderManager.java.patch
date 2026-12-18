@@ -1,6 +1,6 @@
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
-@@ -1104,6 +_,11 @@
+@@ -1144,6 +_,11 @@
              loadTask.schedule();
  
              // Note: no need to busy wait on the chunk queue, poi load will complete off-main
@@ -12,7 +12,7 @@
  
              boolean interrupted = false;
              while (!isCompleted.get()) {
-@@ -1141,7 +_,7 @@
+@@ -1181,7 +_,7 @@
          }
      }
  
@@ -20,9 +20,9 @@
 +    public void removeChunkHolder(final NewChunkHolder holder) { // MultiPaper - make public (unsafe method, do not use!!!)
          holder.onUnload();
          this.autoSaveQueue.remove(holder);
-         PlatformHooks.get().onChunkHolderDelete(this.world, holder.vanillaChunkHolder);
-@@ -1400,6 +_,115 @@
-             this.processTicketOp(operation);
+         ((ChunkSystemServerChunkCache)this.world.getChunkSource()).moonrise$chunkHolderUnload(holder);
+@@ -1466,6 +_,115 @@
+             }
          }
      }
 +

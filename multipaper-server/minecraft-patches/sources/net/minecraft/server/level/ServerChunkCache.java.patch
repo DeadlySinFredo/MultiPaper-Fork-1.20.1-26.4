@@ -16,7 +16,7 @@
  
  public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moonrise.patches.chunk_system.world.ChunkSystemServerChunkCache { // Paper - rewrite chunk system
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -171,6 +_,7 @@
+@@ -175,6 +_,7 @@
  
          java.util.Objects.checkFromToIndex(0, size, raw.length);
          for (int i = 0; i < size; ++i) {
@@ -24,7 +24,7 @@
              world.tickChunk(raw[i], randomTickSpeed);
  
              // call mid-tick tasks for chunk system
-@@ -529,6 +_,18 @@
+@@ -541,6 +_,18 @@
          }
  
          this.chunkHoldersToBroadcast.clear();
@@ -43,7 +43,7 @@
          profiler.pop();
      }
  
-@@ -620,6 +_,20 @@
+@@ -630,6 +_,20 @@
              }
          }
      }

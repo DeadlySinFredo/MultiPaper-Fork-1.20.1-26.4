@@ -29,10 +29,10 @@
 -    overrideConfigFile.set(layout.projectDirectory.file("../paper-api/.checkstyle/checkstyle.xml"))
 -}
 -
- val annotationsVersion = "26.0.2"
+ val annotationsVersion = "26.1.0"
  val adventureVersion = "5.2.0"
  val bungeeCordChatVersion = "1.21-R0.2-deprecated+build.21"
-@@ -108,8 +_,6 @@
+@@ -106,8 +_,6 @@
      mockitoAgent("org.mockito:mockito-core:5.22.0") { isTransitive = false } // configure mockito agent that is needed in newer java versions
      testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.0.3")
  
@@ -41,7 +41,7 @@
  }
  
  val generatedDir: java.nio.file.Path = rootProject.layout.projectDirectory.dir("paper-api/src/generated/java").asFile.toPath() // Purpur
-@@ -123,14 +_,17 @@
+@@ -121,14 +_,17 @@
          java {
              srcDir(generatedDir)
              srcDir(file("../paper-api/src/main/java"))
@@ -59,7 +59,7 @@
          }
          resources {
              srcDir(file("../paper-api/src/test/resources"))
-@@ -232,7 +_,7 @@
+@@ -225,7 +_,7 @@
          "https://logging.apache.org/log4j/2.x/javadoc/log4j-api/",
          "https://www.javadocs.dev/org.apache.maven.resolver/maven-resolver-api/1.7.3",
      )

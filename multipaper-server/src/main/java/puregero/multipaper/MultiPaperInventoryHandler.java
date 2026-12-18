@@ -128,7 +128,7 @@ public class MultiPaperInventoryHandler {
         } else if (packet instanceof ClientboundPlayerPositionPacket playerPositionPacket) {
             // An external server is teleporting the player
             player.connection.teleport(playerPositionPacket.change(), playerPositionPacket.relatives());
-            server.getConnection().send(new PlayerActionPacket(player, new ServerboundAcceptTeleportationPacket(playerPositionPacket.id())));
+            server.getConnection().send(new PlayerActionPacket(player, new ServerboundAcceptTeleportationPacket(playerPositionPacket.id(), player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot())));
             return true;
         }
 
@@ -139,8 +139,8 @@ public class MultiPaperInventoryHandler {
      * Returns true if the even should be cancelled
      */
     public static boolean handleInteractEvent(ServerPlayer player, ServerboundUseItemOnPacket packet) {
-        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) player.level(), packet.getHitResult().getBlockPos());
-        ItemStack item = player.getItemInHand(packet.getHand());
+        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) player.level(), packet.hitResult().getBlockPos());
+        ItemStack item = player.getItemInHand(packet.hand());
         if (MultiPaper.isChunkExternal(newChunkHolder) && !(item.getItem() instanceof BucketItem)) {
             newChunkHolder.externalOwner.getConnection().send(new PlayerActionPacket(player, packet));
             return true;
@@ -154,7 +154,7 @@ public class MultiPaperInventoryHandler {
      */
     public static boolean handleUseItemEvent(ServerPlayer player, ServerboundUseItemPacket packet) {
         NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) player.level(), player.blockPosition());
-        ItemStack item = player.getItemInHand(packet.getHand());
+        ItemStack item = player.getItemInHand(packet.hand());
         if (MultiPaper.isChunkExternal(newChunkHolder) && item.getItem() instanceof EnderEyeItem) {
             newChunkHolder.externalOwner.getConnection().send(new PlayerActionPacket(player, packet));
             return true;
@@ -244,7 +244,7 @@ public class MultiPaperInventoryHandler {
 
     private static void addItem(ItemStack itemStack, ServerPlayer player) {
         if (player.isDeadOrDying() || !player.getInventory().add(itemStack)) {
-            player.drop(itemStack, false);
+            player.drop(itemStack, false, net.minecraft.util.Prediction.SERVER_ONLY); // MultiPaper - 26.3 needs a prediction, the client did not predict this drop
         }
     }
 
@@ -440,7 +440,7 @@ public class MultiPaperInventoryHandler {
 
         if (accepts != null) {
             accepts.removeIf(accept -> {
-               if (accept.id == packet.getId()) {
+               if (accept.id == packet.id()) {
                    accept.externalServer.getConnection().send(new PlayerActionPacket(player, packet));
                    return true;
                } else {

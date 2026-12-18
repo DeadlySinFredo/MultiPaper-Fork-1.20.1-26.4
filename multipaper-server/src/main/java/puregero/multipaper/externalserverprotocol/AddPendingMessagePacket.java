@@ -93,34 +93,34 @@ public class AddPendingMessagePacket extends ExternalServerPacket {
     }
 
     public AddPendingMessagePacket(FriendlyByteBuf in) {
-        this.uuids = in.readList(buf -> buf.readUUID());
+        this.uuids = net.minecraft.core.UUIDUtil.STREAM_CODEC.apply(net.minecraft.network.codec.ByteBufCodecs.<io.netty.buffer.ByteBuf, UUID, Collection<UUID>>collection(java.util.ArrayList::new)).decode(in); // MultiPaper - 26.3 removed readList
 
         this.index = in.readInt();
         this.sender = in.readUUID();
         this.sessionId = in.readNullable(buf -> buf.readUUID());
-        this.messageSignature = in.readNullable(MessageSignature::read);
+        this.messageSignature = in.readNullable(MessageSignature.STREAM_CODEC);
         this.content = in.readUtf();
-        this.timeStamp = in.readInstant();
+        this.timeStamp = net.minecraft.network.codec.ByteBufCodecs.INSTANT.decode(in); // MultiPaper - 26.3 removed readInstant
         this.salt = in.readLong();
-        this.lastSeen = in.readList(MessageSignature::read);
+        this.lastSeen = MessageSignature.STREAM_CODEC.apply(net.minecraft.network.codec.ByteBufCodecs.list()).decode(in);
         this.unsignedContent = in.readNullable(buf -> net.minecraft.network.chat.ComponentSerialization.CODEC.parse(net.minecraft.server.MinecraftServer.getServer().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), com.google.gson.JsonParser.parseString(buf.readUtf())).getOrThrow(com.google.gson.JsonParseException::new));
-        this.filterMask = FilterMask.read(in);
+        this.filterMask = FilterMask.STREAM_CODEC.decode(in);
     }
 
     @Override
     public void write(FriendlyByteBuf out) {
-        out.writeCollection(this.uuids, (buf, uuid) -> buf.writeUUID(uuid));
+        net.minecraft.core.UUIDUtil.STREAM_CODEC.apply(net.minecraft.network.codec.ByteBufCodecs.<io.netty.buffer.ByteBuf, UUID, Collection<UUID>>collection(java.util.ArrayList::new)).encode(out, this.uuids); // MultiPaper - 26.3 removed writeCollection
 
         out.writeInt(this.index);
         out.writeUUID(this.sender);
         out.writeNullable(this.sessionId, (buf, uuid) -> buf.writeUUID(uuid));
-        out.writeNullable(this.messageSignature, MessageSignature::write);
+        out.writeNullable(this.messageSignature, MessageSignature.STREAM_CODEC);
         out.writeUtf(this.content);
-        out.writeInstant(this.timeStamp);
+        net.minecraft.network.codec.ByteBufCodecs.INSTANT.encode(out, this.timeStamp); // MultiPaper - 26.3 removed writeInstant
         out.writeLong(this.salt);
-        out.writeCollection(this.lastSeen, MessageSignature::write);
+        MessageSignature.STREAM_CODEC.apply(net.minecraft.network.codec.ByteBufCodecs.list()).encode(out, this.lastSeen);
         out.writeNullable(this.unsignedContent, (buf, component) -> buf.writeUtf(net.minecraft.network.chat.ComponentSerialization.CODEC.encodeStart(net.minecraft.server.MinecraftServer.getServer().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), component).getOrThrow(com.google.gson.JsonParseException::new).toString()));
-        FilterMask.write(out, this.filterMask);
+        FilterMask.STREAM_CODEC.encode(out, this.filterMask);
     }
 
     @Override

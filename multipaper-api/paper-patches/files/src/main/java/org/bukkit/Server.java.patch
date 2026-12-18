@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/Server.java
 +++ b/src/main/java/org/bukkit/Server.java
-@@ -67,6 +_,7 @@
+@@ -69,6 +_,7 @@
  import org.jetbrains.annotations.Contract;
  import org.jetbrains.annotations.NotNull;
  import org.jetbrains.annotations.Nullable;
@@ -8,7 +8,7 @@
  
  /**
   * Represents a server implementation.
-@@ -135,8 +_,11 @@
+@@ -137,8 +_,11 @@
      String getMinecraftVersion();
      // Paper end
  
@@ -21,7 +21,7 @@
       * Collections#unmodifiableCollection(Collection) view} is a reused
       * object, making some operations like {@link Collection#size()}
       * zero-allocation.
-@@ -166,6 +_,69 @@
+@@ -168,6 +_,69 @@
      public Collection<? extends Player> getOnlinePlayers();
  
      /**
@@ -91,7 +91,7 @@
       * Get the maximum amount of players which can login to this server.
       *
       * @return the amount of players this server allows
-@@ -715,6 +_,33 @@
+@@ -717,6 +_,33 @@
       */
      @NotNull
      public ServicesManager getServicesManager();

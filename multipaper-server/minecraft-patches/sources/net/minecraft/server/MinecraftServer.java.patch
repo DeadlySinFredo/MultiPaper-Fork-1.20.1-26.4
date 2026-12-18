@@ -8,7 +8,7 @@
  import it.unimi.dsi.fastutil.objects.ObjectArrayList;
  import it.unimi.dsi.fastutil.objects.ObjectArraySet;
  import java.io.File;
-@@ -189,6 +_,12 @@
+@@ -187,6 +_,12 @@
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
  
@@ -21,7 +21,7 @@
  public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements CommandSource, ServerInfo, ChunkIOErrorReporter, ca.spottedleaf.moonrise.patches.chunk_system.server.ChunkSystemMinecraftServer { // Paper - rewrite chunk system
      private static MinecraftServer SERVER; // Paper
      public static final Logger LOGGER = LogUtils.getLogger();
-@@ -535,6 +_,7 @@
+@@ -532,6 +_,7 @@
      ) {
          super("Server", propagatesCrashes);
          SERVER = this; // Paper - better singleton
@@ -29,7 +29,7 @@
          this.registries = worldStem.registries();
          if (false && !this.registries.compositeAccess().lookupOrThrow(Registries.LEVEL_STEM).containsKey(LevelStem.OVERWORLD)) { // CraftBukkit - initialised later
              throw new IllegalStateException("Missing Overworld dimension data");
-@@ -1024,7 +_,43 @@
+@@ -1009,7 +_,43 @@
              this.cancelRecordingMetrics();
          }
  
@@ -74,7 +74,7 @@
          Commands.COMMAND_SENDING_POOL.shutdownNow(); // Paper - Perf: Async command map building; Shutdown and don't bother finishing
          // Purpur start - UPnP Port Forwarding
          if (upnp) {
-@@ -1042,7 +_,20 @@
+@@ -1027,7 +_,20 @@
              this.server.waitForAsyncTasksShutdown(); // Paper - Wait for Async Tasks during shutdown
          }
          // CraftBukkit end
@@ -96,7 +96,7 @@
          this.isSaving = true;
          if (this.playerList != null) {
              LOGGER.info("Saving players");
-@@ -1107,6 +_,10 @@
+@@ -1092,6 +_,10 @@
          }
          // Paper end - rewrite chunk system
          // Paper start - Improved watchdog support - move final shutdown items here
@@ -107,7 +107,7 @@
          Util.shutdownExecutors();
          this.onServerExit();
          // Paper end - Improved watchdog support - move final shutdown items here
-@@ -1659,6 +_,8 @@
+@@ -1636,6 +_,8 @@
              this.status = this.buildServerStatus();
          }
  
@@ -116,7 +116,7 @@
          this.ticksUntilAutosave--;
          // Paper start - Incremental chunk and player saving
          int playerSaveInterval = io.papermc.paper.configuration.GlobalConfiguration.get().playerAutoSave.rate;
-@@ -1701,6 +_,7 @@
+@@ -1678,6 +_,7 @@
          this.aggregatedTickTimesNanos += tickTime;
          this.tickTimesNanos[tickIndex] = tickTime;
          this.smoothedTickTimeMillis = this.smoothedTickTimeMillis * 0.8F + (float)tickTime / (float)TimeUtil.NANOSECONDS_PER_MILLISECOND * 0.19999999F;
@@ -124,7 +124,7 @@
          this.logTickMethodTime(nano);
          profiler.pop();
      }
-@@ -1847,6 +_,9 @@
+@@ -1824,6 +_,9 @@
          this.updateEffectiveRespawnData();
  
          this.isIteratingOverLevels = true; // Paper - Throw exception on world create while being ticked
@@ -134,7 +134,7 @@
          for (ServerLevel level : this.getAllLevels()) {
              level.hasPhysicsEvent = org.bukkit.event.block.BlockPhysicsEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - BlockPhysicsEvent
              level.hasEntityMoveEvent = io.papermc.paper.event.entity.EntityMoveEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - Add EntityMoveEvent
-@@ -1870,6 +_,8 @@
+@@ -1847,6 +_,8 @@
          }
          this.isIteratingOverLevels = false; // Paper - Throw exception on world create while being ticked
  
@@ -143,11 +143,11 @@
          profiler.popPush("connection");
          this.tickConnection();
          profiler.popPush("players");
-@@ -1916,7 +_,13 @@
+@@ -1893,7 +_,13 @@
          profiler.push("timeSync");
          // Paper start - per-world time
          for (ServerLevel level : this.getAllLevels()) {
--            this.playerList.broadcastAll(new ClientboundSetTimePacket(level.getGameTime(), Map.of()), level);
+-            this.playerList.broadcastAll(new ClientboundSetTimePacket(level.getGameTime(), Map.of()), level.dimension());
 +            // MultiPaper start - Don't send the time to external players
 +            ClientboundSetTimePacket packet = new ClientboundSetTimePacket(level.getGameTime(), Map.of());
 +            for (ServerPlayer player : level.players()) {
@@ -158,7 +158,7 @@
          }
          // Paper end - per-world time
          profiler.pop();
-@@ -2072,6 +_,7 @@
+@@ -2054,6 +_,7 @@
              level.setSpawnSettings(level.isSpawningMonsters());
              level.players().forEach(this::sendDifficultyUpdate);
              // Paper end - per level difficulty
