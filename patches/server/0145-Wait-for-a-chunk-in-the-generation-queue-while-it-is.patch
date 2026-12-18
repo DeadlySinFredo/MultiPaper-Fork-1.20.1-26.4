@@ -1,0 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 17:37:07 +0100
+Subject: [PATCH] Wait for a chunk in the generation queue while it is reloaded
+ with the data of another server
+
+
+diff --git a/src/main/java/io/papermc/paper/chunk/system/RegionizedPlayerChunkLoader.java b/src/main/java/io/papermc/paper/chunk/system/RegionizedPlayerChunkLoader.java
+index a8f62b3282fd5994bf5e81b716af81943c537c32..dabb7f191205c45e22ec4b5813a6ba2f4744120d 100644
+--- a/src/main/java/io/papermc/paper/chunk/system/RegionizedPlayerChunkLoader.java
++++ b/src/main/java/io/papermc/paper/chunk/system/RegionizedPlayerChunkLoader.java
+@@ -734,6 +734,7 @@ public class RegionizedPlayerChunkLoader {
+                 final int chunkX = CoordinateUtils.getChunkX(chunkKey);
+                 final int chunkZ = CoordinateUtils.getChunkZ(chunkKey);
+                 final ChunkAccess chunk = this.world.chunkSource.getChunkAtImmediately(chunkX, chunkZ);
++                if (chunk == null) break; // MultiPaper - the chunk is being reloaded with the data of another server, try again next tick
+                 if (chunk.getStatus() != ChunkStatus.FULL) {
+                     // only rate limit actual generations
+                     if ((ratedGensThisTick + 1) > maxGensThisTick) {

@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 17:32:40 +0100
+Subject: [PATCH] Entity id sync moves the lookup entry
+
+
+diff --git a/src/main/java/io/papermc/paper/chunk/system/entity/EntityLookup.java b/src/main/java/io/papermc/paper/chunk/system/entity/EntityLookup.java
+index bbf2fc3d3ac046d2482eaec4cfff01489d1e2ac9..82c65fc818ba25c63dc8a38732dbc8d284f986f9 100644
+--- a/src/main/java/io/papermc/paper/chunk/system/entity/EntityLookup.java
++++ b/src/main/java/io/papermc/paper/chunk/system/entity/EntityLookup.java
+@@ -109,6 +109,28 @@ public final class EntityLookup implements LevelEntityGetter<Entity> {
+     }
+     // MultiPaper end
+ 
++    // MultiPaper start - move an entity to the id the owning server uses
++    public boolean multiPaperChangeEntityId(final Entity entity, final int newId) {
++        final long stamp = this.entityByLock.writeLock();
++        try {
++            if (this.entityById.get(entity.getId()) != entity) {
++                entity.setId(newId); // not in this lookup
++                return true;
++            }
++            final Entity existing = this.entityById.get(newId);
++            if (existing != null && existing != entity) {
++                return false;
++            }
++            this.entityById.remove(entity.getId(), entity);
++            entity.setId(newId);
++            this.entityById.put(newId, entity);
++            return true;
++        } finally {
++            this.entityByLock.unlockWrite(stamp);
++        }
++    }
++    // MultiPaper end
++
+     @Nullable
+     @Override
+     public Entity get(final int id) {
+diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
+index a6e7b1443425dbef2f81531680800d2b199f6427..674a737f215690aa09467dcffed5425949130091 100644
+--- a/src/main/java/net/minecraft/world/entity/Entity.java
++++ b/src/main/java/net/minecraft/world/entity/Entity.java
+@@ -708,6 +708,21 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+         this.id = id;
+     }
+ 
++    // MultiPaper start - take over the id the owning server uses, also when this entity is already in the world
++    private void multiPaperSyncId(final int newId) {
++        if (!(this.level instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
++            this.setId(newId);
++            return;
++        }
++        final boolean tracked = this.tracker != null;
++        if (tracked) serverLevel.getChunkSource().removeEntity(this);
++        if (!serverLevel.getEntityLookup().multiPaperChangeEntityId(this, newId)) {
++            LOGGER.warn("Entity id {} for {} is already used by {}, keeping id {}", newId, this, serverLevel.getEntity(newId), this.getId());
++        }
++        if (tracked) serverLevel.getChunkSource().addEntity(this);
++    }
++    // MultiPaper end
++
+     public Set<String> getTags() {
+         return this.tags;
+     }
+@@ -2717,21 +2732,13 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+             if (!(this instanceof ServerPlayer) && nbt.contains("EntityId") && MultiPaperConfiguration.get().syncSettings.syncEntityIds) {
+                 int entityId = nbt.getInt("EntityId");
+                 if (getId() != entityId) {
+-                    if (level != null && level.getEntity(getId()) != null) {
+-                        new Exception("Failed to sync entity id " + entityId + " for " + this + ". This entity id is already mapped to: " + level.getEntity(getId())).printStackTrace();
+-                    } else {
+-                        setId(entityId);
+-                    }
++                    this.multiPaperSyncId(entityId); // MultiPaper - also when the entity is already in the world
+                 }
+             }
+             if (!(this instanceof ServerPlayer) && nbt.contains("VehicleEntityId") && nbt.contains("VehicleEntityIdExpireTime") && nbt.getLong("VehicleEntityIdExpireTime") > System.currentTimeMillis() - MultiPaperConfiguration.get().syncSettings.persistentVehicleEntityIdsSeconds * 1000) {
+                 int entityId = nbt.getInt("VehicleEntityId");
+                 if (getId() != entityId) {
+-                    if (level != null && level.getEntity(getId()) != null) {
+-                        new Exception("Failed to persist vehicle entity id " + entityId + " for " + this + ". This entity id is already mapped to: " + level.getEntity(getId())).printStackTrace();
+-                    } else {
+-                        setId(entityId);
+-                    }
++                    this.multiPaperSyncId(entityId); // MultiPaper - also when the entity is already in the world
+                 }
+             }
+             // MultiPaper end
