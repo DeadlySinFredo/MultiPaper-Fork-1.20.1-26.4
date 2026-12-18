@@ -74,7 +74,9 @@ visibility, and the logs must be free of exceptions.
   the other servers keep their own clock state.
 - 26.4: `spigot.*` system property overrides are gone (spigot.yml moved into Paper's config).
 - 26.4 was tested with a snapshot build of the test client (MCProtocolLib 26.4-SNAPSHOT).
-- The integration test runs locally in Docker; GitHub Actions builds the jars but does not run it yet.
+- GitHub Actions only builds the jars. The integration test (two servers, one master, Velocity)
+  runs only locally in Docker test containers and test VMs, by decision: it needs the Minecraft EULA
+  accepted, which is not done on GitHub runners.
 
 ### Building
 
@@ -84,7 +86,8 @@ visibility, and the logs must be free of exceptions.
   (on 26.x the task is `createPaperclipJar`, there are no mappings any more).
 
 GitHub Actions builds every branch with its own Java version (17 for 1.20.1, 21 for
-1.20.6 to 1.21.11, 25 for 26.x) and uploads the server and master jars as artifacts.
+1.20.6 to 1.21.11, 25 for 26.x) and uploads the server and master jars as artifacts. It does not run the integration test;
+that runs locally (see `tools/m11b-test`).
 
 Port notes (German): [`docs/m11b-multipaper-ports.md`](docs/m11b-multipaper-ports.md).
 
