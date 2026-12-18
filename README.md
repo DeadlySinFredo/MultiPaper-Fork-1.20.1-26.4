@@ -40,6 +40,25 @@ the one from the same release as your servers.
 - **1.20.6:** the player chunk loader waits for a chunk that is being reloaded with
   another server's data instead of crashing.
 
+### Sync features per version
+
+The same integration test runs on every version (two servers, one master, one world,
+players join through Velocity). What it checks, and what it does not:
+
+| Feature | 1.20.1 | 1.20.6 | 1.21.1 | 1.21.4 | 1.21.11 | 26.1.2 | 26.2 | 26.3 | 26.4 |
+|---|---|---|---|---|---|---|---|---|---|
+| Block changes sync between servers | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Tab list shows players of both servers | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Players see each other across servers | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Entities visible across servers, no id conflicts | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Logs free of exceptions during the test | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| World clock pause and rate (`setClockPaused`, `setClockRate`) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | **not synced** | **not synced** |
+| Points of interest (`poi`) stored on the master | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked |
+| Redstone, mob AI, inventories across a server switch | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked |
+
+"tested" means the automated integration test passed for the released jar. It is not a
+guarantee for every gameplay mechanic; report problems as issues with the version number.
+
 ### How it was tested
 
 Every version: server and master build, the patches reapply to identical trees, and an
@@ -50,11 +69,12 @@ visibility, and the logs must be free of exceptions.
 ### Known limitations
 
 - 26.4: `/pardon` uses a rewritten argument type and has not been tried in game yet.
-- 26.3 and later: pause and rate of the new world clocks (`setClockPaused`,
-  `setClockRate`) are not synced between servers.
+- 26.3 and later: the new world clocks are not fully synced. Pausing a clock or changing
+  its rate (`setClockPaused`, `setClockRate`) only affects the server where it happens;
+  the other servers keep their own clock state.
 - 26.4: `spigot.*` system property overrides are gone (spigot.yml moved into Paper's config).
 - 26.4 was tested with a snapshot build of the test client (MCProtocolLib 26.4-SNAPSHOT).
-- The GitHub Actions workflow still targets 1.20.1 (Java 17); build locally for newer versions.
+- The integration test runs locally in Docker; GitHub Actions builds the jars but does not run it yet.
 
 ### Building
 
@@ -62,6 +82,9 @@ visibility, and the logs must be free of exceptions.
 - 1.21.4 and later (paperweight 2.0 layout): `./gradlew applyAllPatches`, then
   `./gradlew :multipaper-server:createMojmapPaperclipJar :multipaper-master:shadowJar`
   (on 26.x the task is `createPaperclipJar`, there are no mappings any more).
+
+GitHub Actions builds every branch with its own Java version (17 for 1.20.1, 21 for
+1.20.6 to 1.21.11, 25 for 26.x) and uploads the server and master jars as artifacts.
 
 Port notes (German): [`docs/m11b-multipaper-ports.md`](docs/m11b-multipaper-ports.md).
 
