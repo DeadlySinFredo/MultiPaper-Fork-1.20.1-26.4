@@ -244,7 +244,20 @@ Auf Wunsch des Eigentümers („alle Versionen ab 1.20.1 ohne Fehler nutzbar“)
 | 26.1.2 | `feat/m11b-2612-fixes` | `9de1e53` | `test/2612fix` grün |
 | 26.2 | `feat/m11b-multipaper-ports` | `314edda` | `test/262d` grün |
 
-Jeweils: Patches identisch neu angewendet, Logs ohne „Failed to sync entity id“. 1.21.1 und 1.20.1 haben dieselbe ID-Race-Stelle noch (Patch `Sync-entity-ids`); offen.
+Jeweils: Patches identisch neu angewendet, Logs ohne „Failed to sync entity id“.
+
+Nachtrag für die älteren Linien (gleicher Fix; bei 1.20.x über Papers altes Chunk-System mit `StampedLock`, Werkzeug `tools/fix-entityid-120.py`):
+
+| Linie | Zweig | Commit | Test |
+|---|---|---|---|
+| 1.20.1 | `feat/m11b-1201-idfix` (ab `main`) | `2d44dbd` | `test/1201fix4` grün |
+| 1.20.6 | `feat/m11b-1206-idfix` | `1a89289` | `test/1206fix2` und `test/1206fix3` grün |
+| 1.21.1 | `feat/m11b-1211-idfix` | `ace7c72` | `test/1211fix` grün |
+
+- 1.20.6 brauchte zusätzlich eine Absicherung im Chunk-Loader: Ein Chunk in der Generierungs-Warteschlange kann gerade mit den Daten eines anderen Servers neu geladen werden (s2 stürzte beim Join mit einer NPE ab). Die Warteschlange wartet jetzt einen Tick; 1.21.1 hatte das schon.
+- 1.20.1 baut hier mit Gradle 8.8 und Java 21 statt 8.3 und 17 (kein JDK 17 auf dem Rechner). Das ist nur eine lokale Einstellung im Worktree und nicht committet; der Commit enthält nur den Patch.
+- Test-Client für 1.20.1: MCProtocolLib 1.20-2 (alte Paketnamen, Spieler kommen über `ClientboundAddPlayerPacket`). Die angepasste Kopie liegt im Arbeitsordner (`mc-client-120`).
+- Testumgebung: `tools/m11b-test/start.sh` hängt den Zertifikatsspeicher des Hosts schreibgeschützt ein. Temurin verweist auf `/etc/ssl/certs/java/cacerts`, das in debian:12 fehlt; 1.20.1 meldete sonst beim Start eine Exception der Mojang-Anmeldung.
 
 ## 26.3: Ergebnis
 
