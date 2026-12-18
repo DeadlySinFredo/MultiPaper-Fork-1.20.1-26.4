@@ -8,7 +8,7 @@
  import java.util.ArrayList;
  import java.util.Arrays;
  import java.util.Iterator;
-@@ -97,6 +_,17 @@
+@@ -97,6 +_,33 @@
          return visibility.isAccessible() ? entity : null;
      }
  
@@ -20,6 +20,22 @@
 +
 +    public boolean isChunkLoaded(net.minecraft.world.level.ChunkPos chunkPos) {
 +        return getChunk(chunkPos.x, chunkPos.z) != null;
++    }
++    // MultiPaper end
++
++    // MultiPaper start - move an entity to the id the owning server uses
++    public boolean multiPaperChangeEntityId(final Entity entity, final int newId) {
++        if (this.entityById.get((long)entity.getId()) != entity) {
++            entity.setId(newId);
++            return true;
++        }
++        final Entity existing = this.entityById.putIfAbsent((long)newId, entity);
++        if (existing != null && existing != entity) {
++            return false;
++        }
++        this.entityById.remove((long)entity.getId(), entity);
++        entity.setId(newId);
++        return true;
 +    }
 +    // MultiPaper end
 +
