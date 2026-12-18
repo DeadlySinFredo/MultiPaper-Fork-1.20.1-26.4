@@ -55,11 +55,11 @@ Für die Tests wird kein Image geladen: `debian:12` liegt vor, das JDK des Hosts
 | 1.20.6 | ja (143 Server, 9 API) | ja | ja | ja | ja |
 | 1.21.1 | ja (149 Server, 8 API) | ja | ja | ja | ja |
 | 1.21.4 | ja (116 Minecraft, 23 Paper-Server, 15 Paper-API; 127 neue Server-Dateien, 4 API) | ja | ja | ja | ja |
-| 1.21.11 | ja (111 Minecraft, 22 Paper-Server, 15 Paper-API) | ja | ja | ja | ja (Sync und Spieler; Log: Entity-ID-Race-Warnung offen) |
-| 26.1.2 | ja (111 Minecraft, 22 Paper-Server, 15 Paper-API) | ja | ja | ja | ja (Sync und Spieler; Log: Entity-ID-Race-Warnung offen) |
-| 26.2 | ja (Patches neu aus 26.1.2) | ja | ja | ja | ja (Sync und Spieler, Log ohne Exceptions) |
-| 26.3 | offen | offen | offen | offen | offen |
-| 26.4 | offen | offen | offen | offen | offen |
+| 1.21.11 | ja (111 Minecraft, 22 Paper-Server, 15 Paper-API) | ja | ja | ja | ja (Sync und Spieler; ID-Race behoben auf Zweig `feat/m11b-12111-trackerguard`) |
+| 26.1.2 | ja (111 Minecraft, 22 Paper-Server, 15 Paper-API) | ja | ja | ja | ja (Sync und Spieler; ID-Race behoben auf Zweig `feat/m11b-2612-fixes`) |
+| 26.2 | ja (Patches neu aus 26.1.2) | ja | ja | ja | ja (Sync und Spieler, Log ohne Exceptions, ID-Race behoben) |
+| 26.3 | ja (Patches neu aus 26.2) | ja | ja | ja | ja (Sync und Spieler, Log ohne Exceptions) |
+| 26.4 | ja (Patches neu aus 26.3) | ja | ja | ja | ja (Sync und Spieler, Log ohne Exceptions) |
 
 ## 1.20.6: Ergebnis
 
@@ -229,3 +229,63 @@ Jars (`dist/26.2`, SHA-256):
 
 Offen wie 26.1.2; dazu: andere Aufrufer von `ServerLevel.getNextEntityId()` nutzen den Vanilla-Zähler.
 
+
+## Entity-ID-Race und externe Spieler im Tracker (2026-12-18)
+
+Auf Wunsch des Eigentümers („alle Versionen ab 1.20.1 ohne Fehler nutzbar“) behoben statt nur dokumentiert.
+
+- Entity-ID-Race: Lädt ein Server eine Entity, die schon in seiner Welt ist, mit der ID des besitzenden Servers, stand vorher „Failed to sync entity id“ im Log und die ID blieb falsch. Jetzt übernimmt die Entity die ID: `EntityLookup.multiPaperChangeEntityId` verschiebt den Eintrag atomar (`putIfAbsent`), der Tracker wird ab- und wieder angemeldet (`Entity.multiPaperSyncId`). Ist die ID schon von einer anderen Entity belegt, bleibt die alte ID und es gibt eine Warnung. Werkzeug: `tools/fix-entityid.py` (Arbeitsordner).
+- Tracker: Ein externer Spieler kann im Tracker stehen, bevor seine Chunk-Daten existieren (Absturz mit NPE in `ChunkMap.newTrackerTick`). Ein einfaches Überspringen versteckte ihn dauerhaft (bob sah alice nicht). Jetzt sucht der Tracker die Spieler in der Nähe über die Chunk-Position, und der Chunk-Status wird auf null geprüft. Werkzeug: `tools/fix-trackerguard.py`.
+
+| Linie | Zweig | Commit | Test |
+|---|---|---|---|
+| 1.21.4 | `feat/m11b-1214-writefix` | `001e7b4` | `test/1214fix2` grün |
+| 1.21.11 | `feat/m11b-12111-trackerguard` | `1a03085` (ID-Fix in `f168d13`) | `test/12111fix2` grün |
+| 26.1.2 | `feat/m11b-2612-fixes` | `9de1e53` | `test/2612fix` grün |
+| 26.2 | `feat/m11b-multipaper-ports` | `314edda` | `test/262d` grün |
+
+Jeweils: Patches identisch neu angewendet, Logs ohne „Failed to sync entity id“. 1.21.1 und 1.20.1 haben dieselbe ID-Race-Stelle noch (Patch `Sync-entity-ids`); offen.
+
+## 26.3: Ergebnis
+
+Upstream Purpur `ver/26.3` (Commit `f819952d96ff5fa5304ddcd0a15616a0bfb58174`), paperweight 2.0.0-beta.24, Gradle 9.8.0, Java 25. Purpur nutzt Checkstyle jetzt auch im Server-Build; `tools/mkbuild1214.py` entfernt es dort ebenfalls.
+
+Merge aus 26.2: Konflikte in 18 Minecraft-Dateien und 2 Paper-Server-Dateien, Paper-API ohne. Anpassungen:
+
+- Viele Pakete sind Records (`id()`, `hand()`, `hitResult()`, Licht-Paket); `FriendlyByteBuf`-Helfer ersetzt durch Stream-Codecs (`AddPendingMessagePacket`, `SetPlayerChatStatePacket`).
+- `ServerEntity.updateInterval` ist ein `UpdateInterval`-Objekt; der inaktive Tracker nutzt `nextInterval`.
+- Die Bewegung kommt als Positionspfad; MultiPaper übernimmt die Endposition.
+- `ServerboundAcceptTeleportationPacket` trägt eine Position; MultiPaper sendet die Position nach dem lokalen Teleport.
+- `DedicatedServer`: MultiPaper-Befehle werden nach `PurpurConfig.registerCommands()` registriert.
+
+Test `test/263a` (MCProtocolLib 26.3-4): Sync- und Spielertest bestanden, Logs ohne Exceptions. Commit `e0ccbb7`.
+
+Jars (`dist/26.3`, SHA-256):
+
+- `multipaper-bundler-26.3-R0.1-SNAPSHOT.jar`: `eddf573982e53bfd582f29e1e8a9b1d7108be99aaa64eac38282786d0f36d6dd`
+- `multipaper-paperclip-26.3-R0.1-SNAPSHOT.jar`: `e21c08b31512c6f02001a5fa03f24dfe6c0de7df706669e0e6f7d371799f5ac3`
+- `multipaper-master-2.12.3-26.3.jar`: `0e83a42f52c1aceef598721937eb51a687aed6dbbf3ec1022a30edf1b69a34b9`
+
+Offen: Pause und Rate der neuen Uhren (`setClockPaused`/`setClockRate`) werden nicht zwischen Servern synchronisiert; Teleport eines Spielers durch einen externen Server nicht eigens getestet.
+
+## 26.4: Ergebnis
+
+Upstream Purpur `ver/26.4` (Commit `5b3847156492ca6b602466d857fb08b31cd84b30`), paperweight 2.0.0-beta.24, Gradle 9.9.3, Java 25.
+
+Merge aus 26.3: Konflikte in 24 Minecraft-, 4 Paper-Server- und 1 Paper-API-Datei. Anpassungen:
+
+- Befehlsargumente sind `SerializableArgument`; `BanListGameProfileArgument` neu geschrieben (meldet sich als Game-Profile-Argument); die Registrierung in `ArgumentTypeInfos` entfällt.
+- `spigot.yml` ist in die Paper-Konfiguration gewandert; die MultiPaper-Overrides per Systemeigenschaft `spigot.*` entfallen, `paper.global.*`/`paper.world.*` bleiben.
+- Der Tracker sendet Änderungen in einem eigenen Durchlauf; MultiPaper überspringt ihn an Ticks des inaktiven Trackers.
+- Paper-Konfiguration nutzt `org.geysermc.configurate`.
+- Der Handshake prüft das Peer-Geheimnis von MultiPaper vor der neuen 26.4-Annahmeprüfung.
+
+Test `test/264a` (MCProtocolLib 26.4-SNAPSHOT): Sync- und Spielertest bestanden, Logs ohne Exceptions. Commit `79c69b9`.
+
+Jars (`dist/26.4`, SHA-256):
+
+- `multipaper-bundler-26.4-R0.1-SNAPSHOT.jar`: `f1607b0cdaa4f2e5086e8e9a325e46c8fc2a6d5641bd147ab1cb14a2a540b45a`
+- `multipaper-paperclip-26.4-R0.1-SNAPSHOT.jar`: `52255b98ddbb12dd6e5c200277eb362f482be7f72061f313b6636360d59056df`
+- `multipaper-master-2.12.3-26.4.jar`: `4c4d2e4092c8fa97b1ec0f41778ec0da7b257aa5be7c6a2a40a2ba9e4579721e`
+
+Offen: `/pardon` mit dem neuen Argument im Spiel prüfen; Test-Client ist ein Snapshot (kein MCProtocolLib-Release für 26.4).
