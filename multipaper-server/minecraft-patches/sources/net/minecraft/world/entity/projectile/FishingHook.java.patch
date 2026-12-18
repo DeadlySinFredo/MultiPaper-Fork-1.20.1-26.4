@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/projectile/FishingHook.java
 +++ b/net/minecraft/world/entity/projectile/FishingHook.java
-@@ -51,6 +_,8 @@
+@@ -52,6 +_,8 @@
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
  
@@ -8,8 +8,8 @@
 +
  public class FishingHook extends Projectile {
      private static final Logger LOGGER = LogUtils.getLogger();
-     private final RandomSource syncronizedRandom = RandomSource.create();
-@@ -316,6 +_,7 @@
+     private final RandomSource synchronizedRandom = RandomSource.create(0L);
+@@ -315,6 +_,7 @@
      }
  
      private void catchingFish(final BlockPos blockPos) {

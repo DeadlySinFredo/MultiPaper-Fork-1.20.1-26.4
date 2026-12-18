@@ -1,7 +1,7 @@
 --- a/net/minecraft/server/commands/TimeCommand.java
 +++ b/net/minecraft/server/commands/TimeCommand.java
-@@ -31,6 +_,8 @@
- import net.minecraft.world.clock.WorldClock;
+@@ -32,6 +_,8 @@
+ import net.minecraft.world.level.Level;
  import net.minecraft.world.level.dimension.DimensionType;
  import net.minecraft.world.timeline.Timeline;
 +import puregero.multipaper.MultiPaper; // MultiPaper

@@ -88,9 +88,9 @@ public class SendChunkPacket extends ExternalServerPacket {
                 } else if (holder == null) {
                     LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " but no chunk is loaded here");
                 } else if (holder.getCurrentChunk() instanceof LevelChunk) {
-                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getStringOr("Status", "") + "), but it is a level chunk (" + holder.getCurrentGenStatus() + ")");
+                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getStringOr("status", "") + "), but it is a level chunk (" + holder.getCurrentGenStatus() + ")");
                 } else {
-                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getStringOr("Status", "") + "), but we have a " + holder.getCurrentGenStatus() + " chunk, forcing reload from disk.");
+                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getStringOr("status", "") + "), but we have a " + holder.getCurrentGenStatus() + " chunk, forcing reload from disk.");
                     forceChunkUnsafeUnload(world, cx, cz);
                 }
             }

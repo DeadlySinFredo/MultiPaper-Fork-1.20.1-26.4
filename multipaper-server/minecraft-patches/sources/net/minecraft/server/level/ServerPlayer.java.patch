@@ -16,7 +16,7 @@
  import java.util.Collection;
  import java.util.HashSet;
  import java.util.List;
-@@ -209,6 +_,9 @@
+@@ -213,6 +_,9 @@
  import net.minecraft.world.scores.criteria.ObjectiveCriteria;
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
@@ -26,7 +26,7 @@
  
  public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patches.chunk_system.player.ChunkSystemServerPlayer { // Paper - rewrite chunk system
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -278,6 +_,8 @@
+@@ -282,6 +_,8 @@
      public WardenSpawnTracker wardenSpawnTracker = new WardenSpawnTracker();
      private @Nullable BlockPos raidOmenPosition;
      private Vec3 lastKnownClientMovement = Vec3.ZERO;
@@ -35,7 +35,7 @@
      private Input lastClientInput = Input.EMPTY;
      private final Set<ThrownEnderpearl> enderPearls = new HashSet<>();
      private boolean postEffectsDirty = true;
-@@ -414,14 +_,17 @@
+@@ -418,14 +_,17 @@
      };
      private Set<DebugSubscription<?>> requestedDebugSubscriptions = Set.of();
      private int containerCounter;
@@ -54,7 +54,7 @@
      // Paper start - Optional per player mob spawns
      public static final int MOBCATEGORY_TOTAL_ENUMS = net.minecraft.world.entity.MobCategory.values().length;
      public final int[] mobCounts = new int[MOBCATEGORY_TOTAL_ENUMS];
-@@ -483,6 +_,19 @@
+@@ -487,6 +_,19 @@
      public ServerPlayer(final MinecraftServer server, final ServerLevel level, final GameProfile gameProfile, final ClientInformation clientInformation) {
          super(level, gameProfile);
          this.server = server;
@@ -74,7 +74,7 @@
          this.textFilter = server.createTextFilterForPlayer(this);
          this.gameMode = server.createGameModeForPlayer(this);
          this.gameMode.setGameModeForPlayer(this.calculateGameModeForNewPlayer(null), null);
-@@ -497,6 +_,7 @@
+@@ -501,6 +_,7 @@
          this.bukkitPickUpLoot = true;
          this.maxHealthCache = this.getMaxHealth();
          // CraftBukkit end
@@ -82,7 +82,7 @@
      }
  
      @Override
-@@ -593,7 +_,9 @@
+@@ -636,7 +_,9 @@
              // CraftBukkit end
              ValueOutput vehicleWrapper = playerOutput.child("RootVehicle");
              vehicleWrapper.store("Attach", UUIDUtil.CODEC, vehicle.getUUID());
@@ -92,7 +92,7 @@
          }
      }
  
-@@ -700,6 +_,20 @@
+@@ -743,6 +_,20 @@
          this.lastSentExp = -1;
      }
  
@@ -113,7 +113,7 @@
      public void initMenu(final AbstractContainerMenu container) {
          container.addSlotListener(this.containerListener);
          container.setSynchronizer(this.containerSynchronizer);
-@@ -1660,6 +_,26 @@
+@@ -1708,6 +_,26 @@
              this.stopUsingItem();
          }
          // Paper end - Reset shield blocking on dimension change
@@ -140,7 +140,7 @@
          return this;
      }
  
-@@ -1705,7 +_,7 @@
+@@ -1753,7 +_,7 @@
      @Override
      public void take(final Entity entity, final int orgCount) {
          super.take(entity, orgCount);
@@ -149,7 +149,7 @@
      }
  
      // CraftBukkit start - moved bed result checks from below into separate method
-@@ -2424,12 +_,12 @@
+@@ -2472,12 +_,12 @@
  
      @Override
      public void crit(final Entity entity) {
@@ -164,7 +164,7 @@
      }
  
      @Override
-@@ -2469,6 +_,8 @@
+@@ -2517,6 +_,8 @@
              }
          }
  
@@ -173,7 +173,7 @@
          this.onUpdateAbilities();
          this.updateEffectVisibility();
          return event; // Paper - Expand PlayerGameModeChangeEvent
-@@ -2765,6 +_,8 @@
+@@ -2824,6 +_,8 @@
  
              this.connection.send(new ClientboundSetCameraPacket(this.camera));
              this.connection.resetPosition();
@@ -182,7 +182,7 @@
          }
      }
  
-@@ -2860,6 +_,7 @@
+@@ -2919,6 +_,7 @@
          }
  
          this.respawnConfig = respawnConfig;
@@ -190,7 +190,7 @@
          return true;
          // Paper end - Add PlayerSetSpawnEvent
      }
-@@ -3324,6 +_,19 @@
+@@ -3381,6 +_,19 @@
              this.giveExperiencePoints(this.newExp);
          }
          this.keepLevel = false;

@@ -10,7 +10,7 @@
  
  public abstract class Projectile extends Entity implements TraceableEntity {
      private static final boolean DEFAULT_LEFT_OWNER = false;
-@@ -56,6 +_,7 @@
+@@ -57,6 +_,7 @@
      public boolean hasBeenShot = false;
      private @Nullable Entity lastDeflectedBy;
      protected boolean hitCancelled = false; // CraftBukkit
@@ -18,7 +18,7 @@
  
      protected Projectile(final EntityType<? extends Projectile> type, final Level level) {
          super(type, level);
-@@ -114,7 +_,7 @@
+@@ -115,7 +_,7 @@
      @Override
      protected void readAdditionalSaveData(final ValueInput input) {
          this.setOwner(EntityReference.read(input, "Owner"));
@@ -27,7 +27,7 @@
          this.leftOwner = input.getBooleanOr("LeftOwner", false);
          this.hasBeenShot = input.getBooleanOr("HasBeenShot", false);
          this.canBreak = input.read("can_break", AdventureModePredicate.CODEC).orElse(null);
-@@ -428,6 +_,7 @@
+@@ -450,6 +_,7 @@
      protected void onItemBreak(final ItemStack item) {
      }
  
@@ -35,7 +35,7 @@
      protected void onHit(final HitResult hitResult) {
          HitResult.Type type = hitResult.getType();
          if (type == HitResult.Type.ENTITY) {
-@@ -437,6 +_,17 @@
+@@ -459,6 +_,17 @@
                  this.onRedirectProjectile(projectile);
              }
  

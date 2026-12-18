@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/block/Block.java
 +++ b/src/main/java/org/bukkit/block/Block.java
-@@ -449,6 +_,28 @@
+@@ -450,6 +_,28 @@
          return this.getBlockPower(BlockFace.SELF);
      }
  

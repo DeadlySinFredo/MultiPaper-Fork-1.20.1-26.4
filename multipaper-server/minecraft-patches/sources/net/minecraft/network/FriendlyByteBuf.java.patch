@@ -8,7 +8,7 @@
      public FriendlyByteBuf(final ByteBuf source) {
          this.adventure$locale = PacketEncoder.ADVENTURE_LOCALE.get(); // Paper - track player's locale for server-side translations
          this.source = source;
-@@ -454,7 +_,13 @@
+@@ -458,7 +_,13 @@
      }
  
      public @Nullable CompoundTag readNbt() {

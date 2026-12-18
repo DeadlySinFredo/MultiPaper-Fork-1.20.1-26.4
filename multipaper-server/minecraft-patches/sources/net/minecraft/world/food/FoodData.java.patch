@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/food/FoodData.java
 +++ b/net/minecraft/world/food/FoodData.java
-@@ -7,12 +_,14 @@
+@@ -6,12 +_,14 @@
  import net.minecraft.world.level.gamerules.GameRules;
  import net.minecraft.world.level.storage.ValueInput;
  import net.minecraft.world.level.storage.ValueOutput;
@@ -17,7 +17,7 @@
      public float exhaustionLevel;
      private int tickTimer;
      // CraftBukkit start
-@@ -40,6 +_,7 @@
+@@ -39,6 +_,7 @@
          org.bukkit.event.entity.FoodLevelChangeEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.callFoodLevelChangeEvent(serverPlayer, foodProperties.nutrition() + oldFoodLevel, stack);
          if (!event.isCancelled()) {
              this.add(event.getFoodLevel() - oldFoodLevel, foodProperties.saturation());
@@ -25,7 +25,7 @@
          }
          serverPlayer.getBukkitEntity().sendHealthUpdate();
      }
-@@ -52,12 +_,14 @@
+@@ -51,12 +_,14 @@
              this.exhaustionLevel = this.exhaustionLevel - FoodConstants.EXHAUSTION_DROP;
              if (this.saturationLevel > 0.0F) {
                  this.saturationLevel = Math.max(this.saturationLevel - 1.0F, 0.0F);

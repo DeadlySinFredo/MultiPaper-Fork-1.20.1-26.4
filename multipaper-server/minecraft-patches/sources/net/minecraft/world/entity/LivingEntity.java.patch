@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -152,6 +_,12 @@
+@@ -153,6 +_,12 @@
  import org.bukkit.event.entity.EntityPotionEffectEvent;
  import org.bukkit.event.entity.EntityRegainHealthEvent;
  import org.bukkit.event.entity.EntityResurrectEvent;
@@ -13,7 +13,7 @@
  // CraftBukkit end
  
  public abstract class LivingEntity extends Entity implements Attackable, WaypointTransmitter {
-@@ -615,6 +_,14 @@
+@@ -597,6 +_,14 @@
          return true;
      }
  
@@ -28,7 +28,7 @@
      protected void tickDeath() {
          this.deathTime++;
          if (this.deathTime >= 20 && !this.level().isClientSide() && !this.isRemoved()) {
-@@ -1309,9 +_,13 @@
+@@ -1300,9 +_,13 @@
      protected void onEffectAdded(final MobEffectInstance effect, final @Nullable Entity source) {
          if (!this.level().isClientSide()) {
              this.effectsDirty = true;
@@ -42,7 +42,7 @@
      }
  
      public void sendEffectToPassengers(final MobEffectInstance effect) {
-@@ -1325,7 +_,7 @@
+@@ -1316,7 +_,7 @@
      protected void onEffectUpdated(final MobEffectInstance effect, final boolean doRefreshAttributes, final @Nullable Entity source) {
          if (!this.level().isClientSide()) {
              this.effectsDirty = true;
@@ -51,7 +51,7 @@
                  MobEffect mobEffect = effect.getEffect().value();
                  mobEffect.removeAttributeModifiers(this.getAttributes());
                  mobEffect.addAttributeModifiers(this.getAttributes(), effect.getAmplifier());
-@@ -1334,12 +_,15 @@
+@@ -1325,12 +_,15 @@
  
              this.sendEffectToPassengers(effect);
          }
@@ -68,7 +68,7 @@
              for (MobEffectInstance effect : effects) {
                  effect.getEffect().value().removeAttributeModifiers(this.getAttributes());
  
-@@ -1352,6 +_,10 @@
+@@ -1343,6 +_,10 @@
  
              this.refreshDirtyAttributes();
          }
@@ -79,7 +79,7 @@
      }
  
      private void refreshDirtyAttributes() {
-@@ -1468,6 +_,13 @@
+@@ -1483,6 +_,13 @@
  
      @Override
      public boolean hurtServer(final ServerLevel level, final DamageSource source, float damage) {
@@ -93,7 +93,7 @@
          if (this.isInvulnerableTo(level, source)) {
              return false;
          }
-@@ -3673,7 +_,7 @@
+@@ -3702,7 +_,7 @@
                  // Paper start - EntityEquipmentChangedEvent, PlayerArmorChangeEvent
                  final org.bukkit.inventory.ItemStack oldItem = CraftItemStack.asBukkitCopy(previous);
                  final org.bukkit.inventory.ItemStack newItem = CraftItemStack.asBukkitCopy(current);

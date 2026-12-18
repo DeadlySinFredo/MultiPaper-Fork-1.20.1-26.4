@@ -1,25 +1,22 @@
 --- a/net/minecraft/world/level/entity/PersistentEntitySectionManager.java
 +++ b/net/minecraft/world/level/entity/PersistentEntitySectionManager.java
-@@ -4,6 +_,7 @@
- import com.google.common.collect.Queues;
- import com.google.common.collect.Sets;
+@@ -2,6 +_,7 @@
+ 
+ import com.google.common.collect.ImmutableList;
  import com.mojang.logging.LogUtils;
 +import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
  import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
  import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
  import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-@@ -13,10 +_,7 @@
+@@ -11,7 +_,7 @@
  import java.io.IOException;
  import java.io.UncheckedIOException;
  import java.io.Writer;
--import java.util.List;
--import java.util.Queue;
--import java.util.Set;
--import java.util.UUID;
-+import java.util.*;
- import java.util.function.Consumer;
- import java.util.stream.Collectors;
- import java.util.stream.Stream;
+-import java.util.HashSet;
++import java.util.HashMap;
+ import java.util.List;
+ import java.util.Queue;
+ import java.util.Set;
 @@ -26,21 +_,29 @@
  import net.minecraft.util.CsvOutput;
  import net.minecraft.util.VisibleForDebug;
@@ -37,7 +34,7 @@
  
  public class PersistentEntitySectionManager<T extends EntityAccess> implements AutoCloseable {
      private static final Logger LOGGER = LogUtils.getLogger();
--    private final Set<UUID> knownUuids = Sets.newHashSet();
+-    private final Set<UUID> knownUuids = new HashSet<>();
 +    public final HashMap<UUID, T> knownUuids = new HashMap<>(); // MultiPaper - store the known entity
      private final LevelCallback<T> callbacks;
      public final EntityPersistentStorage<T> permanentStorage;
@@ -48,8 +45,8 @@
 -    private final Long2ObjectMap<PersistentEntitySectionManager.ChunkLoadStatus> chunkLoadStatuses = new Long2ObjectOpenHashMap<>();
 +    public final Long2ObjectMap<PersistentEntitySectionManager.ChunkLoadStatus> chunkLoadStatuses = new Long2ObjectOpenHashMap<>(); // MultiPaper - make public
      private final LongSet chunksToUnload = new LongOpenHashSet();
--    private final Queue<ChunkEntities<T>> loadingInbox = Queues.newConcurrentLinkedQueue();
-+    public final Queue<ChunkEntities<T>> loadingInbox = Queues.newConcurrentLinkedQueue(); // MultiPaper - make public
+-    private final Queue<ChunkEntities<T>> loadingInbox = new ConcurrentLinkedQueue<>();
++    public final Queue<ChunkEntities<T>> loadingInbox = new ConcurrentLinkedQueue<>(); // MultiPaper - make public
  
      public PersistentEntitySectionManager(final Class<T> entityClass, final LevelCallback<T> callbacks, final EntityPersistentStorage<T> permanentStorage) {
          this.visibleEntityStorage = new EntityLookup<>();

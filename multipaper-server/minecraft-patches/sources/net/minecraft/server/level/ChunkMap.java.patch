@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
-@@ -108,6 +_,9 @@
+@@ -104,6 +_,9 @@
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
  
@@ -10,7 +10,7 @@
  public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerProvider, GeneratingChunkMap {
      private static final ChunkResult<List<ChunkAccess>> UNLOADED_CHUNK_LIST_RESULT = ChunkResult.error("Unloaded chunks found in range");
      private static final CompletableFuture<ChunkResult<List<ChunkAccess>>> UNLOADED_CHUNK_LIST_FUTURE = CompletableFuture.completedFuture(
-@@ -171,6 +_,8 @@
+@@ -167,6 +_,8 @@
      }
      // Paper end
  
@@ -19,7 +19,7 @@
      public ChunkMap(
          final ServerLevel level,
          final LevelStorageSource.LevelStorageAccess levelStorage,
-@@ -749,6 +_,16 @@
+@@ -737,6 +_,16 @@
          for (int i = 0; i < size; ++i) {
              final LevelChunk levelChunk = raw[i];
  
@@ -36,7 +36,7 @@
              if (!this.isChunkNearPlayer((ChunkMap)(Object)this, levelChunk.getPos(), levelChunk)) {
                  continue;
              }
-@@ -891,7 +_,7 @@
+@@ -879,7 +_,7 @@
      }
  
      private boolean skipPlayer(final ServerPlayer player) {
@@ -45,15 +45,18 @@
      }
  
      private void updatePlayerStatus(final ServerPlayer player, final boolean added) {
-@@ -1094,6 +_,7 @@
+@@ -1053,7 +_,10 @@
+         this.iteratingTrackerEntities = false;
      }
  
++    private boolean multiPaperInactiveTrackerTick; // MultiPaper - 26.4 sends entity changes in a separate pass; skip it too when the inactive tracker handled this tick
++
      private void newTrackerTick() {
-+        if (this.level.inactiveTracker.tick()) return; // MultiPaper - inactive tracker
++        if (this.multiPaperInactiveTrackerTick = this.level.inactiveTracker.tick()) return; // MultiPaper - inactive tracker
          this.iteratingTrackerEntities = true;
          try {
              final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.world.entity.Entity> trackerEntities = this.trackerEntities;
-@@ -1104,9 +_,12 @@
+@@ -1064,7 +_,10 @@
                  if (tracker == null) {
                      continue;
                  }
@@ -62,13 +65,27 @@
 +                final ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkData chunkData = ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkData();
 +                ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity)tracker).moonrise$tick(chunkData != null ? chunkData.nearbyPlayers : ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getNearbyPlayers().getChunk(entity.chunkPosition()));
 +                // MultiPaper end
+             }
+         } finally {
+             this.iteratingTrackerEntities = false;
+@@ -1072,6 +_,7 @@
+     }
+ 
+     private void newSendEntityChanges() {
++        if (this.multiPaperInactiveTrackerTick) return; // MultiPaper - inactive tracker already sent the changes
+         this.iteratingTrackerEntities = true;
+         try {
+             final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.world.entity.Entity> trackerEntities = this.trackerEntities;
+@@ -1083,7 +_,7 @@
+                     continue;
+                 }
                  if (((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity)tracker).moonrise$hasPlayers()
 -                    || ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkStatus().isOrAfter(FullChunkStatus.ENTITY_TICKING)) {
 +                    || (((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkStatus() != null && ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkStatus().isOrAfter(FullChunkStatus.ENTITY_TICKING))) { // MultiPaper - no chunk status yet for an external player
                      tracker.serverEntity.sendChanges();
                  }
              }
-@@ -1367,15 +_,26 @@
+@@ -1354,15 +_,26 @@
  
          @Override
          public void sendToTrackingPlayers(final Packet<? super ClientGamePacketListener> packet) {
@@ -97,7 +114,7 @@
                  player.connection.send(packet);
              }
          }
-@@ -1407,7 +_,7 @@
+@@ -1394,7 +_,7 @@
  
          public void updatePlayer(final ServerPlayer player) {
              org.spigotmc.AsyncCatcher.catchOp("player tracker update"); // Spigot

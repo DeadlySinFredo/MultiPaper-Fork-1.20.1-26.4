@@ -316,7 +316,7 @@ public class MultiPaperEntitiesHandler {
             }
         } else if (packet instanceof ClientboundTakeItemEntityPacket takeItemEntityPacket) {
             takingItem = true;
-            ((LivingEntity) entities[0]).take(entity, takeItemEntityPacket.getAmount());
+            ((LivingEntity) entities[0]).take(entity, takeItemEntityPacket.amount());
             takingItem = false;
         } else {
             LOGGER.warn("Unhandled dependencies packet " + packet);
@@ -381,7 +381,7 @@ public class MultiPaperEntitiesHandler {
             return;
         } else if (packet instanceof ClientboundTakeItemEntityPacket takeItemEntityPacket) {
             List<Entity> entities = new ArrayList<>();
-            entities.add(entity.level().getEntity(takeItemEntityPacket.getPlayerId()));
+            entities.add(entity.level().getEntity(takeItemEntityPacket.playerId()));
             MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new EntityUpdateWithDependenciesPacket(entity, entities, packet));
             return;
         }

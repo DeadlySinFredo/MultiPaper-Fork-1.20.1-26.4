@@ -16,7 +16,7 @@ plugins {
 val paperMavenPublicUrl = "https://repo.papermc.io/repository/maven-public/"
 
 dependencies {
-    mache("io.papermc:mache:26.3+build.2")
+    mache("io.papermc:mache:26.4+build.1")
     paperclip("io.papermc:paperclip:3.0.4")
 }
 
@@ -53,7 +53,7 @@ paperweight {
     // Purpur end - Rebrand
 
     /*updatingMinecraft { // Purpur start - Rebrand - we don't need this
-        //oldPaperCommit = "e5fe71723e2ffde7cc9fafc085ac3bb73e63175e"
+    //    oldPaperCommit = "26e0e6344fe7625e70cdf32b89e7aea11d6fb3b2"
     }*/ // Purpur end - Rebrand - we don't need this
 }
 
@@ -117,28 +117,12 @@ if (project.providers.gradleProperty("publishDevBundle").isPresent) {
 }
 
 // Purpur start - Rebrand
-sourceSets {
-    main {
-        java { srcDir("../paper-server/src/main/java") }
-        resources { srcDir("../paper-server/src/main/resources") }
-        java { srcDir("../purpur-server/src/main/java") } // MultiPaper
-        resources { srcDir("../purpur-server/src/main/resources") } // MultiPaper
-    }
-    test {
-        java { srcDir("../paper-server/src/test/java") }
-        resources { srcDir("../paper-server/src/test/resources") }
-        java { srcDir("../purpur-server/src/test/java") } // MultiPaper
-        resources { srcDir("../purpur-server/src/test/resources") } // MultiPaper
-    }
-}
-val log4jPlugins = sourceSets.create("log4jPlugins") {
-    java { srcDir("../paper-server/src/log4jPlugins/java") }
-}
-// Purpur end - Rebrand
+val log4jPlugins = sourceSets.create("log4jPlugins")
 configurations.named(log4jPlugins.compileClasspathConfigurationName) {
     extendsFrom(configurations.compileClasspath.get())
 }
 val alsoShade: Configuration = configurations.create("alsoShade")
+// Purpur end - Rebrand
 
 configurations.consumable("runtimeConfiguration") {
     attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
@@ -166,10 +150,12 @@ dependencies {
     implementation("ca.spottedleaf.leafpile:concurrentutil")
     implementation("ca.spottedleaf.leafpile:converter")
     implementation("ca.spottedleaf.leafpile:ioutil")
-    implementation("org.jline:jline-terminal-ffm:4.4.6")
-    implementation("net.minecrell:terminalconsoleappender:1.3.0")
+    implementation("org.jline:jline-terminal-ffm:4.7.1")
+    implementation(platform("io.papermc.pearl:pearl-bom:0.0.2"))
+    implementation("io.papermc.pearl:pearl-console-log4j")
     implementation("net.kyori:adventure-text-serializer-ansi")
 
+    // Purpur start - Rebrand
     /*
       Required to add the missing Log4j2Plugins.dat file from log4j-core
       which has been removed by Mojang. Without it, log4j has to classload
@@ -180,14 +166,15 @@ dependencies {
     log4jPlugins.annotationProcessorConfigurationName("org.apache.logging.log4j:log4j-core:2.26.0") // Needed to generate meta for our Log4j plugins
     runtimeOnly(log4jPlugins.output)
     alsoShade(log4jPlugins.output)
+    // Purpur end - Rebrand
 
-    implementation("com.velocitypowered:velocity-native:4.1.0") {
+    implementation("com.velocitypowered:velocity-native:4.3.2-SNAPSHOT") {
         isTransitive = false
     }
-    implementation("io.netty:netty-codec-haproxy:4.2.16.Final") // Add support for proxy protocol
+    implementation("io.netty:netty-codec-haproxy:4.2.19.Final") // Add support for proxy protocol
     implementation("org.apache.logging.log4j:log4j-iostreams:2.26.0")
     implementation("org.ow2.asm:asm-commons:9.11.1")
-    implementation("org.spongepowered:configurate-yaml:4.2.0")
+    implementation("org.geysermc.configurate:configurate-yaml:4.3.0")
 
     implementation("org.mozilla:rhino-runtime:1.7.14") // Purpur
     implementation("org.mozilla:rhino-engine:1.7.14") // Purpur
@@ -249,11 +236,27 @@ tasks.jar {
     }
 }
 
-// Compile tests with -parameters for better junit parameterized test names
+// Purpur start - Rebrand
+sourceSets {
+    main {
+        java { srcDir("../paper-server/src/main/java") }
+        resources { srcDir("../paper-server/src/main/resources") }
+        java { srcDir("../purpur-server/src/main/java") } // MultiPaper
+        resources { srcDir("../purpur-server/src/main/resources") } // MultiPaper
+    }
+    test {
+        java { srcDir("../paper-server/src/test/java") }
+        resources { srcDir("../paper-server/src/test/resources") }
+        java { srcDir("../purpur-server/src/test/java") } // MultiPaper
+        resources { srcDir("../purpur-server/src/test/resources") } // MultiPaper
+    }
+}
+// Purpur end - Rebrand
 tasks.compileTestJava {
     options.compilerArgs.add("-parameters")
 }
 
+// Purpur start - Rebrand
 tasks.named<JavaCompile>(log4jPlugins.compileJavaTaskName) {
     options.compilerArgs.addAll(
         listOf(
@@ -262,6 +265,7 @@ tasks.named<JavaCompile>(log4jPlugins.compileJavaTaskName) {
         )
     )
 }
+// Purpur end - Rebrand
 
 // Bump compile tasks to 1GB memory to avoid OOMs
 tasks.withType<JavaCompile>().configureEach {
@@ -277,7 +281,7 @@ tasks.check {
     dependsOn(scanJarForBadCalls)
 }
 
-// Use TCA for console improvements
+// Purpur start - Rebrand - Use TCA for console improvements
 tasks.jar {
     val archiveOperations = services.archiveOperations
     from(alsoShade.elements.map {
@@ -290,6 +294,7 @@ tasks.jar {
         }
     })
 }
+// Purpur end - Rebrand
 
 tasks.test {
     include("**/**TestSuite.class")

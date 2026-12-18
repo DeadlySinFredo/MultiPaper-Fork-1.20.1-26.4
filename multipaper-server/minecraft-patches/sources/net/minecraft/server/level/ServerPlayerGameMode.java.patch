@@ -19,7 +19,7 @@
  public class ServerPlayerGameMode {
      private static final double FLIGHT_DISABLE_RANGE = 1.0;
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -350,6 +_,14 @@
+@@ -352,6 +_,14 @@
      }
  
      public void destroyAndAck(final BlockPos pos, final int sequence, final String exitId) {
@@ -34,7 +34,7 @@
          if (this.destroyBlock(pos)) {
              this.debugLogging(pos, true, sequence, exitId);
          } else {
-@@ -359,6 +_,13 @@
+@@ -361,6 +_,13 @@
      }
  
      public boolean destroyBlock(final BlockPos pos) {

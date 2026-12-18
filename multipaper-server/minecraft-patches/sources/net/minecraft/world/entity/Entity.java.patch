@@ -5,19 +5,19 @@
  
 +import java.util.Collections; // MultiPaper
  import com.google.common.collect.ImmutableList;
- import com.google.common.collect.Lists;
- import com.google.common.collect.Sets;
-@@ -19,6 +_,7 @@
- import java.util.ArrayDeque;
+ import com.google.common.collect.ImmutableList.Builder;
+ import com.mojang.logging.LogUtils;
+@@ -18,6 +_,7 @@
  import java.util.ArrayList;
  import java.util.Arrays;
+ import java.util.HashSet;
 +import java.util.LinkedHashSet;
  import java.util.List;
  import java.util.Locale;
  import java.util.Objects;
 @@ -28,6 +_,7 @@
- import java.util.concurrent.atomic.AtomicInteger;
  import java.util.function.BiConsumer;
+ import java.util.function.BooleanSupplier;
  import java.util.function.Predicate;
 +import java.util.stream.Collectors;
  import java.util.stream.Stream;
@@ -60,15 +60,15 @@
  
  public abstract class Entity
      implements Nameable,
-@@ -304,6 +_,7 @@
+@@ -300,6 +_,7 @@
      public float maxUpStep; // Purpur - Add option to set armorstand step height
      public boolean noPhysics;
      public final RandomSource random; // Paper - Share random for entities to make them more random // Purpur - Add toggle for RNG manipulation
 +    public boolean sendChangesThisTick = false; // MultiPaper
      public int tickCount;
      private int remainingFireTicks;
-     private final EntityFluidInteraction fluidInteraction = new EntityFluidInteraction(FLUIDS_WITH_CURRENT);
-@@ -320,6 +_,8 @@
+     protected final EntityFluidInteraction fluidInteraction = new EntityFluidInteraction();
+@@ -314,6 +_,8 @@
      public static final int FLAG_INVISIBLE = 5;
      protected static final int FLAG_GLOWING = 6;
      protected static final int FLAG_FALL_FLYING = 7;
@@ -77,7 +77,7 @@
      private static final EntityDataAccessor<Integer> DATA_AIR_SUPPLY_ID = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.INT);
      private static final EntityDataAccessor<Optional<Component>> DATA_CUSTOM_NAME = SynchedEntityData.defineId(
          Entity.class, EntityDataSerializers.OPTIONAL_COMPONENT
-@@ -327,7 +_,7 @@
+@@ -321,7 +_,7 @@
      private static final EntityDataAccessor<Boolean> DATA_CUSTOM_NAME_VISIBLE = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BOOLEAN);
      private static final EntityDataAccessor<Boolean> DATA_SILENT = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BOOLEAN);
      private static final EntityDataAccessor<Boolean> DATA_NO_GRAVITY = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BOOLEAN);
@@ -86,7 +86,7 @@
      public static final EntityDataAccessor<Integer> DATA_TICKS_FROZEN = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.INT);
      private EntityInLevelCallback levelCallback = EntityInLevelCallback.NULL;
      private final VecDeltaCodec packetPositionCodec = new VecDeltaCodec();
-@@ -396,6 +_,7 @@
+@@ -391,6 +_,7 @@
      public long activatedTick = Integer.MIN_VALUE;
      public boolean isTemporarilyActive;
      public long activatedImmunityTick = Integer.MIN_VALUE;
@@ -94,7 +94,7 @@
  
      public void inactiveTick() {
      }
-@@ -581,7 +_,7 @@
+@@ -576,7 +_,7 @@
      public Entity(final EntityType<?> type, final Level level) {
          this.type = type;
          this.level = level;
@@ -103,7 +103,7 @@
          this.dimensions = type.getDimensions();
          this.maxAirTicks = level == null || this.getDefaultMaxAirSupply() != Entity.TOTAL_AIR_SUPPLY ? this.getDefaultMaxAirSupply() : this.level.purpurConfig.drowningAirTicks; // Purpur - Drowning Settings
          // Purpur start - Add toggle for RNG manipulation
-@@ -688,6 +_,21 @@
+@@ -683,6 +_,21 @@
          this.id = id;
      }
  
@@ -125,7 +125,7 @@
      public Set<String> entityTags() {
          return this.tags;
      }
-@@ -764,15 +_,19 @@
+@@ -759,15 +_,19 @@
      }
      // Paper end
  
@@ -154,7 +154,7 @@
  
      public void remove(final Entity.RemovalReason reason) {
          // CraftBukkit start - add Bukkit remove cause
-@@ -1924,7 +_,17 @@
+@@ -1906,7 +_,17 @@
                  }
  
                  iterations.set(iteration);
@@ -173,7 +173,7 @@
                  if (state.isAir()) {
                      if (debugEntityBlockIntersections) {
                          this.debugBlockIntersection((ServerLevel)this.level(), blockIntersection.immutable(), false, false);
-@@ -2192,6 +_,82 @@
+@@ -2195,6 +_,82 @@
      }
  
      public boolean isInWater() {
@@ -253,10 +253,10 @@
 +        }
 +        // MultiPaper end
 +
-         return this.wasTouchingWater;
+         return this.fluidInteraction.isInFluid(FluidIds.WATER);
      }
  
-@@ -2711,7 +_,7 @@
+@@ -2716,7 +_,7 @@
          }
  
          String id = this.getEncodeId(includeNonSaveable); // Paper - Raw entity serialization API
@@ -265,7 +265,7 @@
              return false;
          }
  
-@@ -2721,7 +_,7 @@
+@@ -2726,7 +_,7 @@
      }
  
      public boolean save(final ValueOutput output) {
@@ -274,7 +274,7 @@
      }
  
      public void saveWithoutId(final ValueOutput output) {
-@@ -2734,6 +_,13 @@
+@@ -2739,6 +_,13 @@
          // Paper end - Raw entity serialization API
          // CraftBukkit end
          try {
@@ -288,7 +288,7 @@
              if (includeAll) { // CraftBukkit - selectively save position
              if (this.vehicle != null) {
                  output.store("Pos", Vec3.CODEC, new Vec3(this.vehicle.getX(), this.getY(), this.vehicle.getZ()));
-@@ -2832,9 +_,13 @@
+@@ -2837,9 +_,13 @@
  
                  for (Entity passenger : this.getPassengers()) {
                      ValueOutput passengerOutput = passengersList.addChild();
@@ -302,7 +302,7 @@
                  }
  
                  if (passengersList.isEmpty()) {
-@@ -2883,6 +_,20 @@
+@@ -2888,6 +_,20 @@
  
      public void load(final ValueInput input) {
          try {
@@ -323,7 +323,7 @@
              Vec3 pos = input.read("Pos", Vec3.CODEC).orElse(Vec3.ZERO);
              Vec3 motion = input.read("Motion", Vec3.CODEC).orElse(Vec3.ZERO);
              Vec2 rotation = input.read("Rotation", Vec2.CODEC).orElse(Vec2.ZERO);
-@@ -2908,6 +_,8 @@
+@@ -2913,6 +_,8 @@
                  this.uuid = id;
                  this.stringUUID = this.uuid.toString();
              });
@@ -332,7 +332,7 @@
              if (!Double.isFinite(this.getX()) || !Double.isFinite(this.getY()) || !Double.isFinite(this.getZ())) {
                  throw new IllegalStateException("Entity has invalid position");
              }
-@@ -3026,7 +_,7 @@
+@@ -3031,7 +_,7 @@
      }
  
      public final @Nullable String getEncodeId(final boolean includeNonSaveable) {
@@ -341,7 +341,7 @@
              // Paper end - Raw entity serialization API
              return null;
          }
-@@ -3464,7 +_,7 @@
+@@ -3471,7 +_,7 @@
              if (entityToRide.getBukkitEntity() instanceof org.bukkit.entity.Vehicle vehicle && this instanceof LivingEntity entered) {
                  org.bukkit.event.vehicle.VehicleEnterEvent event = new org.bukkit.event.vehicle.VehicleEnterEvent(vehicle, entered.getBukkitEntity());
                  // Suppress during worldgen
@@ -350,7 +350,7 @@
                      org.bukkit.Bukkit.getPluginManager().callEvent(event);
                  }
                  if (event.isCancelled()) {
-@@ -3474,7 +_,7 @@
+@@ -3481,7 +_,7 @@
  
              org.bukkit.event.entity.EntityMountEvent event = new org.bukkit.event.entity.EntityMountEvent(this.getBukkitEntity(), entityToRide.getBukkitEntity());
              // Suppress during worldgen
@@ -359,7 +359,7 @@
                  org.bukkit.Bukkit.getPluginManager().callEvent(event);
              }
              if (event.isCancelled()) {
-@@ -3494,6 +_,12 @@
+@@ -3501,6 +_,12 @@
                      .filter(e -> e instanceof ServerPlayer)
                      .forEach(player -> CriteriaTriggers.START_RIDING_TRIGGER.trigger((ServerPlayer)player));
              }
@@ -372,7 +372,7 @@
  
              return true;
          } else {
-@@ -3517,6 +_,15 @@
+@@ -3524,6 +_,15 @@
          return team == null || !team.isAlliedTo(otherTeam) || team.isAllowFriendlyFire();
      }
  
@@ -388,7 +388,7 @@
      public void removeVehicle() {
          // Paper start - Force entity dismount during teleportation
          this.removeVehicle(false);
-@@ -3525,6 +_,7 @@
+@@ -3532,6 +_,7 @@
      public void removeVehicle(boolean suppressCancellation) {
          // Paper end - Force entity dismount during teleportation
          if (this.vehicle != null) {
@@ -396,7 +396,7 @@
              Entity oldVehicle = this.vehicle;
              this.vehicle = null;
              if (!oldVehicle.removePassenger(this, suppressCancellation)) this.vehicle = oldVehicle; // CraftBukkit // Paper - Force entity dismount during teleportation
-@@ -3532,8 +_,44 @@
+@@ -3539,8 +_,44 @@
              if (removalReason == null || removalReason.shouldDestroy()) {
                  this.level().gameEvent(this, GameEvent.ENTITY_DISMOUNT, oldVehicle.position);
              }
@@ -443,7 +443,7 @@
  
      public void stopRiding() {
          // Paper start - Force entity dismount during teleportation
-@@ -3589,7 +_,7 @@
+@@ -3596,7 +_,7 @@
                      vehicle, exited.getBukkitEntity(), !suppressCancellation // Paper - Force entity dismount during teleportation
              );
              // Suppress during worldgen
@@ -452,7 +452,7 @@
                  org.bukkit.Bukkit.getPluginManager().callEvent(event);
              }
              org.bukkit.craftbukkit.entity.CraftEntity craftn = (org.bukkit.craftbukkit.entity.CraftEntity) passenger.getBukkitEntity().getVehicle();
-@@ -3601,7 +_,7 @@
+@@ -3608,7 +_,7 @@
  
          org.bukkit.event.entity.EntityDismountEvent event = new org.bukkit.event.entity.EntityDismountEvent(passenger.getBukkitEntity(), this.getBukkitEntity(), !suppressCancellation); // Paper - Force entity dismount during teleportation
          // Suppress during worldgen
@@ -461,7 +461,7 @@
              org.bukkit.Bukkit.getPluginManager().callEvent(event);
          }
          if (event.isCancelled()) {
-@@ -3621,6 +_,11 @@
+@@ -3628,6 +_,11 @@
          } else {
              this.passengers = this.passengers.stream().filter(p -> p != passenger).collect(ImmutableList.toImmutableList());
          }
@@ -473,7 +473,7 @@
  
          passenger.boardingCooldown = 60;
          return true; // CraftBukkit
-@@ -4367,6 +_,11 @@
+@@ -4377,6 +_,11 @@
              return null;
          }
  
@@ -485,7 +485,7 @@
          // Paper start - Fix item duplication and teleport issues
          if (this instanceof Leashable leashable) {
              leashable.dropLeash(); // Paper drop lead
-@@ -4887,7 +_,7 @@
+@@ -4908,7 +_,7 @@
          return false;
      }
  
@@ -494,7 +494,7 @@
          if (this.passengers.isEmpty()) { return Stream.of(); } // Paper - Optimize indirect passenger iteration
          return this.passengers.stream().flatMap(Entity::getSelfAndPassengers);
      }
-@@ -5148,6 +_,7 @@
+@@ -5182,6 +_,7 @@
      public void addDeltaMovement(final Vec3 momentum) {
          if (momentum.isFinite()) {
              this.setDeltaMovement(this.getDeltaMovement().add(momentum));
@@ -502,7 +502,7 @@
          }
      }
  
-@@ -5252,6 +_,9 @@
+@@ -5290,6 +_,9 @@
              int fx = Mth.floor(x);
              int fy = Mth.floor(y);
              int fz = Mth.floor(z);
@@ -512,7 +512,7 @@
              if (fx != this.blockPosition.getX() || fy != this.blockPosition.getY() || fz != this.blockPosition.getZ()) {
                  this.blockPosition = new BlockPos(fx, fy, fz);
                  this.inBlockState = null;
-@@ -5411,6 +_,10 @@
+@@ -5449,6 +_,10 @@
          // Paper end - rewrite chunk system
          org.bukkit.craftbukkit.event.CraftEventFactory.callEntityRemoveEvent(this, cause); // CraftBukkit
          final boolean alreadyRemoved = this.removalReason != null; // Paper - Folia schedulers
@@ -523,7 +523,7 @@
          if (this.removalReason == null) {
              this.removalReason = reason;
              this.removeEventCause = cause; // Paper
-@@ -5461,7 +_,8 @@
+@@ -5499,7 +_,8 @@
  
      @Override
      public boolean shouldBeSaved() {
@@ -533,7 +533,7 @@
              && !this.isPassenger()
              && (!this.isVehicle() || !((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)this).moonrise$hasAnyPlayerPassengers()); // Paper - rewrite chunk system
      }
-@@ -5729,4 +_,17 @@
+@@ -5758,4 +_,17 @@
          return false;
      }
      // Purpur end - Ridables

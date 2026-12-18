@@ -74,7 +74,7 @@
              boolean success = false;
              boolean wasEmpty = container.isEmpty();
 @@ -634,6 +_,7 @@
-                     hopperBlockEntity.setCooldown(hopperBlockEntity.level.spigotConfig.hopperTransfer - skipTickCount); // Spigot
+                     hopperBlockEntity.setCooldown(hopperBlockEntity.level.paperConfig().tickRates.hopperTransfer - skipTickCount); // Spigot
                  }
  
 +                if (!MultiPaperContainerHandler.increaseItemExternal(container, slot, container.getItem(slot), container.getItem(slot).getCount() - startingStackSize)) // MultiPaper - don't change external containers

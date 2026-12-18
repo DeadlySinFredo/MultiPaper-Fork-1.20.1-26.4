@@ -1,9 +1,9 @@
 --- a/net/minecraft/world/level/chunk/ProtoChunk.java
 +++ b/net/minecraft/world/level/chunk/ProtoChunk.java
-@@ -46,8 +_,8 @@
-     private volatile ChunkStatus status = ChunkStatus.EMPTY;
-     private final List<CompoundTag> entities = Lists.newArrayList();
-     private @Nullable BelowZeroRetrogen belowZeroRetrogen;
+@@ -50,8 +_,8 @@
+     private @Nullable RetroGen retroGen;
+     public boolean upgradedFullChunk; // Paper
+     private @Nullable NoiseBiomeChunk noiseBiomeChunk;
 -    private final ProtoChunkTicks<Block> blockTicks;
 -    private final ProtoChunkTicks<Fluid> fluidTicks;
 +    public ProtoChunkTicks<Block> blockTicks; // MultiPaper - make public and non-final

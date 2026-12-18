@@ -3,7 +3,7 @@
 @@ -38,6 +_,7 @@
  import net.minecraft.world.level.chunk.status.ChunkStatus;
  import net.minecraft.world.level.gamerules.GameRules;
- import net.minecraft.world.level.levelgen.BelowZeroRetrogen;
+ import net.minecraft.world.level.levelgen.RetroGen;
 +import puregero.multipaper.MultiPaper;
  import java.lang.invoke.VarHandle;
  import java.util.ArrayDeque;
@@ -17,7 +17,7 @@
              return;
          }
  
-@@ -781,6 +_,7 @@
+@@ -777,6 +_,7 @@
                  final int chunkX = CoordinateUtils.getChunkX(chunkKey);
                  final int chunkZ = CoordinateUtils.getChunkZ(chunkKey);
                  final ChunkAccess chunk = ((ChunkSystemLevel)this.world).moonrise$getAnyChunkIfLoaded(chunkX, chunkZ);

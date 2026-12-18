@@ -2,14 +2,14 @@
 +++ b/net/minecraft/server/network/ServerConnectionListener.java
 @@ -50,7 +_,7 @@
      private volatile @Nullable UUID sessionId;
-     private final List<ChannelFuture> channels = Collections.synchronizedList(Lists.newArrayList());
-     private final List<Connection> connections = Collections.synchronizedList(Lists.newArrayList());
+     private final List<ChannelFuture> channels = Collections.synchronizedList(new ArrayList<>());
+     private final List<Connection> connections = Collections.synchronizedList(new ArrayList<>());
 -    private final Queue<Connection> pendingConnections = new ConcurrentLinkedQueue<>();
 +    public final Queue<Connection> pendingConnections = new ConcurrentLinkedQueue<>(); // MultiPaper - make public
  
      public ServerConnectionListener(final MinecraftServer server) {
          this.server = server;
-@@ -140,7 +_,7 @@
+@@ -142,7 +_,7 @@
                          )
                          .group(eventLoopGroupHolder.eventLoopGroup())
                          .localAddress(address) // Paper - Unix domain socket support

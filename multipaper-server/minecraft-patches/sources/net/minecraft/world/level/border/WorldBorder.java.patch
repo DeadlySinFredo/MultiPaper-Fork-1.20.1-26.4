@@ -16,7 +16,7 @@
      }
  
      public boolean isWithinBounds(final BlockPos pos) {
-@@ -357,6 +_,7 @@
+@@ -361,6 +_,7 @@
  
      // Paper start - add back applySettings
      public void applySettings(WorldBorder.Settings settings) {
@@ -24,7 +24,7 @@
          this.setCenter(settings.centerX(), settings.centerZ());
          this.setDamagePerBlock(settings.damagePerBlock());
          this.setSafeZone(settings.safeZone());
-@@ -368,6 +_,7 @@
+@@ -372,6 +_,7 @@
          } else {
              this.setSize(settings.size());
          }

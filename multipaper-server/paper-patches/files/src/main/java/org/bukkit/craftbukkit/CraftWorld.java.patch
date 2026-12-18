@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-@@ -166,6 +_,9 @@
+@@ -167,6 +_,9 @@
  import org.bukkit.util.Vector;
  import org.jetbrains.annotations.NotNull;
  import org.jetbrains.annotations.Nullable;
@@ -10,7 +10,7 @@
  
  public class CraftWorld extends CraftRegionAccessor implements World {
      private static final PointersSupplier<World> POINTERS_SUPPLIER = PointersSupplier.<World>builder()
-@@ -542,6 +_,20 @@
+@@ -525,6 +_,20 @@
          return this.isChunkLoaded(x, z);
      }
  
@@ -31,7 +31,7 @@
      @Override
      public boolean loadChunk(int x, int z, boolean generate) {
          org.spigotmc.AsyncCatcher.catchOp("chunk load"); // Spigot
-@@ -856,6 +_,7 @@
+@@ -839,6 +_,7 @@
  
          // Updates the clock for all players
          this.world.clockManager().setTotalTicks(clock, Math.max(currentClockTime + event.getSkipAmount(), 0L));

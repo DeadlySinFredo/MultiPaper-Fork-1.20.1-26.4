@@ -12,7 +12,7 @@ import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.ConfigurationOptions;
 import org.spongepowered.configurate.objectmapping.ObjectMapper;
 import org.spongepowered.configurate.serialize.SerializationException;
-import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
+import org.geysermc.configurate.yaml.YamlConfigurationLoader; // MultiPaper - 26.4 moved the YAML loader
 
 import java.io.File;
 import java.nio.file.Files;
@@ -85,7 +85,7 @@ public class MultiPaperConfigurationLoader {
     private static ObjectMapper.Factory.Builder createObjectMapper() {
         return ObjectMapper.factoryBuilder()
                 .addConstraint(Constraint.class, new Constraint.Factory())
-                .addConstraint(Constraints.Min.class, Number.class, new Constraints.Min.Factory())
+                .addConstraint(Constraints.Min.class, new Constraints.Min.Factory())
                 .addDiscoverer(InnerClassFieldDiscoverer.globalConfig(java.util.List.of())); // no field processors, as before
     }
 

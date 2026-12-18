@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/storage/LevelStorageSource.java
 +++ b/net/minecraft/world/level/storage/LevelStorageSource.java
-@@ -87,6 +_,7 @@
+@@ -86,6 +_,7 @@
  import org.apache.commons.io.function.IORunnable;
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
@@ -8,7 +8,7 @@
  
  public class LevelStorageSource {
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -203,7 +_,13 @@
+@@ -202,7 +_,13 @@
  
          CompoundTag fileContents;
          try {
@@ -23,7 +23,7 @@
          } catch (IOException e) {
              return DataResult.error(e::getMessage);
          }
-@@ -302,7 +_,13 @@
+@@ -303,7 +_,13 @@
      }
  
      private static CompoundTag readLevelDataTagRaw(final Path dataFile) throws IOException {
@@ -38,7 +38,7 @@
      }
  
      private LevelSummary readLevelSummary(final LevelStorageSource.LevelDirectory level, final boolean locked) {
-@@ -380,6 +_,7 @@
+@@ -377,6 +_,7 @@
      }
  
      private static @Nullable Tag readLightweightData(final Path dataFile) throws IOException {
@@ -46,16 +46,16 @@
          SkipFields parser = new SkipFields(
              new FieldSelector("Data", CompoundTag.TYPE, "Player"), new FieldSelector("Data", CompoundTag.TYPE, "WorldGenSettings")
          );
-@@ -484,7 +_,7 @@
+@@ -477,7 +_,7 @@
  
      public class LevelStorageAccess implements AutoCloseable {
          private DirectoryLock lock;
 -        private final LevelStorageSource.LevelDirectory levelDirectory;
 +        public final LevelStorageSource.LevelDirectory levelDirectory; // MultiPaper - public
          private final String levelId;
-         private final Map<LevelResource, Path> resources = Maps.newHashMap();
+         private final Map<LevelResource, Path> resources = new HashMap<>();
  
-@@ -626,6 +_,13 @@
+@@ -619,6 +_,13 @@
              Path worldDir = this.levelDirectory.path();
  
              try {
@@ -69,7 +69,7 @@
                  Path dataFile = Files.createTempFile(worldDir, "level", ".dat");
                  NbtIo.writeCompressed(root, dataFile);
                  Path oldDataFile = this.levelDirectory.oldDataFile();
-@@ -745,7 +_,18 @@
+@@ -738,7 +_,18 @@
          }
  
          public boolean hasWorldData() {

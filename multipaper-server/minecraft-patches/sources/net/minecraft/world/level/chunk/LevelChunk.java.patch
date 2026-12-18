@@ -1,7 +1,7 @@
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
 @@ -10,7 +_,9 @@
- import java.util.Collections;
+ import java.util.HashMap;
  import java.util.List;
  import java.util.Map;
 +import java.util.*;
@@ -10,7 +10,7 @@
  import java.util.function.Supplier;
  import net.minecraft.CrashReport;
  import net.minecraft.CrashReportCategory;
-@@ -19,6 +_,7 @@
+@@ -20,6 +_,7 @@
  import net.minecraft.core.HolderLookup;
  import net.minecraft.core.SectionPos;
  import net.minecraft.nbt.CompoundTag;
@@ -29,7 +29,7 @@
 @@ -85,13 +_,15 @@
          }
      };
-     private final Map<BlockPos, LevelChunk.RebindableTickingBlockEntityWrapper> tickersInLevel = Maps.newHashMap();
+     private final Map<BlockPos, LevelChunk.RebindableTickingBlockEntityWrapper> tickersInLevel = new HashMap<>();
 -    private boolean loaded;
 -    private final ServerLevel level; // CraftBukkit - type
 +    public boolean loaded; // MultiPaper - public
@@ -64,7 +64,7 @@
      @Override
      public final void moonrise$setChunkHolder(final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder holder) {
          this.chunkAndHolder = holder;
-@@ -408,7 +_,7 @@
+@@ -394,7 +_,7 @@
          boolean movedByPiston = (flags & Block.UPDATE_MOVE_BY_PISTON) != 0;
          boolean sideEffects = (flags & Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS) == 0;
          if (blockChanged && oldState.hasBlockEntity() && !state.shouldChangedStateKeepBlockEntity(oldState)) {
@@ -73,7 +73,7 @@
                  BlockEntity blockEntity = this.level.getBlockEntity(pos);
                  if (blockEntity != null) {
                      blockEntity.preRemoveSideEffects(pos, oldState);
-@@ -420,6 +_,7 @@
+@@ -406,6 +_,7 @@
  
          if ((blockChanged || newBlock instanceof BaseRailBlock)
              && this.level instanceof ServerLevel serverLevel
@@ -81,7 +81,7 @@
              && ((flags & Block.UPDATE_NEIGHBORS) != 0 || movedByPiston)) {
              oldState.affectNeighborsAfterRemoval(serverLevel, pos, movedByPiston);
          }
-@@ -582,6 +_,12 @@
+@@ -568,6 +_,12 @@
  
      @Override
      public void removeBlockEntity(final BlockPos pos) {
@@ -94,7 +94,7 @@
          if (this.isInLevel()) {
              BlockEntity removeThis = this.blockEntities.remove(pos);
              // CraftBukkit start - SPIGOT-5561: Also remove from pending map
-@@ -634,11 +_,13 @@
+@@ -620,11 +_,13 @@
      // CraftBukkit start
      public void loadCallback() {
          if (this.loadedTicketLevel) { LOGGER.error("Double calling chunk load!", new Throwable()); } // Paper
@@ -108,7 +108,7 @@
          if (server != null) {
              /*
               * If it's a new world, the first few chunks are generated inside
-@@ -690,6 +_,7 @@
+@@ -676,6 +_,7 @@
  
      @Override
      public boolean isUnsaved() {
@@ -116,7 +116,7 @@
          // Paper start - rewrite chunk system
          final long gameTime = this.level.getGameTime();
          if (((ca.spottedleaf.moonrise.patches.chunk_system.ticks.ChunkSystemLevelChunkTicks)this.blockTicks).moonrise$isDirty(gameTime)
-@@ -749,7 +_,16 @@
+@@ -735,7 +_,16 @@
          }
      }
  

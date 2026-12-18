@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/block/entity/BeaconBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BeaconBlockEntity.java
-@@ -102,6 +_,8 @@
+@@ -101,6 +_,8 @@
                  case 2:
                      BeaconBlockEntity.this.secondaryPower = BeaconBlockEntity.filterEffect(BeaconMenu.decodeEffect(value));
              }
@@ -9,7 +9,7 @@
          }
  
          @Override
-@@ -301,6 +_,7 @@
+@@ -300,6 +_,7 @@
          // Paper end - beacon activation/deactivation events
          // Paper start - fix MC-153086
          if (this.levels > 0 && !this.beamSections.isEmpty()) {

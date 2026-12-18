@@ -18,7 +18,7 @@
          final int chunkX = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionX(pos);
          final int chunkY = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionY(pos);
          final int chunkZ = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionZ(pos);
-@@ -195,11 +_,14 @@
+@@ -194,11 +_,14 @@
      }
  
      public @Nullable PoiRecord add(final BlockPos pos, final Holder<PoiType> type) {
@@ -34,7 +34,7 @@
      }
  
      public long getCountInRange(final Predicate<Holder<PoiType>> predicate, final BlockPos center, final int radius, final PoiManager.Occupancy occupancy) {
-@@ -371,6 +_,7 @@
+@@ -370,6 +_,7 @@
          }
  
          record.acquireTicket();
@@ -42,20 +42,20 @@
          return Optional.of(record.getPos());
          // Paper end - optimise POI lookup
      }
-@@ -401,9 +_,11 @@
+@@ -400,9 +_,11 @@
      }
  
      public boolean release(final BlockPos pos) {
 -        return this.getOrLoad(SectionPos.asLong(pos))
 +        boolean result = this.getOrLoad(SectionPos.asLong(pos)) // MultiPaper - add temp "result" variable
              .map(section -> section.release(pos))
-             .orElseThrow(() -> Util.pauseInIde(new IllegalStateException("POI never registered at " + pos)));
+             .orElseThrow(() -> DevUtil.pauseInIde(new IllegalStateException("POI never registered at " + pos)));
 +        SetPoiPacket.broadcastUpdate(world, pos); // MultiPaper
 +        return result; // MultiPaper - add temp "result" variable
      }
  
      public boolean exists(final BlockPos pos, final Predicate<Holder<PoiType>> predicate) {
-@@ -439,6 +_,7 @@
+@@ -438,6 +_,7 @@
  
      @Override
      public void setDirty(final long sectionPos) { // Paper - public

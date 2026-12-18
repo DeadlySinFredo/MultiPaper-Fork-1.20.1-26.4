@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
-@@ -419,7 +_,8 @@
+@@ -440,7 +_,8 @@
  
              );
  
@@ -10,7 +10,7 @@
                  this.cserver.getPluginManager().callEvent(event);
              }
  
-@@ -446,7 +_,14 @@
+@@ -467,7 +_,14 @@
          this.disconnect0(new DisconnectionDetails(reason, details.report(), details.bugReportLink(), java.util.Optional.ofNullable(leaveMessage), details.disconnectionReason()));
      }
  

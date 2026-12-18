@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java
-@@ -11,6 +_,8 @@
+@@ -12,6 +_,8 @@
  import net.minecraft.network.protocol.status.ServerStatus;
  import net.minecraft.network.protocol.status.StatusProtocols;
  import net.minecraft.server.MinecraftServer;
@@ -9,7 +9,7 @@
  
  public class ServerHandshakePacketListenerImpl implements ServerHandshakePacketListener {
      private static final Component IGNORE_STATUS_REASON = Component.translatable("disconnect.ignoring_status_request");
-@@ -35,6 +_,17 @@
+@@ -37,6 +_,17 @@
  
      @Override
      public void handleIntention(final ClientIntentionPacket packet) {
@@ -24,13 +24,13 @@
 +        }
 +        // MultiPaper end
 +
-         this.connection.hostname = packet.hostName() + ":" + packet.port(); // CraftBukkit  - set hostname
-         switch (packet.intention()) {
-             case LOGIN:
-@@ -153,12 +_,13 @@
+         ServerConnectionDetails details = ServerConnectionDetails.fromIntentPacket(packet);
+         if (!this.server.acceptsConnection(this.connection, details)) {
+             this.connection.disconnect(CONNECTION_REJECTED_REASON);
+@@ -170,12 +_,13 @@
              String[] split = packet.hostName().split("\00");
              if (!handledByEvent && proxyLogicEnabled) { // Paper
-                 // if (org.spigotmc.SpigotConfig.bungee) { // Paper - comment out, we check above!
+                 // if (io.papermc.paper.configuration.GlobalConfiguration.get().proxies.bungeeCord.enabled) { // Paper - comment out, we check above!
 -                if ((split.length == 3 || split.length == 4) && (ServerHandshakePacketListenerImpl.BYPASS_HOSTCHECK || ServerHandshakePacketListenerImpl.HOST_PATTERN.matcher(split[1]).matches())) { // Paper - Add bypass host check
 +                if ((split.length == 2 || split.length == 3 || split.length == 4) && (ServerHandshakePacketListenerImpl.BYPASS_HOSTCHECK || ServerHandshakePacketListenerImpl.HOST_PATTERN.matcher(split[1]).matches())) { // Paper - Add bypass host check // MultiPaper - Allow for only ip-forwarding
                      // Paper start - Unix domain socket support

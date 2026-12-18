@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/Main.java
 +++ b/net/minecraft/server/Main.java
-@@ -62,6 +_,11 @@
+@@ -63,6 +_,11 @@
  import org.jspecify.annotations.Nullable;
  import org.slf4j.Logger;
  
@@ -12,7 +12,7 @@
  public class Main {
      private static final Logger LOGGER = LogUtils.getLogger();
  
-@@ -116,6 +_,11 @@
+@@ -117,6 +_,11 @@
              org.purpurmc.purpur.PurpurConfig.registerMinecraftDebugCommands = purpurConfiguration.getBoolean("settings.register-minecraft-debug-commands"); // Purpur - register minecraft debug commands
              org.purpurmc.purpur.PurpurConfig.registerMinecraftDisabledCommands = purpurConfiguration.getBoolean("settings.register-minecraft-disabled-commands"); // Purpur - register disabled minecraft commands
              // Purpur end - Add toggle for enchant level clamping - load config files early
@@ -22,5 +22,5 @@
 +            MultiPaperFileSyncer.init(); // MultiPaper
 +            MultiPaperConfigurationLoader.init((File) options.valueOf("multipaper-settings")); // MultiPaper - reload the config incase it was changed during the sync
  
+             io.papermc.paper.configuration.PaperConfigurationsInitializer.load(options); // Paper - load the early global config fields before anything that needs them
              io.papermc.paper.plugin.PluginInitializerManager.load(options); // Paper
-             Bootstrap.bootStrap();

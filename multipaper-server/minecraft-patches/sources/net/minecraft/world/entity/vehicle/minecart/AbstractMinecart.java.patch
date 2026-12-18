@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/vehicle/minecart/AbstractMinecart.java
 +++ b/net/minecraft/world/entity/vehicle/minecart/AbstractMinecart.java
-@@ -46,6 +_,7 @@
+@@ -47,6 +_,7 @@
  import net.minecraft.world.phys.AABB;
  import net.minecraft.world.phys.Vec3;
  import org.jspecify.annotations.Nullable;
@@ -8,7 +8,7 @@
  
  public abstract class AbstractMinecart extends VehicleEntity {
      private static final Vec3 LOWERED_PASSENGER_ATTACHMENT = new Vec3(0.0, 0.0, 0.0);
-@@ -347,7 +_,28 @@
+@@ -367,7 +_,28 @@
          }
  
          this.firstTick = false;

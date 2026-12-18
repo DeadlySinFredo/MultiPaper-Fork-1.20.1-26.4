@@ -27,9 +27,9 @@
      // Paper start - Folia shedulers
      public final io.papermc.paper.threadedregions.EntityScheduler taskScheduler = new io.papermc.paper.threadedregions.EntityScheduler(this);
      private final io.papermc.paper.threadedregions.scheduler.FoliaEntityScheduler apiScheduler = new io.papermc.paper.threadedregions.scheduler.FoliaEntityScheduler(this);
-@@ -351,6 +_,12 @@
-             }
-         }
+@@ -365,6 +_,12 @@
+             relativeFlags.contains(net.minecraft.world.entity.Relative.Z) ? target.z - entity.getZ() : target.z
+         );
  
 +        // MultiPaper start
 +        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(entity);
@@ -37,10 +37,10 @@
 +            newChunkHolder.externalOwner.getConnection().send(new EntityTeleportPacket(entity, location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch()));
 +        }
 +        // MultiPaper end
-         return this.entity.teleport(new TeleportTransition(
-             ((CraftWorld) location.getWorld()).getHandle(),
-             CraftLocation.toVec3(location),
-@@ -433,6 +_,20 @@
+         return entity.teleport(new TeleportTransition(
+             level,
+             position,
+@@ -464,6 +_,20 @@
          return this.getHandle().getId();
      }
  
@@ -61,7 +61,7 @@
      @Override
      public int getFireTicks() {
          return this.getHandle().getRemainingFireTicks();
-@@ -1494,4 +_,15 @@
+@@ -1525,4 +_,15 @@
          return !getHandle().dismountsUnderwater();
      }
      // Purpur end - Ridables

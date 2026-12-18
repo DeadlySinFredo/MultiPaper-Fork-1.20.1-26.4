@@ -95,7 +95,7 @@
       * Get the maximum amount of players which can login to this server.
       *
       * @return the amount of players this server allows
-@@ -788,6 +_,39 @@
+@@ -791,6 +_,39 @@
      public static ServicesManager getServicesManager() {
          return server.getServicesManager();
      }

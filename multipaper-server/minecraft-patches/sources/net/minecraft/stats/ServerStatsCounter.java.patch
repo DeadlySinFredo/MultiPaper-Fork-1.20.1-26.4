@@ -1,7 +1,7 @@
 --- a/net/minecraft/stats/ServerStatsCounter.java
 +++ b/net/minecraft/stats/ServerStatsCounter.java
 @@ -24,6 +_,7 @@
- import java.util.HashMap;
+ import java.util.HashSet;
  import java.util.Map;
  import java.util.Set;
 +import java.util.UUID; // MultiPaper
@@ -23,7 +23,7 @@
          }, map -> map.entrySet().stream().collect(Collectors.groupingBy(entry -> entry.getKey().getType(), Util.toMap())));
 +    private final MinecraftServer server; // MultiPaper
      private final Path file;
-     private final Set<Stat<?>> dirty = Sets.newHashSet();
+     private final Set<Stat<?>> dirty = new HashSet<>();
  
 @@ -65,12 +_,19 @@
  
@@ -51,10 +51,10 @@
              } catch (JsonParseException e) {
                  LOGGER.error("Couldn't parse statistics file {}", file, e);
              }
-@@ -90,15 +_,7 @@
+@@ -89,15 +_,7 @@
  
      public void save() {
-         if (org.spigotmc.SpigotConfig.disableStatSaving) return; // Spigot
+         if (io.papermc.paper.configuration.GlobalConfiguration.get().stats.disableSaving) return; // Spigot
 -        try {
 -            FileUtil.createDirectoriesSafe(this.file.getParent());
 -
@@ -68,7 +68,7 @@
      }
  
      @Override
-@@ -126,11 +_,11 @@
+@@ -119,11 +_,11 @@
              );
      }
  

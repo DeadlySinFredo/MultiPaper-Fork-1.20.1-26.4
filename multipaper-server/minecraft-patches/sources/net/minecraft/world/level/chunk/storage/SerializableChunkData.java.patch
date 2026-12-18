@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
 +++ b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
-@@ -92,6 +_,7 @@
+@@ -108,6 +_,7 @@
      List<CompoundTag> blockEntities,
      CompoundTag structureData
      , net.minecraft.nbt.@Nullable Tag persistentDataContainer // CraftBukkit - persistentDataContainer
@@ -8,7 +8,7 @@
  ) {
      private static final Codec<List<SavedTick<Block>>> BLOCK_TICKS_CODEC = SavedTick.codec(BuiltInRegistries.BLOCK.byNameCodec()).listOf();
      private static final Codec<List<SavedTick<Fluid>>> FLUID_TICKS_CODEC = SavedTick.codec(BuiltInRegistries.FLUID.byNameCodec()).listOf();
-@@ -245,6 +_,7 @@
+@@ -275,6 +_,7 @@
              blockEntities,
              structureData
              , chunkData.get("ChunkBukkitValues") // CraftBukkit - ChunkBukkitValues
@@ -16,7 +16,7 @@
          );
      }
  
-@@ -356,6 +_,10 @@
+@@ -386,6 +_,10 @@
                  postLoadChunk(level, this.entities, this.blockEntities),
                  BlendingData.unpack(this.blendingData)
              );
@@ -27,7 +27,7 @@
          } else {
              ProtoChunkTicks<Block> blockTicks = ProtoChunkTicks.load(this.packedTicks.blocks());
              ProtoChunkTicks<Fluid> fluidTicks = ProtoChunkTicks.load(this.packedTicks.fluids());
-@@ -391,6 +_,8 @@
+@@ -423,6 +_,8 @@
          Heightmap.primeHeightmaps(chunk, toPrime);
          chunk.setAllStarts(unpackStructureStart(StructurePieceSerializationContext.fromLevel(level), this.structureData, level.getSeed()));
          chunk.setAllReferences(unpackStructureReferences(level.registryAccess(), pos, this.structureData));
@@ -36,7 +36,7 @@
  
          for (int sectionIndex = 0; sectionIndex < this.postProcessingSections.length; sectionIndex++) {
              ShortList postProcessingSection = this.postProcessingSections[sectionIndex];
-@@ -520,6 +_,7 @@
+@@ -554,6 +_,7 @@
              blockEntities,
              structureData
              , persistentDataContainer // CraftBukkit - persistentDataContainer
@@ -44,15 +44,15 @@
          );
      }
  
-@@ -530,6 +_,7 @@
+@@ -564,6 +_,7 @@
          tag.putInt("zPos", this.chunkPos.z());
          tag.putLong("LastUpdate", this.lastUpdateTime);
          tag.putLong("InhabitedTime", this.inhabitedTime);
 +        if (this.shouldSave) tag.putBoolean("shouldSave", true); // MultiPaper
-         tag.putString("Status", BuiltInRegistries.CHUNK_STATUS.getKey(this.chunkStatus).toString());
+         tag.putString("status", BuiltInRegistries.CHUNK_STATUS.getKey(this.chunkStatus).toString());
          tag.storeNullable("blending_data", BlendingData.Packed.CODEC, this.blendingData);
-         tag.storeNullable("below_zero_retrogen", BelowZeroRetrogen.CODEC, this.belowZeroRetrogen);
-@@ -647,8 +_,22 @@
+         tag.storeNullable("retrogen", RetroGen.CODEC, this.retroGen);
+@@ -689,8 +_,22 @@
                          }
                      }
                  }

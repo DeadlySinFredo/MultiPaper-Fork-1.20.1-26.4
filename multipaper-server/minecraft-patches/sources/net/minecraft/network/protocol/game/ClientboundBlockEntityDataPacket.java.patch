@@ -4,17 +4,17 @@
      private final CompoundTag tag;
  
      public static ClientboundBlockEntityDataPacket create(
--        final BlockEntity blockEntity, final BiFunction<BlockEntity, RegistryAccess, CompoundTag> updateTagSaver
-+        final BlockEntity blockEntity, final BiFunction<BlockEntity, RegistryAccess, CompoundTag> updateTagSaver, final boolean sanitizeNbt // MultiPaper
+-        final BlockEntity blockEntity, final BiFunction<BlockEntity, HolderGetter.Provider, CompoundTag> updateTagSaver
++        final BlockEntity blockEntity, final BiFunction<BlockEntity, HolderGetter.Provider, CompoundTag> updateTagSaver, final boolean sanitizeNbt // MultiPaper
      ) {
-         RegistryAccess registryAccess = blockEntity.getLevel().registryAccess();
+         HolderGetter.Provider registryAccess = blockEntity.getLevel().registryAccess();
 -        return new ClientboundBlockEntityDataPacket(blockEntity.getBlockPos(), blockEntity.getType(), blockEntity.sanitizeSentNbt(updateTagSaver.apply(blockEntity, registryAccess))); // Paper - Sanitize sent data
 +        CompoundTag tag = updateTagSaver.apply(blockEntity, registryAccess); // MultiPaper
 +        return new ClientboundBlockEntityDataPacket(blockEntity.getBlockPos(), blockEntity.getType(), sanitizeNbt ? blockEntity.sanitizeSentNbt(tag) : tag); // Paper - Sanitize sent data // MultiPaper - Skip nbt sanitization when syncing between servers
 +    }
 +
 +    public static ClientboundBlockEntityDataPacket create(
-+        final BlockEntity blockEntity, final BiFunction<BlockEntity, RegistryAccess, CompoundTag> updateTagSaver
++        final BlockEntity blockEntity, final BiFunction<BlockEntity, HolderGetter.Provider, CompoundTag> updateTagSaver
 +    ) {
 +        return create(blockEntity, updateTagSaver, true); // MultiPaper - Sanitize sent data (Paper compatibility)
      }

@@ -1,19 +1,19 @@
 --- a/net/minecraft/server/commands/PardonCommand.java
 +++ b/net/minecraft/server/commands/PardonCommand.java
-@@ -1,9 +_,12 @@
+@@ -1,10 +_,12 @@
  package net.minecraft.server.commands;
  
  import com.mojang.brigadier.CommandDispatcher;
 +import com.mojang.brigadier.StringReader;
  import com.mojang.brigadier.exceptions.CommandSyntaxException;
  import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+ import com.mojang.brigadier.suggestion.SuggestionProvider;
  import java.util.Collection;
 +import java.util.Collections;
-+
+ import net.minecraft.commands.CommandPermissionLevels;
  import net.minecraft.commands.CommandSourceStack;
  import net.minecraft.commands.Commands;
- import net.minecraft.commands.SharedSuggestionProvider;
-@@ -11,6 +_,8 @@
+@@ -14,6 +_,8 @@
  import net.minecraft.network.chat.Component;
  import net.minecraft.server.players.NameAndId;
  import net.minecraft.server.players.UserBanList;
@@ -22,12 +22,12 @@
  
  public class PardonCommand {
      private static final SimpleCommandExceptionType ERROR_NOT_BANNED = new SimpleCommandExceptionType(Component.translatable("commands.pardon.failed"));
-@@ -20,7 +_,7 @@
+@@ -26,7 +_,7 @@
              Commands.literal("pardon")
-                 .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                 .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
                  .then(
 -                    Commands.argument("targets", GameProfileArgument.gameProfile())
-+                    Commands.argument("targets", new BanListGameProfileArgument()) // MultiPaper - also get gameprofiles from the ban list
-                         .suggests((c, p) -> SharedSuggestionProvider.suggest(c.getSource().getServer().getPlayerList().getBans().getUserList(), p))
++                    Commands.argument("targets", new BanListGameProfileArgument().toBrigadier()) // MultiPaper - also get gameprofiles from the ban list (26.4: arguments are SerializableArgument, wrapped for brigadier)
+                         .suggests(SUGGEST_BANNED_PLAYER)
                          .executes(c -> pardonPlayers(c.getSource(), GameProfileArgument.getGameProfiles(c, "targets")))
                  )

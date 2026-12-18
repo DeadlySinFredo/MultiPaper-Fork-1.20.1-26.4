@@ -1,15 +1,15 @@
 --- a/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
 +++ b/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
-@@ -231,7 +_,7 @@
+@@ -239,7 +_,7 @@
  
-         final boolean hiddenChanged = hasMapInvisibilityItemEquipped(tickingPlayer) ? this.hiddenPlayerMarkers.add(name) : this.hiddenPlayerMarkers.remove(name);
-         if (hiddenChanged) {
--            this.setDecorationsDirty();
-+            this.setDecorationsDirty(net.minecraft.world.level.saveddata.maps.MapDecorationTypes.PLAYER); // MultiPaper - player marker visibility is transient, do not save
+             final boolean hiddenChanged = hasMapInvisibilityItemEquipped(tickingPlayer) ? this.hiddenPlayerMarkers.add(name) : this.hiddenPlayerMarkers.remove(name);
+             if (hiddenChanged) {
+-                this.setDecorationsDirty();
++                this.setDecorationsDirty(net.minecraft.world.level.saveddata.maps.MapDecorationTypes.PLAYER); // MultiPaper - player marker visibility is transient, do not save
+             }
          }
  
-         this.addStaticDecorations(tickingPlayer.level(), itemStack);
-@@ -377,7 +_,8 @@
+@@ -402,7 +_,8 @@
              this.trackedDecorationCount--;
          }
  
@@ -19,7 +19,7 @@
      }
  
      public static void addTargetDecoration(final ItemStack itemStack, final BlockPos position, final String key, final Holder<MapDecorationType> decorationType) {
-@@ -414,7 +_,7 @@
+@@ -439,7 +_,7 @@
                      this.trackedDecorationCount++;
                  }
  
@@ -28,7 +28,7 @@
              }
          }
      }
-@@ -509,7 +_,9 @@
+@@ -534,7 +_,9 @@
          }
      }
  

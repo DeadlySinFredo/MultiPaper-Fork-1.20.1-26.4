@@ -17,7 +17,7 @@
  import net.minecraft.world.InteractionHand;
  import net.minecraft.world.InteractionResult;
  import net.minecraft.world.MenuProvider;
-@@ -48,14 +_,25 @@
+@@ -49,14 +_,25 @@
  import net.minecraft.world.level.LevelAccessor;
  import net.minecraft.world.level.LevelReader;
  import net.minecraft.world.level.ScheduledTickAccess;
@@ -34,16 +34,16 @@
 +import net.minecraft.world.level.block.GrindstoneBlock;
 +import net.minecraft.world.level.block.LoomBlock;
  import net.minecraft.world.level.block.Mirror;
+ import net.minecraft.world.level.block.NoteBlock;
  import net.minecraft.world.level.block.Portal;
  import net.minecraft.world.level.block.RenderShape;
  import net.minecraft.world.level.block.Rotation;
 +import net.minecraft.world.level.block.SmithingTableBlock;
- import net.minecraft.world.level.block.SoundType;
 +import net.minecraft.world.level.block.StonecutterBlock;
  import net.minecraft.world.level.block.SupportType;
  import net.minecraft.world.level.block.entity.BlockEntity;
  import net.minecraft.world.level.block.entity.BlockEntityTicker;
-@@ -81,6 +_,10 @@
+@@ -84,6 +_,10 @@
  import net.minecraft.world.phys.shapes.Shapes;
  import net.minecraft.world.phys.shapes.VoxelShape;
  import org.jspecify.annotations.Nullable;
@@ -54,7 +54,7 @@
  
  public abstract class BlockBehaviour implements FeatureElement {
      protected static final Direction[] UPDATE_SHAPE_ORDER = new Direction[]{
-@@ -989,6 +_,37 @@
+@@ -1003,6 +_,37 @@
          }
  
          public InteractionResult useWithoutItem(final Level level, final Player player, final BlockHitResult hitResult) {

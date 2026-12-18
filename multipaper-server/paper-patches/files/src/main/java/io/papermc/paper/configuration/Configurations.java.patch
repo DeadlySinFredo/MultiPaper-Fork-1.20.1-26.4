@@ -1,6 +1,6 @@
 --- a/src/main/java/io/papermc/paper/configuration/Configurations.java
 +++ b/src/main/java/io/papermc/paper/configuration/Configurations.java
-@@ -117,6 +_,21 @@
+@@ -168,6 +_,21 @@
          }
      }
  
@@ -19,18 +19,18 @@
 +    }
 +    // MultiPaper end - allow command line override
 +
-     protected G initializeGlobalConfiguration(final RegistryAccess registryAccess, final CheckedFunction<ConfigurationNode, G, SerializationException> creator) throws ConfigurateException {
+     protected G initializeGlobalConfiguration(final ContextMap contextMap, final CheckedFunction<ConfigurationNode, G, SerializationException> creator) throws ConfigurateException {
          final Path configFile = this.globalFolder.resolve(this.globalConfigFileName);
-         final YamlConfigurationLoader loader = this.createGlobalLoaderBuilder(registryAccess)
-@@ -133,6 +_,7 @@
+         final YamlConfigurationLoader loader = this.createGlobalLoaderBuilder(contextMap)
+@@ -184,6 +_,7 @@
              this.verifyGlobalConfigVersion(node);
          }
-         this.applyGlobalConfigTransformations(node);
+         this.applyGlobalConfigTransformations(contextMap, node);
 +        setFromProperties("paper.global.", node); // MultiPaper - allow command line override
          final G instance = creator.apply(node);
-         trySaveFileNode(loader, node, configFile.toString());
+         this.trySaveFileNode(loader, node, configFile.toString());
          return instance;
-@@ -172,6 +_,7 @@
+@@ -236,6 +_,7 @@
              this.verifyWorldConfigVersion(contextMap, node);
          }
          this.applyWorldConfigTransformations(contextMap, node, null);

@@ -9,7 +9,7 @@
  public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
      private static final float AVERAGE_PACKETS_SMOOTHING = 0.75F;
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -680,6 +_,9 @@
+@@ -645,6 +_,9 @@
      public void disconnect(final DisconnectionDetails details) {
          this.preparing = false; // Spigot
          this.clearPacketQueue(); // Paper - Optimize network

@@ -1,16 +1,25 @@
 package puregero.multipaper;
 
 import com.mojang.brigadier.StringReader;
+import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.arguments.GameProfileArgument;
+import net.minecraft.commands.arguments.SerializableArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.players.UserBanListEntry;
 
+import java.util.Collection;
 import java.util.Collections;
+import java.util.concurrent.CompletableFuture;
 
-public class BanListGameProfileArgument extends GameProfileArgument {
+// 26.4: GameProfileArgument can no longer be extended, so this wraps it and reports its type (clients see a game profile argument)
+public class BanListGameProfileArgument implements SerializableArgument<GameProfileArgument.Result> {
     @Override
-    public GameProfileArgument.Result parse(StringReader stringReader) throws CommandSyntaxException {
+    public GameProfileArgument.Result parse(StringReader stringReader, ParseContext context) throws CommandSyntaxException {
         int cursor = stringReader.getCursor();
 
         while(stringReader.canRead() && stringReader.peek() != ' ') {
@@ -27,6 +36,21 @@ public class BanListGameProfileArgument extends GameProfileArgument {
 
         stringReader.setCursor(cursor);
 
-        return super.parse(stringReader);
+        return GameProfileArgument.INSTANCE.parse(stringReader, context);
+    }
+
+    @Override
+    public CompletableFuture<Suggestions> listSuggestions(CommandContext<? extends SuggestionContext> context, SuggestionsBuilder builder) throws CommandSyntaxException {
+        return GameProfileArgument.INSTANCE.listSuggestions(context, builder);
+    }
+
+    @Override
+    public SerializableArgument.Type<GameProfileArgument> type() {
+        return GameProfileArgument.TYPE;
+    }
+
+    @Override
+    public Collection<String> getExamples() {
+        return GameProfileArgument.INSTANCE.getExamples();
     }
 }

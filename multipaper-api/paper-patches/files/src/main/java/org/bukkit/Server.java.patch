@@ -91,7 +91,7 @@
       * Get the maximum amount of players which can login to this server.
       *
       * @return the amount of players this server allows
-@@ -717,6 +_,33 @@
+@@ -720,6 +_,33 @@
       */
      @NotNull
      public ServicesManager getServicesManager();
