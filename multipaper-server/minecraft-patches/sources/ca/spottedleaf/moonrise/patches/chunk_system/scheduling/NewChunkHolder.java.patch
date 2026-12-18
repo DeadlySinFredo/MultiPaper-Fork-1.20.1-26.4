@@ -126,7 +126,7 @@
                          if (holder.setNeighbourFullLoaded(-dx, -dz)) {
                              changedFullStatus.add(holder);
                          }
-@@ -1464,6 +_,7 @@
+@@ -1470,6 +_,7 @@
          final ChunkCompletion completion = new ChunkCompletion(newChunk, newStatus);
          CHUNK_COMPLETION_ARRAY_HANDLE.setVolatile(this.chunkCompletions, newStatus.getIndex(), completion);
          this.lastChunkCompletion = completion;
@@ -134,7 +134,7 @@
  
          final ChunkStatus requestedGenStatus = this.requestedGenStatus;
  
-@@ -1542,6 +_,8 @@
+@@ -1548,6 +_,8 @@
  
              this.scheduleNeighbours(needsScheduling, scheduleList);
          }
@@ -143,16 +143,16 @@
      }
  
      private void scheduleNeighbours(final List<NewChunkHolder> needsScheduling, final List<ChunkProgressionTask> scheduleList) {
-@@ -1708,6 +_,8 @@
+@@ -1718,6 +_,8 @@
              return false;
          }
          try {
 +            chunk.tryMarkSaved(); // MultiPaper - set as saved before serializing
 +            if (unloading) MultiPaper.willSaveChunk(this.world, this.chunkX, this.chunkZ); // MultiPaper
-             final SerializableChunkData chunkData = SerializableChunkData.copyOf(this.world, chunk);
-             PlatformHooks.get().chunkSyncSave(this.world, chunk, chunkData);
+             final SerializableChunkData chunkData;
  
-@@ -1766,29 +_,16 @@
+             DO_NOT_COPY_SAVED_DATA.set(Boolean.valueOf(unloading));
+@@ -1783,29 +_,16 @@
                      // we have no entities to add to the existing chunk
                      return false;
                  }
@@ -188,7 +188,7 @@
              }
  
              final CompoundTag save = entities.save();
-@@ -1796,6 +_,7 @@
+@@ -1813,6 +_,7 @@
                  return false;
              }
  

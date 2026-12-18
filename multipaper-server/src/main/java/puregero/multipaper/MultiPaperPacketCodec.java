@@ -30,7 +30,10 @@ public final class MultiPaperPacketCodec {
 
     private static ProtocolInfo<ServerGamePacketListener> serverbound() {
         if (serverbound == null) {
-            serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(MinecraftServer.getServer().registryAccess()), () -> true) /* context: allow creative-slot packets from any sender */;
+            serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(MinecraftServer.getServer().registryAccess()), new GameProtocols.Context() { // context: allow creative-slot and command block packets from any sender
+                @Override public boolean hasInfiniteMaterials() { return true; }
+                @Override public boolean canUseCommandBlocks() { return true; } // MultiPaper - 26.3 added this to Context
+            });
         }
         return serverbound;
     }

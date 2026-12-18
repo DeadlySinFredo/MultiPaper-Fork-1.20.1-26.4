@@ -200,7 +200,7 @@ public class MultiPaperEntitiesHandler {
         if (packet instanceof ClientboundMoveEntityPacket moveEntityPacket) {
             VecDeltaCodec vecDeltaCodec = new VecDeltaCodec();
             vecDeltaCodec.setBase(entity.position());
-            Vec3 vector = vecDeltaCodec.decode(moveEntityPacket.getXa(), moveEntityPacket.getYa(), moveEntityPacket.getZa());
+            Vec3 vector = moveEntityPacket.getPositionDelta().decode(vecDeltaCodec).endPosition(); // MultiPaper - 26.3 delta can be stepped, use the end position
             if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(ChunkPos.containing(new BlockPos((int) vector.x, (int) vector.y, (int) vector.z)))) {
                 setRemovedRecursive(entity);
                 return;
@@ -214,7 +214,7 @@ public class MultiPaperEntitiesHandler {
             }
             entity.onGround = moveEntityPacket.isOnGround();
         } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket positionSyncPacket) { // MultiPaper - 1.21.4 position sync
-            if (!teleportEntity(entity, positionSyncPacket.values(), positionSyncPacket.onGround())) return;
+            if (!teleportEntity(entity, new net.minecraft.world.entity.PositionMoveRotation(positionSyncPacket.position().endPosition(), Vec3.ZERO, positionSyncPacket.yRot(), positionSyncPacket.xRot()), positionSyncPacket.onGround())) return;
         } else if (packet instanceof ClientboundTeleportEntityPacket teleportEntityPacket) {
             if (!teleportEntity(entity, net.minecraft.world.entity.PositionMoveRotation.calculateAbsolute(net.minecraft.world.entity.PositionMoveRotation.of(entity), teleportEntityPacket.change(), teleportEntityPacket.relatives()), teleportEntityPacket.onGround())) return;
         } else if (packet instanceof ClientboundSetEntityMotionPacket setEntityMotionPacket) {

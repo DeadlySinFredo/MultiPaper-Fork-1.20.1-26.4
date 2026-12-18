@@ -1,6 +1,6 @@
 --- a/net/minecraft/network/Connection.java
 +++ b/net/minecraft/network/Connection.java
-@@ -55,6 +_,8 @@
+@@ -54,6 +_,8 @@
  import org.slf4j.Marker;
  import org.slf4j.MarkerFactory;
  
@@ -9,7 +9,7 @@
  public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
      private static final float AVERAGE_PACKETS_SMOOTHING = 0.75F;
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -669,6 +_,9 @@
+@@ -680,6 +_,9 @@
      public void disconnect(final DisconnectionDetails details) {
          this.preparing = false; // Spigot
          this.clearPacketQueue(); // Paper - Optimize network

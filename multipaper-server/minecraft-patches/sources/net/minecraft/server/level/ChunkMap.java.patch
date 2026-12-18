@@ -10,7 +10,7 @@
  public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerProvider, GeneratingChunkMap {
      private static final ChunkResult<List<ChunkAccess>> UNLOADED_CHUNK_LIST_RESULT = ChunkResult.error("Unloaded chunks found in range");
      private static final CompletableFuture<ChunkResult<List<ChunkAccess>>> UNLOADED_CHUNK_LIST_FUTURE = CompletableFuture.completedFuture(
-@@ -172,6 +_,8 @@
+@@ -171,6 +_,8 @@
      }
      // Paper end
  
@@ -19,7 +19,7 @@
      public ChunkMap(
          final ServerLevel level,
          final LevelStorageSource.LevelStorageAccess levelStorage,
-@@ -750,6 +_,16 @@
+@@ -749,6 +_,16 @@
          for (int i = 0; i < size; ++i) {
              final LevelChunk levelChunk = raw[i];
  
@@ -36,7 +36,7 @@
              if (!this.isChunkNearPlayer((ChunkMap)(Object)this, levelChunk.getPos(), levelChunk)) {
                  continue;
              }
-@@ -892,7 +_,7 @@
+@@ -891,7 +_,7 @@
      }
  
      private boolean skipPlayer(final ServerPlayer player) {
@@ -45,7 +45,7 @@
      }
  
      private void updatePlayerStatus(final ServerPlayer player, final boolean added) {
-@@ -1061,6 +_,7 @@
+@@ -1094,6 +_,7 @@
      }
  
      private void newTrackerTick() {
@@ -53,7 +53,7 @@
          this.iteratingTrackerEntities = true;
          try {
              final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.world.entity.Entity> trackerEntities = this.trackerEntities;
-@@ -1071,9 +_,12 @@
+@@ -1104,9 +_,12 @@
                  if (tracker == null) {
                      continue;
                  }
@@ -68,7 +68,7 @@
                      tracker.serverEntity.sendChanges();
                  }
              }
-@@ -1338,15 +_,26 @@
+@@ -1367,15 +_,26 @@
  
          @Override
          public void sendToTrackingPlayers(final Packet<? super ClientGamePacketListener> packet) {
@@ -97,12 +97,12 @@
                  player.connection.send(packet);
              }
          }
-@@ -1378,7 +_,7 @@
+@@ -1407,7 +_,7 @@
  
          public void updatePlayer(final ServerPlayer player) {
              org.spigotmc.AsyncCatcher.catchOp("player tracker update"); // Spigot
 -            if (player != this.entity) {
 +            if (player != this.entity && MultiPaper.isRealPlayer(player)) { // MultiPaper - don't track for external players
-                 // Paper start - remove allocation of Vec3D here
+                 // Paper start - remove allocation of Vec3 here
                  // Vec3 deltaToPlayer = player.position().subtract(this.entity.position());
                  double deltaToPlayerX = player.getX() - this.entity.getX();

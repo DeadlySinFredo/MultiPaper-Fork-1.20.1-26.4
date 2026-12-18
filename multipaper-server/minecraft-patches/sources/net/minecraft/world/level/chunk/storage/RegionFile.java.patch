@@ -1,17 +1,17 @@
 --- a/net/minecraft/world/level/chunk/storage/RegionFile.java
 +++ b/net/minecraft/world/level/chunk/storage/RegionFile.java
-@@ -860,6 +_,7 @@
+@@ -842,6 +_,7 @@
      }
  
-     public boolean hasChunk(final ChunkPos pos) {
+     public synchronized boolean hasChunk(final ChunkPos pos) { // Paper - rewrite chunk system; avoid reading the header during recalculation
 +        if (true) return true; // MultiPaper - always return true
          return this.getOffset(pos) != 0;
      }
  
-@@ -869,6 +_,7 @@
+@@ -851,6 +_,7 @@
  
      @Override
-     public void close() throws IOException {
+     public synchronized void close() throws IOException { // Paper - rewrite chunk system; prevent closing the file during recalculation
 +        if (this.file == null) return; // MultiPaper - region files of the master have no local file
          try {
              this.padToFullSector();

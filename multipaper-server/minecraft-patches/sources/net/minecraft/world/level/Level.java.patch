@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -101,6 +_,7 @@
+@@ -99,6 +_,7 @@
  import org.bukkit.craftbukkit.block.CraftBlockState;
  import org.bukkit.craftbukkit.block.data.CraftBlockData;
  import org.bukkit.entity.SpawnCategory;
@@ -8,7 +8,7 @@
  // CraftBukkit end
  
  public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevel, ca.spottedleaf.moonrise.patches.chunk_system.world.ChunkSystemEntityGetter { // Paper - rewrite chunk system // Paper - optimise collisions
-@@ -1205,7 +_,7 @@
+@@ -1198,7 +_,7 @@
                  this.setBlocksDirty(pos, oldState, newState);
              }
  
@@ -17,7 +17,7 @@
                  this.sendBlockUpdated(pos, oldState, blockState, updateFlags);
              }
  
-@@ -1550,6 +_,7 @@
+@@ -1551,6 +_,7 @@
              if (ticker.isRemoved()) {
                  toRemove.add(ticker); // Paper - Fix MC-117075 use removeAll
              } else if (tickBlockEntities && this.shouldTickBlocksAt(ticker.getPos())) {

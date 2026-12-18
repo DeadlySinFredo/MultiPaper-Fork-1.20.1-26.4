@@ -21,7 +21,7 @@
  
  public class HopperBlockEntity extends RandomizableContainerBlockEntity implements Hopper {
      public static final int MOVE_ITEM_SPEED = 8;
-@@ -255,7 +_,7 @@
+@@ -257,7 +_,7 @@
                          origItemStack.setCount(originalItemCount - movedItemCount + remainingItemCount);
                      }
                      hopper.setItem(i, origItemStack);
@@ -30,7 +30,7 @@
                      return true;
                  }
                  origItemStack.setCount(originalItemCount);
-@@ -285,6 +_,20 @@
+@@ -286,6 +_,20 @@
              }
          }
  
@@ -51,7 +51,7 @@
          final ItemStack remainingItem = addItem(container, hopper, movedItem, null);
          final int remainingItemCount = remainingItem.getCount();
          if (remainingItemCount != movedItemCount) {
-@@ -479,7 +_,12 @@
+@@ -503,7 +_,12 @@
          BlockPos blockPos = BlockPos.containing(hopper.getLevelX(), hopper.getLevelY() + 1.0, hopper.getLevelZ());
          BlockState blockState = level.getBlockState(blockPos);
          Container container = getSourceContainer(level, hopper, blockPos, blockState);
@@ -64,8 +64,8 @@
 +        // MultiPaper end
              Direction direction = Direction.DOWN;
              skipPullModeEventFire = skipHopperEvents; // Paper - Perf: Optimize Hoppers
- 
-@@ -574,6 +_,7 @@
+             final long disallowedSlots = callPrepareTransferEvent(level, container, hopper, false); // Paper - Add PrepareHopperTransferEvent
+@@ -600,6 +_,7 @@
          final @Nullable Container from, final Container container, ItemStack itemStack, final int slot, final @Nullable Direction direction
      ) {
          ItemStack current = container.getItem(slot);
@@ -73,7 +73,7 @@
          if (canPlaceItemInContainer(container, itemStack, slot, direction)) {
              boolean success = false;
              boolean wasEmpty = container.isEmpty();
-@@ -608,6 +_,7 @@
+@@ -634,6 +_,7 @@
                      hopperBlockEntity.setCooldown(hopperBlockEntity.level.spigotConfig.hopperTransfer - skipTickCount); // Spigot
                  }
  

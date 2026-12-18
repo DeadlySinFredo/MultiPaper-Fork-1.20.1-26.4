@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/World.java
 +++ b/src/main/java/org/bukkit/World.java
-@@ -409,6 +_,26 @@
+@@ -464,6 +_,26 @@
      @Deprecated(since = "1.14")
      public boolean isChunkInUse(int x, int z);
  

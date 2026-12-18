@@ -16,7 +16,7 @@
 +        // MultiPaper start - Check if this is a MultiPaper peer connection
 +        for (String part : packet.hostName().split("\00")) {
 +            if (part.equals(MultiPaper.getConnection().secret)) {
-+                server.getConnection().pending.remove(connection);
++                server.getConnection().pendingConnections.remove(connection);
 +                server.getConnection().getConnections().remove(connection);
 +                new ExternalServerConnection(connection.channel);
 +                return;

@@ -102,7 +102,7 @@
 +
 +        if (blockPos instanceof BlockPos.MutableBlockPos) {
 +            // Let's make it not mutable...
-+            blockPos = new BlockPos(blockPos);
++            blockPos = blockPos.immutable(); // MultiPaper - 26.3 removed BlockPos(Vec3i)
 +        }
 +
 +        this.addToBroadcastMap();

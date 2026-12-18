@@ -12,7 +12,7 @@
          final RegionDataController taskController = getControllerFor(world, type);
  
          final ImmediateCallbackCompletion callbackInfo = new ImmediateCallbackCompletion();
-@@ -873,6 +_,11 @@
+@@ -877,6 +_,11 @@
          }, true, priority);
  
          try {

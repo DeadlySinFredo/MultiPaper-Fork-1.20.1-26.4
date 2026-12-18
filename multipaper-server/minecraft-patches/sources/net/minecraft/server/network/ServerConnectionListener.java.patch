@@ -1,15 +1,15 @@
 --- a/net/minecraft/server/network/ServerConnectionListener.java
 +++ b/net/minecraft/server/network/ServerConnectionListener.java
-@@ -54,7 +_,7 @@
-     }
+@@ -50,7 +_,7 @@
+     private volatile @Nullable UUID sessionId;
+     private final List<ChannelFuture> channels = Collections.synchronizedList(Lists.newArrayList());
+     private final List<Connection> connections = Collections.synchronizedList(Lists.newArrayList());
+-    private final Queue<Connection> pendingConnections = new ConcurrentLinkedQueue<>();
++    public final Queue<Connection> pendingConnections = new ConcurrentLinkedQueue<>(); // MultiPaper - make public
  
-     // Paper start - prevent blocking on adding a new connection while the server is ticking
--    private final java.util.Queue<Connection> pending = new java.util.concurrent.ConcurrentLinkedQueue<>();
-+    public final java.util.Queue<Connection> pending = new java.util.concurrent.ConcurrentLinkedQueue<>(); // MultiPaper - make public
-     private static final boolean disableFlushConsolidation = Boolean.getBoolean("Paper.disableFlushConsolidate"); // Paper - Optimize network
- 
-     private final void addPending() {
-@@ -149,7 +_,7 @@
+     public ServerConnectionListener(final MinecraftServer server) {
+         this.server = server;
+@@ -140,7 +_,7 @@
                          )
                          .group(eventLoopGroupHolder.eventLoopGroup())
                          .localAddress(address) // Paper - Unix domain socket support

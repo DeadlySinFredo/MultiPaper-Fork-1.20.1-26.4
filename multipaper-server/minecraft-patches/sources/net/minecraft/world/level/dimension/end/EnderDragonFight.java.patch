@@ -9,15 +9,15 @@
  
  public class EnderDragonFight extends SavedData {
      private static final Logger LOGGER = LogUtils.getLogger();
-@@ -103,6 +_,7 @@
-     public @Nullable DragonRespawnStage respawnStage;
+@@ -105,6 +_,7 @@
      private int respawnTime;
      public List<EntityReference<EndCrystal>> respawnCrystals;
+     public boolean emptyCrystalRespawnAllowed = false; // Paper - Support allowing the dragon to respawn if no crystals are found
 +    private long gatewaysSeed; // MultiPaper - add ender dragon fight syncing
      public static final Codec<EnderDragonFight> CODEC = RecordCodecBuilder.create(
          i -> i.group(
                  ExtraCodecs.optionalAlwaysPresentFieldOf(Codec.BOOL, "needs_state_scanning", true).forGetter(fight -> fight.needsStateScanning),
-@@ -151,10 +_,11 @@
+@@ -157,10 +_,11 @@
          this.level = level;
          this.origin = origin;
          this.dragonEvent = new ServerBossEvent(
@@ -30,7 +30,7 @@
          // Paper start - Add config to disable ender dragon legacy check
          if (this.isDirty() && !level.paperConfig().entities.spawning.scanForLegacyEnderDragon) {
              this.needsStateScanning = false;
-@@ -169,6 +_,32 @@
+@@ -175,6 +_,32 @@
          }
      }
  
@@ -63,7 +63,7 @@
      @Deprecated
      @VisibleForTesting
      public void skipArenaLoadedCheck() {
-@@ -183,7 +_,8 @@
+@@ -189,7 +_,8 @@
          }
  
          if (!this.dragonEvent.getPlayers().isEmpty()) {
@@ -73,7 +73,7 @@
              if (!this.isArenaLoaded()) {
                  return;
              }
-@@ -259,6 +_,7 @@
+@@ -265,6 +_,7 @@
          }
  
          this.setDirty();
@@ -81,7 +81,7 @@
      }
  
      private void findOrCreateDragon() {
-@@ -270,6 +_,7 @@
+@@ -276,6 +_,7 @@
              LOGGER.debug("Haven't seen our dragon, but found another one to use.");
              this.dragonUUID = entities.get(0).getUUID();
              this.setDirty();
@@ -89,7 +89,7 @@
          }
      }
  
-@@ -293,6 +_,7 @@
+@@ -300,6 +_,7 @@
          }
  
          this.setDirty();
@@ -97,7 +97,7 @@
      }
  
      private boolean hasActiveExitPortal() {
-@@ -427,6 +_,7 @@
+@@ -434,6 +_,7 @@
              this.hasPreviouslyKilledDragon = true;
              this.dragonKilled = true;
              this.setDirty();
@@ -105,7 +105,7 @@
          }
      }
  
-@@ -454,6 +_,7 @@
+@@ -461,6 +_,7 @@
              int z = Mth.floor(96.0 * Math.sin(2.0 * (-Math.PI + (Math.PI / 20) * gateway)));
              this.spawnNewGateway(new BlockPos(x, 75, z));
              this.setDirty();
@@ -113,7 +113,7 @@
              return true; // Paper - More DragonBattle API
          }
          return false; // Paper - More DragonBattle API
-@@ -505,6 +_,7 @@
+@@ -512,6 +_,7 @@
              this.dragonUUID = dragon.getUUID();
              this.resetSpikeCrystals(); // Paper - Reset ender crystals on dragon spawn
              this.setDirty();
@@ -121,7 +121,7 @@
          }
  
          return dragon;
-@@ -546,6 +_,7 @@
+@@ -554,6 +_,7 @@
          this.resetSpikeCrystals();
          this.spawnExitPortal(true);
          this.setDirty();
@@ -129,7 +129,7 @@
      }
  
      public boolean hasPreviouslyKilledDragon() {
-@@ -626,6 +_,7 @@
+@@ -634,6 +_,7 @@
              this.spawnExitPortal(false);
              this.respawnCrystals = crystals.stream().map(EntityReference::of).toList();
              this.setDirty();

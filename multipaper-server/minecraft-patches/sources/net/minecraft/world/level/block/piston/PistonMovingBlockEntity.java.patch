@@ -1,14 +1,14 @@
 --- a/net/minecraft/world/level/block/piston/PistonMovingBlockEntity.java
 +++ b/net/minecraft/world/level/block/piston/PistonMovingBlockEntity.java
-@@ -7,6 +_,7 @@
+@@ -6,6 +_,7 @@
  import net.minecraft.core.HolderLookup;
  import net.minecraft.core.registries.Registries;
  import net.minecraft.nbt.CompoundTag;
 +import net.minecraft.server.level.ServerLevel;
- import net.minecraft.server.level.ServerPlayer;
  import net.minecraft.util.Mth;
  import net.minecraft.world.entity.Entity;
-@@ -28,6 +_,7 @@
+ import net.minecraft.world.entity.MoverType;
+@@ -26,6 +_,7 @@
  import net.minecraft.world.phys.Vec3;
  import net.minecraft.world.phys.shapes.Shapes;
  import net.minecraft.world.phys.shapes.VoxelShape;
@@ -16,7 +16,7 @@
  
  public class PistonMovingBlockEntity extends BlockEntity {
      private static final int TICKS_TO_EXTEND = 2;
-@@ -37,7 +_,7 @@
+@@ -35,7 +_,7 @@
      private static final float DEFAULT_PROGRESS = 0.0F;
      private static final boolean DEFAULT_EXTENDING = false;
      private static final boolean DEFAULT_SOURCE = false;
@@ -25,7 +25,7 @@
      private Direction direction = Direction.DOWN; // Paper - default to first value to avoid NPE
      private boolean extending = false;
      private boolean isSourcePiston = false;
-@@ -280,7 +_,7 @@
+@@ -264,7 +_,7 @@
      }
  
      public void finalTick() {
@@ -34,7 +34,7 @@
              this.progress = 1.0F;
              this.progressO = this.progress;
              this.level.removeBlockEntity(this.worldPosition);
-@@ -343,6 +_,8 @@
+@@ -327,6 +_,8 @@
              if (entity.progress >= 1.0F) {
                  entity.progress = 1.0F;
              }

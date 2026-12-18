@@ -3,7 +3,7 @@
 @@ -535,6 +_,7 @@
                          }
                          // CraftBukkit end
-                         entity.push(knockback);
+                         entity.pushFromExplosion(knockback);
 +                        puregero.multipaper.externalserverprotocol.AddDeltaMovementPacket.broadcast(entity, knockback); // MultiPaper
                          if (entity.is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && entity instanceof Projectile projectile) {
                              projectile.setOwner(this.damageSource.getEntity());

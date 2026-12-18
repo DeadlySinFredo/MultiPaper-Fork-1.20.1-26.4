@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -27,6 +_,7 @@
+@@ -25,6 +_,7 @@
  import java.util.function.Consumer;
  import java.util.stream.Collectors;
  import java.util.stream.Stream;
@@ -8,7 +8,7 @@
  import net.minecraft.ChatFormatting;
  import net.minecraft.advancements.AdvancementHolder;
  import net.minecraft.advancements.triggers.CriteriaTriggers;
-@@ -207,7 +_,6 @@
+@@ -208,7 +_,6 @@
  import net.minecraft.world.level.block.entity.StructureBlockEntity;
  import net.minecraft.world.level.block.entity.TestBlockEntity;
  import net.minecraft.world.level.block.entity.TestInstanceBlockEntity;
@@ -16,7 +16,7 @@
  import net.minecraft.world.level.block.state.BlockState;
  import net.minecraft.world.level.gamerules.GameRule;
  import net.minecraft.world.level.gamerules.GameRules;
-@@ -251,6 +_,17 @@
+@@ -252,6 +_,17 @@
  import org.bukkit.event.player.PlayerTeleportEvent;
  import org.bukkit.event.player.PlayerToggleFlightEvent;
  import org.bukkit.event.player.PlayerToggleSprintEvent;
@@ -34,7 +34,7 @@
  // CraftBukkit end
  
  public class ServerGamePacketListenerImpl
-@@ -271,7 +_,7 @@
+@@ -274,7 +_,7 @@
      public ServerPlayer player;
      public final PlayerChunkSender chunkSender;
      private int tickCount;
@@ -43,7 +43,7 @@
      private final TickThrottler dropSpamThrottler = new TickThrottler(20, 1480);
      private final TickThrottler chatSpamThrottler;
      private final TickThrottler commandSpamThrottler;
-@@ -320,7 +_,7 @@
+@@ -324,7 +_,7 @@
      private SignedMessageChain.Decoder signedMessageDecoder;
      private final LastSeenMessagesValidator lastSeenMessages = new LastSeenMessagesValidator(20);
      private int nextChatIndex;
@@ -52,13 +52,14 @@
      private final FutureChain chatMessageChain;
      private boolean waitingForSwitchToConfig;
      private boolean waitingForRespawn;
-@@ -379,12 +_,8 @@
+@@ -387,13 +_,8 @@
  
          if (this.server.isPaused() || !this.tickPlayer()) {
              this.keepConnectionAlive();
 -            this.chatSpamThrottler.tick();
 -            this.commandSpamThrottler.tick();
 -            this.dropSpamThrottler.tick();
+-            this.commandSuggestionsProvider.tick();
 -            this.tabSpamThrottler.tick(); // Paper - configurable tab spam limits
 -            this.recipeSpamPackets.tick(); // Paper - auto recipe limit
 -            if (this.player.getLastActionTime() > 0L
@@ -67,7 +68,7 @@
                  && this.server.playerIdleTimeout() > 0
                  && Util.getMillis() - this.player.getLastActionTime() > TimeUnit.MINUTES.toMillis(this.server.playerIdleTimeout())
                  && !this.player.wonGame) {
-@@ -476,6 +_,16 @@
+@@ -485,6 +_,17 @@
          this.lastGoodZ = this.player.getZ();
      }
  
@@ -76,6 +77,7 @@
 +        this.chatSpamThrottler.tick();
 +        this.commandSpamThrottler.tick();
 +        this.dropSpamThrottler.tick();
++        this.commandSuggestionsProvider.tick();
 +        this.tabSpamThrottler.tick(); // Paper - configurable tab spam limits
 +        this.recipeSpamPackets.tick(); // Paper - auto recipe limit
 +    }
@@ -84,15 +86,15 @@
      @Override
      public boolean isAcceptingMessages() {
          return this.connection.isConnected() && !this.waitingForSwitchToConfig;
-@@ -794,6 +_,7 @@
+@@ -813,6 +_,7 @@
      @Override
      public void handleAcceptTeleportPacket(final ServerboundAcceptTeleportationPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
 +        MultiPaperInventoryHandler.handleAcceptTeleport(this.player, packet); // MultiPaper
-         if (packet.getId() == this.awaitingTeleport) {
-             if (this.awaitingPositionFromClient == null) {
+         if (packet.id() == this.awaitingTeleport) {
+             if (this.awaitingPositionFromClient == null || containsInvalidValues(packet.x(), packet.y(), packet.z(), packet.yRot(), packet.xRot())) {
                  ServerGamePacketListenerImpl.LOGGER.warn("Disconnected on accept teleport packet. Was not expecting position data from client at this time"); // Purpur - Add more logger output for invalid movement kicks
-@@ -843,6 +_,7 @@
+@@ -863,6 +_,7 @@
      public void handleRecipeBookChangeSettingsPacket(final ServerboundRecipeBookChangeSettingsPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          CraftEventFactory.callRecipeBookSettingsEvent(this.player, packet.getBookType(), packet.isOpen(), packet.isFiltering()); // CraftBukkit
@@ -100,7 +102,7 @@
          this.player.getRecipeBook().setBookSetting(packet.getBookType(), packet.isOpen(), packet.isFiltering());
      }
  
-@@ -1136,6 +_,7 @@
+@@ -1142,6 +_,7 @@
      @Override
      public void handleRenameItem(final ServerboundRenameItemPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -108,7 +110,7 @@
          if (this.player.containerMenu instanceof AnvilMenu menu) {
              if (!menu.stillValid(this.player)) {
                  LOGGER.debug("Player {} interacted with invalid menu {}", this.player, menu);
-@@ -1149,6 +_,7 @@
+@@ -1155,6 +_,7 @@
      @Override
      public void handleSetBeaconPacket(final ServerboundSetBeaconPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -116,7 +118,7 @@
          if (this.player.containerMenu instanceof BeaconMenu menu) {
              if (!this.player.containerMenu.stillValid(this.player)) {
                  LOGGER.debug("Player {} interacted with invalid menu {}", this.player, this.player.containerMenu);
-@@ -1340,6 +_,7 @@
+@@ -1346,6 +_,7 @@
      @Override
      public void handleSelectTrade(final ServerboundSelectTradePacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -124,7 +126,7 @@
          int selection = packet.getItem();
          if (this.player.containerMenu instanceof MerchantMenu menu) {
              // CraftBukkit start
-@@ -2112,6 +_,7 @@
+@@ -2171,6 +_,7 @@
                      this.player.gameMode.captureSentBlockEntities = true;
                      // Paper end - Send block entities after destroy prediction
                      this.player.gameMode.handleBlockBreakAction(pos, action, packet.getDirection(), this.player.level().getMaxY(), packet.getSequence());
@@ -132,15 +134,15 @@
                      this.ackBlockChangesUpTo(packet.getSequence());
                      // Paper start - Send block entities after destroy prediction
                      this.player.gameMode.captureSentBlockEntities = false;
-@@ -2174,6 +_,7 @@
+@@ -2233,6 +_,7 @@
  
      @Override
      public void handleUseItemOn(final ServerboundUseItemOnPacket packet) {
 +        if (MultiPaperInventoryHandler.handleInteractEvent(this.player, packet)) return; // MultiPaper - send to external server if necessary
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          if (this.player.isImmobile()) return; // CraftBukkit
-         if (!this.checkLimit(packet.timestamp)) return; // Spigot - check limit
-@@ -2251,6 +_,11 @@
+         if (!this.checkLimit(packet.timestamp())) return; // Spigot - check limit
+@@ -2311,6 +_,11 @@
  
                              this.send(new ClientboundBlockUpdatePacket(level, pos));
                              this.send(new ClientboundBlockUpdatePacket(level, pos.relative(direction)));
@@ -152,24 +154,24 @@
                          }
                          if (io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.updateEquipmentOnPlayerActions) this.player.detectEquipmentUpdates(); // Paper - Force update attributes.
                          // Paper - Remove unused warning
-@@ -2265,6 +_,7 @@
+@@ -2325,6 +_,7 @@
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          if (this.player.isImmobile()) return; // CraftBukkit
-         if (!this.checkLimit(packet.timestamp)) return; // Spigot - check limit
+         if (!this.checkLimit(packet.timestamp())) return; // Spigot - check limit
 +        if (MultiPaperInventoryHandler.handleUseItemEvent(this.player, packet)) return; // MultiPaper
          if (this.hasClientLoaded()) {
-             this.ackBlockChangesUpTo(packet.getSequence());
+             this.ackBlockChangesUpTo(packet.sequence());
              ServerLevel level = this.player.level();
-@@ -2375,7 +_,7 @@
-         this.player.disconnect();
-         // Paper start - Adventure
-         quitMessage = quitMessage == null ? this.server.getPlayerList().remove(this.player) : this.server.getPlayerList().remove(this.player, quitMessage); // Paper - pass in quitMessage to fix kick message not being used
+@@ -2444,7 +_,7 @@
+             quitMessage = details.quitMessage().map(io.papermc.paper.adventure.PaperAdventure::asAdventure).orElse(null);
+         }
+         quitMessage = this.server.getPlayerList().remove(this.player, quitMessage); // Paper - pass in quitMessage to fix kick message not being used
 -        if ((quitMessage != null) && !quitMessage.equals(net.kyori.adventure.text.Component.empty())) {
 +        if ((quitMessage != null) && !quitMessage.equals(net.kyori.adventure.text.Component.empty()) && MultiPaper.isRealPlayer(this.player)) { // MultiPaper - Only run for real players
              this.server.getPlayerList().broadcastSystemMessage(PaperAdventure.asVanilla(quitMessage), false);
              // Paper end - Adventure
          }
-@@ -2390,6 +_,7 @@
+@@ -2459,6 +_,7 @@
          }
  
          this.ackBlockChangesUpTo = Math.max(packetSequenceNr, this.ackBlockChangesUpTo);
@@ -177,7 +179,7 @@
      }
  
      @Override
-@@ -2399,7 +_,7 @@
+@@ -2468,7 +_,7 @@
          if (packet.getSlot() >= 0 && packet.getSlot() < Inventory.getSelectionSize()) {
              if (packet.getSlot() == this.player.getInventory().getSelectedSlot()) { return; } // Paper - don't fire itemheldevent when there wasn't a slot change
              PlayerItemHeldEvent event = new PlayerItemHeldEvent(this.getCraftPlayer(), this.player.getInventory().getSelectedSlot(), packet.getSlot());
@@ -186,7 +188,7 @@
              if (event.isCancelled()) {
                  this.send(new ClientboundSetHeldSlotPacket(this.player.getInventory().getSelectedSlot()));
                  this.player.resetLastActionTime();
-@@ -2412,6 +_,8 @@
+@@ -2481,6 +_,8 @@
  
              this.player.getInventory().setSelectedSlot(packet.getSlot());
              this.player.resetLastActionTime();
@@ -195,7 +197,7 @@
              if (io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.updateEquipmentOnPlayerActions) this.player.detectEquipmentUpdates(); // Paper - Force update attributes.
          } else {
              LOGGER.warn("{} tried to set an invalid carried item", this.player.getPlainTextName());
-@@ -2737,6 +_,7 @@
+@@ -2806,6 +_,7 @@
  
      @Override
      public void handleChatAck(final ServerboundChatAckPacket packet) {
@@ -203,7 +205,7 @@
          synchronized (this.lastSeenMessages) {
              try {
                  this.lastSeenMessages.applyOffset(packet.offset());
-@@ -2843,6 +_,29 @@
+@@ -2912,6 +_,29 @@
          }
      }
  
@@ -233,7 +235,7 @@
      public void sendPlayerChatMessage(final PlayerChatMessage message, final ChatType.Bound chatType) {
          // CraftBukkit start - SPIGOT-7262: if hidden we have to send as disguised message. Query whether we should send at all (but changing this may not be expected).
          if (!this.getCraftPlayer().canSeePlayer(message.link().sender())) {
-@@ -2864,19 +_,7 @@
+@@ -2933,19 +_,7 @@
                  chatType
              )
          );
@@ -254,7 +256,7 @@
          }
          // Paper end - Ensure that client receives chat packets in the same order that we add into the message signature cache
      }
-@@ -2926,6 +_,7 @@
+@@ -2995,6 +_,7 @@
              }
              // Spigot end
              this.player.resetLastActionTime();
@@ -262,7 +264,7 @@
              if (target != null && level.getWorldBorder().isWithinBounds(target.blockPosition())) {
                  AABB targetBounds = target.getBoundingBox();
                  ItemStack mainHandItem = this.player.getMainHandItem();
-@@ -2970,6 +_,7 @@
+@@ -3039,6 +_,7 @@
              // Spigot end
              this.player.resetLastActionTime();
              this.player.setShiftKeyDown(packet.usingSecondaryAction());
@@ -270,7 +272,7 @@
              if (target != null && level.getWorldBorder().isWithinBounds(target.blockPosition())) {
                  AABB targetBounds = target.getBoundingBox();
                  if (this.player.isWithinEntityInteractionRange(targetBounds, io.papermc.paper.configuration.GlobalConfiguration.get().misc.clientInteractionLeniencyDistance.or(3.0))) { // Paper - configurable lenience value for interact range
-@@ -3126,6 +_,7 @@
+@@ -3196,6 +_,7 @@
      public void handleContainerClose(ServerboundContainerClosePacket packet, org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
          // Paper end - Inventory close reason
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -278,7 +280,7 @@
  
          if (this.player.isImmobile()) return; // CraftBukkit
          CraftEventFactory.handleInventoryCloseEvent(this.player, reason); // CraftBukkit // Paper
-@@ -3135,6 +_,7 @@
+@@ -3205,6 +_,7 @@
      @Override
      public void handleContainerClick(final ServerboundContainerClickPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -286,7 +288,7 @@
          if (this.player.isImmobile()) return; // CraftBukkit
          this.player.resetLastActionTime();
          if (this.player.containerMenu.containerId == packet.containerId() && this.player.containerMenu.stillValid(this.player)) { // CraftBukkit
-@@ -3477,6 +_,7 @@
+@@ -3547,6 +_,7 @@
          }
          // Paper end - auto recipe limit
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -294,7 +296,7 @@
          this.player.resetLastActionTime();
          if (!this.player.isSpectator() && this.player.containerMenu.containerId == packet.containerId()) {
              if (!this.player.containerMenu.stillValid(this.player)) {
-@@ -3485,7 +_,7 @@
+@@ -3555,7 +_,7 @@
                  RecipeManager.ServerDisplayInfo displayInfo = this.server.getRecipeManager().getRecipeFromDisplay(packet.recipe());
                  if (displayInfo != null) {
                      RecipeHolder<?> recipe = displayInfo.parent();
@@ -303,7 +305,7 @@
                          if (this.player.containerMenu instanceof RecipeBookMenu recipeBookMenu) {
                              if (recipe.value().placementInfo().isImpossibleToPlace()) {
                                  LOGGER.debug("Player {} tried to place impossible recipe {}", this.player, recipe.id().identifier());
-@@ -3543,6 +_,7 @@
+@@ -3613,6 +_,7 @@
      @Override
      public void handleContainerButtonClick(final ServerboundContainerButtonClickPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -311,15 +313,15 @@
          if (this.player.isImmobile()) return; // CraftBukkit
          this.player.resetLastActionTime();
          if (this.player.containerMenu.containerId == packet.containerId() && !this.player.isSpectator()) {
-@@ -3625,6 +_,7 @@
+@@ -3695,6 +_,7 @@
  
      @Override
      public void handleSignUpdate(final ServerboundSignUpdatePacket packet) {
 +        if (MultiPaperSignHandler.handleSignUpdate(this.player, packet)) return; // MultiPaper
-         // Paper start - Limit client sign length
-         String[] linesArray = packet.getLines();
-         for (int i = 0; i < linesArray.length; ++i) {
-@@ -3668,6 +_,7 @@
+         // Paper start - limit client sign length
+         final java.util.function.UnaryOperator<String> lineLimiter = line -> {
+             if (MAX_SIGN_LINE_LENGTH <= 0) return line;
+@@ -3734,6 +_,7 @@
      @Override
      public void handlePlayerAbilities(final ServerboundPlayerAbilitiesPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -327,7 +329,7 @@
          // CraftBukkit start
          if (this.player.getAbilities().mayfly && this.player.getAbilities().flying != packet.isFlying()) {
              PlayerToggleFlightEvent event = new PlayerToggleFlightEvent(this.player.getBukkitEntity(), packet.isFlying());
-@@ -3691,8 +_,10 @@
+@@ -3757,8 +_,10 @@
              return;
          }
          // Paper end - do not accept invalid information
@@ -338,7 +340,7 @@
          this.connection.channel.attr(io.papermc.paper.adventure.PaperAdventure.LOCALE_ATTRIBUTE).set(net.kyori.adventure.translation.Translator.parseLocale(packet.information().language())); // Paper
          if (this.player.isModelPartShown(PlayerModelPart.HAT) != wasHatShown) {
              this.server.getPlayerList().broadcastAll(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_HAT, this.player));
-@@ -3802,6 +_,7 @@
+@@ -3868,6 +_,7 @@
                          .broadcastAll(
                              new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.INITIALIZE_CHAT), List.of(this.player)), this.player // Paper - Use single player info update packet on join
                          );

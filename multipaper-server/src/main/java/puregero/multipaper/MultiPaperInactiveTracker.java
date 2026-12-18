@@ -37,7 +37,8 @@ public class MultiPaperInactiveTracker {
                         continue;
                     }
 
-                    if (tickCount - entity.moonrise$getTrackedEntity().serverEntity.lastChangesSent >= entity.moonrise$getTrackedEntity().serverEntity.updateInterval) {
+                    final int nextChange = entity.moonrise$getTrackedEntity().serverEntity.updateInterval.nextInterval(entity.moonrise$getTrackedEntity().serverEntity.lastChangesSent); // 26.3: update intervals are objects, NEVER gives 0
+                    if (nextChange != 0 && tickCount >= nextChange) {
                         entity.moonrise$getTrackedEntity().serverEntity.lastChangesSent = tickCount;
                         ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity) entity.moonrise$getTrackedEntity()).moonrise$tick(level.moonrise$getNearbyPlayers().getChunk(entity.chunkPosition()));
                         entity.moonrise$getTrackedEntity().serverEntity.sendChanges();

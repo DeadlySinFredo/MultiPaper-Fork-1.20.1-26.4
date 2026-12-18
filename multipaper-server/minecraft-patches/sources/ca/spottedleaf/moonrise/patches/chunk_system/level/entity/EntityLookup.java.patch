@@ -25,15 +25,15 @@
 +
 +    // MultiPaper start - move an entity to the id the owning server uses
 +    public boolean multiPaperChangeEntityId(final Entity entity, final int newId) {
-+        if (this.entityById.get((long)entity.getId()) != entity) {
++        if (this.entityById.get(entity.getId()) != entity) {
 +            entity.setId(newId);
 +            return true;
 +        }
-+        final Entity existing = this.entityById.putIfAbsent((long)newId, entity);
++        final Entity existing = this.entityById.putIfAbsent(newId, entity);
 +        if (existing != null && existing != entity) {
 +            return false;
 +        }
-+        this.entityById.remove((long)entity.getId(), entity);
++        this.entityById.remove(entity.getId(), entity);
 +        entity.setId(newId);
 +        return true;
 +    }
@@ -41,7 +41,7 @@
 +
      @Override
      public Entity get(final int id) {
-         return maskNonAccessible(this.entityById.get((long)id));
+         return maskNonAccessible(this.entityById.get(id));
 @@ -443,8 +_,8 @@
          ((ChunkSystemEntity)entity).moonrise$setSectionX(sectionX);
          ((ChunkSystemEntity)entity).moonrise$setSectionY(sectionY);
