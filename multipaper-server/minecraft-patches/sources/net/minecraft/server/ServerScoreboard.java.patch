@@ -12,7 +12,73 @@
  
  public class ServerScoreboard extends Scoreboard {
      private final MinecraftServer server;
-@@ -314,11 +_,25 @@
+@@ -50,17 +_,16 @@
+     @Override
+     protected void onScoreChanged(final ScoreHolder owner, final Objective objective, final Score score) {
+         super.onScoreChanged(owner, objective, score);
+-        if (this.trackedObjectives.contains(objective)) {
+-            this.broadcastAll( // CraftBukkit
+-                    new ClientboundSetScorePacket(
++        ClientboundSetScorePacket scorePacket = new ClientboundSetScorePacket( // MultiPaper - sync every objective
+                         owner.getScoreboardName(),
+                         objective.getName(),
+                         score.value(),
+                         Optional.ofNullable(score.display()),
+                         Optional.ofNullable(score.numberFormat())
+-                    )
+-                );
+-        }
++                    );
++        if (this.trackedObjectives.contains(objective)) {
++            this.broadcastAll(scorePacket); // CraftBukkit
++        } else this.multiPaperSync(scorePacket); // MultiPaper - sync every objective
+ 
+         this.setDirty();
+     }
+@@ -76,7 +_,7 @@
+         super.onPlayerRemoved(player);
+         if (!this.trackedObjectives.isEmpty()) {
+             this.broadcastAll(new ClientboundResetScorePacket(player.getScoreboardName(), null)); // CraftBukkit
+-        }
++        } else this.multiPaperSync(new ClientboundResetScorePacket(player.getScoreboardName(), null)); // MultiPaper - sync every objective
+ 
+         this.setDirty();
+     }
+@@ -86,7 +_,7 @@
+         super.onPlayerScoreRemoved(player, objective);
+         if (this.trackedObjectives.contains(objective)) {
+             this.broadcastAll(new ClientboundResetScorePacket(player.getScoreboardName(), objective.getName())); // CraftBukkit
+-        }
++        } else this.multiPaperSync(new ClientboundResetScorePacket(player.getScoreboardName(), objective.getName())); // MultiPaper - sync every objective
+ 
+         this.setDirty();
+     }
+@@ -167,6 +_,7 @@
+     @Override
+     public void onObjectiveAdded(final Objective objective) {
+         super.onObjectiveAdded(objective);
++        this.multiPaperSync(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_ADD)); // MultiPaper - sync every objective
+         this.setDirty();
+     }
+ 
+@@ -175,7 +_,7 @@
+         super.onObjectiveChanged(objective);
+         if (this.trackedObjectives.contains(objective)) {
+             this.broadcastAll(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_CHANGE)); // CraftBukkit
+-        }
++        } else this.multiPaperSync(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_CHANGE)); // MultiPaper - sync every objective
+ 
+         this.setDirty();
+     }
+@@ -183,6 +_,7 @@
+     @Override
+     public void onObjectiveRemoved(final Objective objective) {
+         super.onObjectiveRemoved(objective);
++        this.multiPaperSync(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_REMOVE)); // MultiPaper - sync every objective
+         if (this.trackedObjectives.contains(objective)) {
+             this.stopTrackingObjective(objective);
+         }
+@@ -314,11 +_,31 @@
      }
      // CraftBukkit start - Send to players
      private void broadcastAll(Packet<?> packet) {
@@ -26,7 +92,13 @@
              }
          }
 +
-+        // MultiPaper start - Only sync the main scoreboard for now
++        this.multiPaperSync(packet); // MultiPaper
++    }
++
++    // MultiPaper start - Only sync the main scoreboard for now
++    private void multiPaperSync(Packet<?> packet) {
++        if (Bukkit.getScoreboardManager() == null) return; // Server hasn't started yet
++        boolean mainScoreboard = this == ((CraftScoreboard) Bukkit.getScoreboardManager().getMainScoreboard()).getHandle();
 +        if (mainScoreboard && MultiPaperConfiguration.get().syncSettings.syncScoreboards && !ScoreboardUpdatePacket.updating) {
 +            if (packet instanceof ClientboundSetObjectivePacket setObjectivePacket) {
 +                Objective objective = getObjective(setObjectivePacket.getObjectiveName());
