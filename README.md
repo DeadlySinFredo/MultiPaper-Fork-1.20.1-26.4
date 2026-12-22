@@ -6,15 +6,18 @@ its own release with a ready-to-run server jar and a matching MultiPaper-Master 
 
 | Minecraft | Branch | Upstream | Java | Release |
 |---|---|---|---|---|
-| 1.20.1 | [`ver/1.20.1`](../../tree/ver/1.20.1) | Purpur 1.20.1 | 17+ | [v1.20.1](../../releases/tag/v1.20.1) |
-| 1.20.6 | [`ver/1.20.6`](../../tree/ver/1.20.6) | Purpur 1.20.6 | 21 | [v1.20.6](../../releases/tag/v1.20.6) |
-| 1.21.1 | [`ver/1.21.1`](../../tree/ver/1.21.1) | Purpur 1.21.1 | 21 | [v1.21.1](../../releases/tag/v1.21.1) |
-| 1.21.4 | [`ver/1.21.4`](../../tree/ver/1.21.4) | Purpur 1.21.4 | 21 | [v1.21.4](../../releases/tag/v1.21.4) |
-| 1.21.11 | [`ver/1.21.11`](../../tree/ver/1.21.11) | Purpur 1.21.11 | 21 | [v1.21.11](../../releases/tag/v1.21.11) |
-| 26.1.2 | [`ver/26.1.2`](../../tree/ver/26.1.2) | Purpur 26.1.2 | 25 | [v26.1.2](../../releases/tag/v26.1.2) |
-| 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2](../../releases/tag/v26.2) |
-| 26.3 | [`ver/26.3`](../../tree/ver/26.3) | Purpur 26.3 | 25 | [v26.3](../../releases/tag/v26.3) |
-| 26.4 | [`ver/26.4`](../../tree/ver/26.4) (also `main`) | Purpur 26.4 | 25 | [v26.4](../../releases/tag/v26.4) |
+| 1.20.1 | [`ver/1.20.1`](../../tree/ver/1.20.1) | Purpur 1.20.1 | 17+ | [v1.20.1-2](../../releases/tag/v1.20.1-2) |
+| 1.20.6 | [`ver/1.20.6`](../../tree/ver/1.20.6) | Purpur 1.20.6 | 21 | [v1.20.6-2](../../releases/tag/v1.20.6-2) |
+| 1.21.1 | [`ver/1.21.1`](../../tree/ver/1.21.1) | Purpur 1.21.1 | 21 | [v1.21.1-2](../../releases/tag/v1.21.1-2) |
+| 1.21.4 | [`ver/1.21.4`](../../tree/ver/1.21.4) | Purpur 1.21.4 | 21 | [v1.21.4-2](../../releases/tag/v1.21.4-2) |
+| 1.21.11 | [`ver/1.21.11`](../../tree/ver/1.21.11) | Purpur 1.21.11 | 21 | [v1.21.11-2](../../releases/tag/v1.21.11-2) |
+| 26.1.2 | [`ver/26.1.2`](../../tree/ver/26.1.2) | Purpur 26.1.2 | 25 | [v26.1.2-2](../../releases/tag/v26.1.2-2) |
+| 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2-2](../../releases/tag/v26.2-2) |
+| 26.3 | [`ver/26.3`](../../tree/ver/26.3) | Purpur 26.3 | 25 | [v26.3-2](../../releases/tag/v26.3-2) |
+| 26.4 | [`ver/26.4`](../../tree/ver/26.4) (also `main`) | Purpur 26.4 | 25 | [v26.4-2](../../releases/tag/v26.4-2) |
+
+**Update to the `-2` releases.** The first releases (`v1.20.1` to `v26.4`) can lose items and block
+changes between servers; see "Fixed in the `-2` releases" below.
 
 ### Running
 
@@ -40,6 +43,17 @@ the one from the same release as your servers.
 - **1.20.6:** the player chunk loader waits for a chunk that is being reloaded with
   another server's data instead of crashing.
 
+### Fixed in the `-2` releases
+
+- **1.20.6 to 1.21.4:** items sent from one server to another (hoppers across a server border, ender
+  chests, inventories of external players) arrived empty.
+- **All versions:** a block or container changed twice within a moment on a server that does not own the
+  chunk could fall back to the first change (lost lamp, barrel and chest updates).
+- **All versions:** scoreboard objectives are synced even when they are not displayed.
+- **All versions:** ender chest changes reach the other servers while the player is online.
+- **26.1.2 and later:** pausing a world clock and changing its rate is synced.
+- **26.1.2 and later:** switching servers no longer ends in "You are already logged in".
+
 ### Sync features per version
 
 The same integration test runs on every version (two servers, one master, one world,
@@ -52,9 +66,16 @@ players join through Velocity). What it checks, and what it does not:
 | Players see each other across servers | tested | tested | tested | tested | tested | tested | tested | tested | tested |
 | Entities visible across servers, no id conflicts | tested | tested | tested | tested | tested | tested | tested | tested | tested |
 | Logs free of exceptions during the test | tested | tested | tested | tested | tested | tested | tested | tested | tested |
-| World clock pause and rate (`setClockPaused`, `setClockRate`) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | **not synced** | **not synced** |
-| Points of interest (`poi`) stored on the master | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked |
-| Redstone, mob AI, inventories across a server switch | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked |
+| Redstone (lamp, piston, hopper) seen from the other server | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Containers changed by command on either server | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Mobs fall, are seen and can be killed from the other server | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Scoreboard, world border, time of day | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| World clock pause and rate | n/a | n/a | n/a | n/a | n/a | tested | tested | tested | tested |
+| Inventory, ender chest, levels after a server switch | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Points of interest (`poi`) stored on the master | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Blocks, containers and scores survive a restart | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Rapid repeated changes from both servers (stress test) | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Clicking items in a container across servers, Nether, End, many players, plugins | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked |
 
 "tested" means the automated integration test passed for the released jar. It is not a
 guarantee for every gameplay mechanic; report problems as issues with the version number.
@@ -64,14 +85,14 @@ guarantee for every gameplay mechanic; report problems as issues with the versio
 Every version: server and master build, the patches reapply to identical trees, and an
 integration test runs two servers and one master on one world, joined through Velocity.
 The test checks block sync, the tab list, player entities in both directions and entity
-visibility, and the logs must be free of exceptions.
+visibility, and the logs must be free of exceptions. A gameplay test and a stress test
+(`gameplay-test.sh` and `race-test.py` in [`tools/m11b-test`](../../tree/main/tools/m11b-test)) cover the other rows of the table.
 
 ### Known limitations
 
 - 26.4: `/pardon` uses a rewritten argument type and has not been tried in game yet.
-- 26.3 and later: the new world clocks are not fully synced. Pausing a clock or changing
-  its rate (`setClockPaused`, `setClockRate`) only affects the server where it happens;
-  the other servers keep their own clock state.
+- If two servers change the same container at the same moment by command or plugin, the last change
+  wins. Hoppers and players are not affected by design: their changes are sent to the server that owns the chunk.
 - 26.4: `spigot.*` system property overrides are gone (spigot.yml moved into Paper's config).
 - 26.4 was tested with a snapshot build of the test client (MCProtocolLib 26.4-SNAPSHOT).
 - GitHub Actions only builds the jars. The integration test (two servers, one master, Velocity)
