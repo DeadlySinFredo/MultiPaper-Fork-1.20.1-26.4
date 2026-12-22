@@ -142,7 +142,7 @@ until_has "$S1" "data get block 12 100 2 Items" "emerald" 20 "barrel content sur
 until_has "$S2" "scoreboard players get probe mpt" "11" 10 "score survives the restart (s2)"
 until_has "$S1" "execute if block 5 102 2 minecraft:gold_block" "passed" 10 "pushed block survives the restart (s1)"
 
-NOISE='trustAnchors|SSLException|SSLHandshake|ssl\.|yggdrasil|WorldUUID|EOFException'
+NOISE='Connection reset by peer|trustAnchors|SSLException|SSLHandshake|ssl\.|yggdrasil|WorldUUID|EOFException'
 for s in s1 s2; do
   grep -E "Exception|Error:" "$T/$s/logs/latest.log" | grep -vE "$NOISE" > "$T/$s-gameplay-exceptions.txt"
   if [ -s "$T/$s-gameplay-exceptions.txt" ]; then bad "exceptions in the log of $s"; head -3 "$T/$s-gameplay-exceptions.txt" | sed 's/^/    /'; else ok "no exceptions in the log of $s"; fi

@@ -72,7 +72,7 @@
          return !hadChangedSections;
      }
  
-@@ -272,7 +_,55 @@
+@@ -272,7 +_,60 @@
          return this.hasChangedSections || !this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty();
      }
  
@@ -93,6 +93,11 @@
 +        broadcastingToOtherServersOnly = true;
 +        broadcastChanges(chunk);
 +        broadcastingToOtherServersOnly = false;
++    }
++
++    public boolean hasUnsentChange(BlockPos pos) {
++        int section = this.levelHeightAccessor.getSectionIndex(pos.getY());
++        return section >= 0 && section < this.changedBlocksPerSection.length && this.changedBlocksPerSection[section] != null && this.changedBlocksPerSection[section].contains(SectionPos.sectionRelativePos(pos));
 +    }
 +
 +    private void broadcastBlockToPlayersLater(BlockPos blockPos) {
