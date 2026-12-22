@@ -82,6 +82,7 @@ public class ExternalServerPacketSerializer {
         addPacket(AddPendingMessagePacket.class, AddPendingMessagePacket::new);
         addPacket(SetPlayerChatStatePacket.class, SetPlayerChatStatePacket::new);
         addPacket(EntityPersistentDataUpdatePacket.class, EntityPersistentDataUpdatePacket::new);
+        addPacket(ClockStatePacket.class, ClockStatePacket::new); // MultiPaper - 26.3 world clocks
     }
 
     private static void addPacket(Class<? extends ExternalServerPacket> clazz, Function<FriendlyByteBuf, ExternalServerPacket> deserializer) {

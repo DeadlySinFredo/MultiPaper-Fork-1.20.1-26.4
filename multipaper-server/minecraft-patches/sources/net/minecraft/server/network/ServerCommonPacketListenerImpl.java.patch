@@ -10,7 +10,7 @@
                  this.cserver.getPluginManager().callEvent(event);
              }
  
-@@ -446,7 +_,14 @@
+@@ -446,10 +_,22 @@
          this.disconnect0(new DisconnectionDetails(reason, details.report(), details.bugReportLink(), java.util.Optional.ofNullable(leaveMessage), details.disconnectionReason()));
      }
  
@@ -25,3 +25,11 @@
          this.connection.send(new ClientboundDisconnectPacket(details.reason()), PacketSendListener.thenRun(() -> this.connection.disconnect(details)));
          this.connection.setReadOnly();
          this.connection.handleConnectionDisconnectOnNextTick = true; // Paper - Force kill connection ticking. Let this close the connection
++        // MultiPaper start - an external player has no channel, so the connection tick never handles its disconnection: do it now (as before 26.1)
++        if (this instanceof ServerGamePacketListenerImpl gameListener && gameListener.player instanceof puregero.multipaper.ExternalPlayer) {
++            this.onDisconnect(details);
++        }
++        // MultiPaper end
+     }
+ 
+     // Paper start - add proper async disconnect

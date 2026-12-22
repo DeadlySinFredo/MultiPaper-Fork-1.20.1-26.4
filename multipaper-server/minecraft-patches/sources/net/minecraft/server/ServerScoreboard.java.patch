@@ -12,7 +12,56 @@
  
  public class ServerScoreboard extends Scoreboard {
      private final MinecraftServer server;
-@@ -311,11 +_,25 @@
+@@ -60,7 +_,13 @@
+                         Optional.ofNullable(score.numberFormat())
+                     )
+                 );
+-        }
++        } else this.multiPaperSync(new ClientboundSetScorePacket(
++                        owner.getScoreboardName(),
++                        objective.getName(),
++                        score.value(),
++                        Optional.ofNullable(score.display()),
++                        Optional.ofNullable(score.numberFormat())
++                    )); // MultiPaper - sync every objective
+ 
+         this.setDirty();
+     }
+@@ -83,7 +_,7 @@
+         super.onPlayerScoreRemoved(player, objective);
+         if (this.trackedObjectives.contains(objective)) {
+             this.broadcastAll(new ClientboundResetScorePacket(player.getScoreboardName(), objective.getName())); // CraftBukkit
+-        }
++        } else this.multiPaperSync(new ClientboundResetScorePacket(player.getScoreboardName(), objective.getName())); // MultiPaper - sync every objective
+ 
+         this.setDirty();
+     }
+@@ -164,6 +_,7 @@
+     @Override
+     public void onObjectiveAdded(final Objective objective) {
+         super.onObjectiveAdded(objective);
++        this.multiPaperSync(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_ADD)); // MultiPaper - sync every objective
+         this.setDirty();
+     }
+ 
+@@ -172,7 +_,7 @@
+         super.onObjectiveChanged(objective);
+         if (this.trackedObjectives.contains(objective)) {
+             this.broadcastAll(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_CHANGE)); // CraftBukkit
+-        }
++        } else this.multiPaperSync(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_CHANGE)); // MultiPaper - sync every objective
+ 
+         this.setDirty();
+     }
+@@ -180,6 +_,7 @@
+     @Override
+     public void onObjectiveRemoved(final Objective objective) {
+         super.onObjectiveRemoved(objective);
++        this.multiPaperSync(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_REMOVE)); // MultiPaper - sync every objective
+         if (this.trackedObjectives.contains(objective)) {
+             this.stopTrackingObjective(objective);
+         }
+@@ -311,11 +_,31 @@
      }
      // CraftBukkit start - Send to players
      private void broadcastAll(Packet<?> packet) {
@@ -26,7 +75,13 @@
              }
          }
 +
-+        // MultiPaper start - Only sync the main scoreboard for now
++        this.multiPaperSync(packet); // MultiPaper
++    }
++
++    // MultiPaper start - Only sync the main scoreboard for now
++    private void multiPaperSync(Packet<?> packet) {
++        if (Bukkit.getScoreboardManager() == null) return; // Server hasn't started yet
++        boolean mainScoreboard = this == ((CraftScoreboard) Bukkit.getScoreboardManager().getMainScoreboard()).getHandle();
 +        if (mainScoreboard && MultiPaperConfiguration.get().syncSettings.syncScoreboards && !ScoreboardUpdatePacket.updating) {
 +            if (packet instanceof ClientboundSetObjectivePacket setObjectivePacket) {
 +                Objective objective = getObjective(setObjectivePacket.getObjectiveName());
