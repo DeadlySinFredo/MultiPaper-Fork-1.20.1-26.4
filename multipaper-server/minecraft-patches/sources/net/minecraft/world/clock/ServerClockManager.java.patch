@@ -1,0 +1,24 @@
+--- a/net/minecraft/world/clock/ServerClockManager.java
++++ b/net/minecraft/world/clock/ServerClockManager.java
+@@ -155,9 +_,21 @@
+         this.modifyClock(clock, instance -> instance.rate = rate);
+     }
+ 
++    // MultiPaper start - sync world clocks
++    public void multiPaperApply(final Holder<WorldClock> clock, final long totalTicks, final float rate, final boolean paused) {
++        this.modifyClock(clock, instance -> {
++            instance.totalTicks = totalTicks;
++            instance.partialTick = 0.0F;
++            instance.rate = rate;
++            instance.paused = paused;
++        });
++    }
++    // MultiPaper end - sync world clocks
++
+     private void modifyClock(final Holder<WorldClock> clock, final Consumer<? super ServerClockManager.ServerClockInstance> action) {
+         ServerClockManager.ServerClockInstance instance = this.getInstance(clock);
+         action.accept(instance);
++        if (this.level != null) puregero.multipaper.externalserverprotocol.ClockStatePacket.onClockChange(this.level, clock, instance.totalTicks, instance.rate, instance.paused); // MultiPaper - sync world clocks
+         // Paper start - per-world time
+         this.broadcastUpdates(clock, instance);
+         this.setDirty();
