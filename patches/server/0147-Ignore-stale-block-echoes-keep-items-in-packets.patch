@@ -1,0 +1,74 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 16:40:52 +0100
+Subject: [PATCH] Ignore stale block echoes, keep items in packets
+
+
+diff --git a/src/main/java/net/minecraft/server/level/ChunkHolder.java b/src/main/java/net/minecraft/server/level/ChunkHolder.java
+index d7994047f682536d8fa1bdf46a880b621c85e4ab..1bf5a3feb9c0e4c5b4834567c79cfad25500cb15 100644
+--- a/src/main/java/net/minecraft/server/level/ChunkHolder.java
++++ b/src/main/java/net/minecraft/server/level/ChunkHolder.java
+@@ -299,6 +299,11 @@ public class ChunkHolder {
+         broadcastingToOtherServersOnly = false;
+     }
+ 
++    public boolean hasUnsentChange(BlockPos pos) {
++        int section = this.levelHeightAccessor.getSectionIndex(pos.getY());
++        return section >= 0 && section < this.changedBlocksPerSection.length && this.changedBlocksPerSection[section] != null && this.changedBlocksPerSection[section].contains(SectionPos.sectionRelativePos(pos));
++    }
++
+     private void broadcastBlockToPlayersLater(BlockPos blockPos) {
+         if (blocksToBroadcastToPlayers == null) {
+             blocksToBroadcastToPlayers = new ObjectLinkedOpenHashSet<>();
+diff --git a/src/main/java/puregero/multipaper/MultiPaper.java b/src/main/java/puregero/multipaper/MultiPaper.java
+index b40e7603080873f9c711ae01d39e994aa145c2cf..8ddbd058e583abbe33e787b3bb0681a4f4a99fa8 100644
+--- a/src/main/java/puregero/multipaper/MultiPaper.java
++++ b/src/main/java/puregero/multipaper/MultiPaper.java
+@@ -275,7 +275,7 @@ public class MultiPaper {
+     // MultiPaper start - 1.20.5 item components need the registry access to be (de)serialized
+     public static CompoundTag saveItem(net.minecraft.world.item.ItemStack stack, CompoundTag into) {
+         if (!stack.isEmpty()) {
+-            stack.save(MinecraftServer.getServer().registryAccess(), into);
++            into.merge((CompoundTag) stack.save(MinecraftServer.getServer().registryAccess())); // save returns the tag, it does not change the one passed in
+         }
+         return into;
+     }
+diff --git a/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java b/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
+index 957d75947e865d83993213c633037d71490ee154..48f72429bc5be755344dc1d8dae35cb51b52fbd6 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
+@@ -152,14 +152,16 @@ public class MultiPaperChunkHandler {
+         if (holder != null && level.getChunkIfLoaded(holder.chunkX, holder.chunkZ) != null) {
+             // Chunk is loaded
+             if (packet instanceof ClientboundBlockUpdatePacket update) {
+-                setBlock(((LevelChunk) blockUpdateChunk), update.getPos(), update.getBlockState());
++                if (!hasNewerOwnChange(update.getPos())) setBlock(((LevelChunk) blockUpdateChunk), update.getPos(), update.getBlockState());
+             } else if (packet instanceof ClientboundSectionBlocksUpdatePacket update) {
+                 update.runUpdates((pos, state) -> {
+-                    setBlock(((LevelChunk) blockUpdateChunk), pos, state);
++                    if (!hasNewerOwnChange(pos)) setBlock(((LevelChunk) blockUpdateChunk), pos, state);
+                 });
+             } else if (packet instanceof ClientboundBlockEntityDataPacket update) {
+                 BlockEntity existingBlockEntity = blockUpdateChunk.getBlockEntity(update.getPos());
+-                if (existingBlockEntity != null && existingBlockEntity.minecraftKey.toString().equals(update.getTag().getString("id"))) {
++                if (hasNewerOwnChange(update.getPos())) {
++                    // Keep our change, the owner is about to receive it
++                } else if (existingBlockEntity != null && existingBlockEntity.minecraftKey.toString().equals(update.getTag().getString("id"))) {
+                     existingBlockEntity.loadWithComponents(update.getTag(), net.minecraft.server.MinecraftServer.getServer().registryAccess());
+                     holder.vanillaChunkHolder.blockChanged(update.getPos());
+                 } else if (!blockUpdateChunk.getBlockState(update.getPos()).hasBlockEntity() && depth < 1) {
+@@ -199,6 +201,14 @@ public class MultiPaperChunkHandler {
+         blockUpdateChunk = null;
+     }
+ 
++    /**
++     * The owner of a chunk sends every change it receives back to all servers, the sender included. If we changed the
++     * block again in the meantime, that echo is out of date: the owner gets our change at the end of this tick.
++     */
++    private static boolean hasNewerOwnChange(BlockPos pos) {
++        return !MultiPaper.isChunkLocal(holder) && holder.vanillaChunkHolder.hasUnsentChange(pos);
++    }
++
+     private static void setBlockInUnloadedChunk(ChunkAccess chunk, BlockPos pos, BlockState blockState) {
+         if (chunk instanceof LevelChunk levelChunk) {
+             levelChunk.setBlockState(pos, blockState, false, false);
