@@ -29,17 +29,24 @@ public class MultiPaperEnderChestHandler implements ContainerListener {
             sentItems = new ItemStack[container.getContainerSize()];
         }
 
-        if (isScheduled == null && broadcastChanges && player.server.getPlayerList().getPlayer(player.getUUID()) == player) {
-            // Wait till they join to broadcast changes
-            isScheduled = ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
-                isScheduled = null;
-                containerChanged(container);
-            }, 1, "MultiPaperEnderChestHandler-containerChanged");
+        if (broadcastChanges && player.server.getPlayerList().getPlayer(player.getUUID()) == player) {
+            // MultiPaper - send the changes of one tick together (this used to reschedule itself every tick and never send)
+            if (isScheduled == null) {
+                isScheduled = ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
+                    isScheduled = null;
+                    sendChanges(container);
+                }, 1, "MultiPaperEnderChestHandler-containerChanged");
+            }
             return;
         }
 
+        sendChanges(container);
+    }
 
-        isScheduled = null;
+    private void sendChanges(Container container) {
+        if (container.getContainerSize() != sentItems.length) {
+            sentItems = new ItemStack[container.getContainerSize()];
+        }
 
         CompoundTag itemsRoot = new CompoundTag();
         ListTag items = new ListTag();

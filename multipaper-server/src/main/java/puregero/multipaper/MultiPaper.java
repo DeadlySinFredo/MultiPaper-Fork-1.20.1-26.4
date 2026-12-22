@@ -275,7 +275,7 @@ public class MultiPaper {
     // MultiPaper start - 1.20.5 item components need the registry access to be (de)serialized
     public static CompoundTag saveItem(net.minecraft.world.item.ItemStack stack, CompoundTag into) {
         if (!stack.isEmpty()) {
-            stack.save(MinecraftServer.getServer().registryAccess(), into);
+            into.merge((CompoundTag) stack.save(MinecraftServer.getServer().registryAccess())); // save returns the tag, it does not change the one passed in
         }
         return into;
     }

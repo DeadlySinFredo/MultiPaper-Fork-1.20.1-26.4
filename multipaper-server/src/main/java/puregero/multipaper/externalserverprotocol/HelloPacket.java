@@ -158,5 +158,15 @@ public class HelloPacket extends ExternalServerPacket {
                 set.add(scoreboardobjective);
             }
         }
+
+        // MultiPaper start - sync every objective, not only the displayed ones
+        for (Objective scoreboardobjective : scoreboard.getObjectives()) {
+            if (set.add(scoreboardobjective)) {
+                for (Packet<?> value : scoreboard.getStartTrackingPackets(scoreboardobjective)) {
+                    connection.send(new ScoreboardUpdatePacket(scoreboardId, scoreboardobjective.getCriteria(), value));
+                }
+            }
+        }
+        // MultiPaper end
     }
 }

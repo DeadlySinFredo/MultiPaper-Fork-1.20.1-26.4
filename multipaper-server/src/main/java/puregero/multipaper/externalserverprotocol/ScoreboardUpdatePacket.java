@@ -162,8 +162,8 @@ public class ScoreboardUpdatePacket extends ExternalServerPacket {
         if (setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_ADD && objective == null) {
             objective = scoreboard.addObjective(setObjectivePacket.getObjectiveName(), objectiveCriteria, setObjectivePacket.getDisplayName(), setObjectivePacket.getRenderType(), false, setObjectivePacket.getNumberFormat().orElse(null));
         } else if (setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_REMOVE) {
-            scoreboard.removeObjective(objective);
-        } if (setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_CHANGE || setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_ADD) {
+            if (objective != null) scoreboard.removeObjective(objective); // MultiPaper - every objective is synced, it may be gone already
+        } if (objective != null && (setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_CHANGE || setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_ADD)) {
             objective.setDisplayName(setObjectivePacket.getDisplayName());
             objective.setRenderType(setObjectivePacket.getRenderType());
             objective.setNumberFormat(setObjectivePacket.getNumberFormat().orElse(null));
