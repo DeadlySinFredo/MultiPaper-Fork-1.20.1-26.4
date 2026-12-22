@@ -1,0 +1,139 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 15:49:39 +0100
+Subject: [PATCH] Sync every scoreboard objective, send ender chests
+
+
+diff --git a/src/main/java/net/minecraft/server/ServerScoreboard.java b/src/main/java/net/minecraft/server/ServerScoreboard.java
+index 85c7894ab8d9a4168aeec38322dc290dadd61e8a..eca88457172800babd34f4b937ab68e6da2375b4 100644
+--- a/src/main/java/net/minecraft/server/ServerScoreboard.java
++++ b/src/main/java/net/minecraft/server/ServerScoreboard.java
+@@ -40,7 +40,7 @@ public class ServerScoreboard extends Scoreboard {
+         super.onScoreChanged(score);
+         if (this.trackedObjectives.contains(score.getObjective())) {
+             this.broadcastAll(new ClientboundSetScorePacket(ServerScoreboard.Method.CHANGE, score.getObjective().getName(), score.getOwner(), score.getScore()));
+-        }
++        } else this.multiPaperSync(new ClientboundSetScorePacket(ServerScoreboard.Method.CHANGE, score.getObjective().getName(), score.getOwner(), score.getScore())); // MultiPaper - sync every objective
+ 
+         this.setDirty();
+     }
+@@ -57,7 +57,7 @@ public class ServerScoreboard extends Scoreboard {
+         super.onPlayerScoreRemoved(playerName, objective);
+         if (this.trackedObjectives.contains(objective)) {
+             this.broadcastAll(new ClientboundSetScorePacket(ServerScoreboard.Method.REMOVE, objective.getName(), playerName, 0));
+-        }
++        } else this.multiPaperSync(new ClientboundSetScorePacket(ServerScoreboard.Method.REMOVE, objective.getName(), playerName, 0)); // MultiPaper - sync every objective
+ 
+         this.setDirty();
+     }
+@@ -137,6 +137,7 @@ public class ServerScoreboard extends Scoreboard {
+     @Override
+     public void onObjectiveAdded(Objective objective) {
+         super.onObjectiveAdded(objective);
++        this.multiPaperSync(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_ADD)); // MultiPaper - sync every objective
+         this.setDirty();
+     }
+ 
+@@ -145,7 +146,7 @@ public class ServerScoreboard extends Scoreboard {
+         super.onObjectiveChanged(objective);
+         if (this.trackedObjectives.contains(objective)) {
+             this.broadcastAll(new ClientboundSetObjectivePacket(objective, 2));
+-        }
++        } else this.multiPaperSync(new ClientboundSetObjectivePacket(objective, 2)); // MultiPaper - sync every objective
+ 
+         this.setDirty();
+     }
+@@ -153,6 +154,7 @@ public class ServerScoreboard extends Scoreboard {
+     @Override
+     public void onObjectiveRemoved(Objective objective) {
+         super.onObjectiveRemoved(objective);
++        this.multiPaperSync(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_REMOVE)); // MultiPaper - sync every objective
+         if (this.trackedObjectives.contains(objective)) {
+             this.stopTrackingObjective(objective);
+         }
+@@ -305,7 +307,13 @@ public class ServerScoreboard extends Scoreboard {
+             }
+         }
+ 
+-        // MultiPaper start - Only sync the main scoreboard for now
++        this.multiPaperSync(packet); // MultiPaper
++    }
++
++    // MultiPaper start - Only sync the main scoreboard for now
++    private void multiPaperSync(Packet<?> packet) {
++        if (Bukkit.getScoreboardManager() == null) return; // Server hasn't started yet
++        boolean mainScoreboard = this == ((CraftScoreboard) Bukkit.getScoreboardManager().getMainScoreboard()).getHandle();
+         if (mainScoreboard && MultiPaperConfiguration.get().syncSettings.syncScoreboards && !ScoreboardUpdatePacket.updating) {
+             if (packet instanceof ClientboundSetObjectivePacket setObjectivePacket) {
+                 Objective objective = getObjective(setObjectivePacket.getObjectiveName());
+diff --git a/src/main/java/puregero/multipaper/MultiPaperEnderChestHandler.java b/src/main/java/puregero/multipaper/MultiPaperEnderChestHandler.java
+index a56c3727c3590037134af2fd8b17d821b35c3387..42cb0e4240637d47ed8610148c246658e9fa929f 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperEnderChestHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperEnderChestHandler.java
+@@ -29,17 +29,24 @@ public class MultiPaperEnderChestHandler implements ContainerListener {
+             sentItems = new ItemStack[container.getContainerSize()];
+         }
+ 
+-        if (isScheduled == null && broadcastChanges && player.server.getPlayerList().getPlayer(player.getUUID()) == player) {
+-            // Wait till they join to broadcast changes
+-            isScheduled = ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
+-                isScheduled = null;
+-                containerChanged(container);
+-            }, 1, "MultiPaperEnderChestHandler-containerChanged");
++        if (broadcastChanges && player.server.getPlayerList().getPlayer(player.getUUID()) == player) {
++            // MultiPaper - send the changes of one tick together (this used to reschedule itself every tick and never send)
++            if (isScheduled == null) {
++                isScheduled = ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
++                    isScheduled = null;
++                    sendChanges(container);
++                }, 1, "MultiPaperEnderChestHandler-containerChanged");
++            }
+             return;
+         }
+ 
++        sendChanges(container);
++    }
+ 
+-        isScheduled = null;
++    private void sendChanges(Container container) {
++        if (container.getContainerSize() != sentItems.length) {
++            sentItems = new ItemStack[container.getContainerSize()];
++        }
+ 
+         CompoundTag itemsRoot = new CompoundTag();
+         ListTag items = new ListTag();
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java
+index 2441eb28b97f930d4ec798c5b35954b497aae877..e64a0c683edc06d80a6a106de1fbb4af99e79912 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java
+@@ -158,5 +158,15 @@ public class HelloPacket extends ExternalServerPacket {
+                 set.add(scoreboardobjective);
+             }
+         }
++
++        // MultiPaper start - sync every objective, not only the displayed ones
++        for (Objective scoreboardobjective : scoreboard.getObjectives()) {
++            if (set.add(scoreboardobjective)) {
++                for (Packet<?> value : scoreboard.getStartTrackingPackets(scoreboardobjective)) {
++                    connection.send(new ScoreboardUpdatePacket(scoreboardId, scoreboardobjective.getCriteria(), value));
++                }
++            }
++        }
++        // MultiPaper end
+     }
+ }
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/ScoreboardUpdatePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/ScoreboardUpdatePacket.java
+index a31139db7e5035f6e24b9675528381da5af0464d..2041fe745cfd959a5f74f53e0492ad6cdd775a47 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/ScoreboardUpdatePacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/ScoreboardUpdatePacket.java
+@@ -151,8 +151,8 @@ public class ScoreboardUpdatePacket extends ExternalServerPacket {
+         if (setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_ADD && objective == null) {
+             objective = scoreboard.addObjective(setObjectivePacket.getObjectiveName(), objectiveCriteria, setObjectivePacket.getDisplayName(), setObjectivePacket.getRenderType());
+         } else if (setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_REMOVE) {
+-            scoreboard.removeObjective(objective);
+-        } if (setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_CHANGE || setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_ADD) {
++            if (objective != null) scoreboard.removeObjective(objective); // MultiPaper - every objective is synced, it may be gone already
++        } if (objective != null && (setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_CHANGE || setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_ADD)) {
+             objective.setDisplayName(setObjectivePacket.getDisplayName());
+             objective.setRenderType(setObjectivePacket.getRenderType());
+         }

@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 16:42:09 +0100
+Subject: [PATCH] Ignore stale block echoes, keep items in packets
+
+
+diff --git a/src/main/java/net/minecraft/server/level/ChunkHolder.java b/src/main/java/net/minecraft/server/level/ChunkHolder.java
+index a6c57e64c482ee47a4bffebe3087aaceee0e9d77..1f770bfcedbda272c2f85b475ac0849231f3aacc 100644
+--- a/src/main/java/net/minecraft/server/level/ChunkHolder.java
++++ b/src/main/java/net/minecraft/server/level/ChunkHolder.java
+@@ -327,6 +327,11 @@ public class ChunkHolder {
+         broadcastingToOtherServersOnly = false;
+     }
+ 
++    public boolean hasUnsentChange(BlockPos pos) {
++        int section = this.levelHeightAccessor.getSectionIndex(pos.getY());
++        return section >= 0 && section < this.changedBlocksPerSection.length && this.changedBlocksPerSection[section] != null && this.changedBlocksPerSection[section].contains(SectionPos.sectionRelativePos(pos));
++    }
++
+     private void broadcastBlockToPlayersLater(BlockPos blockPos) {
+         if (blocksToBroadcastToPlayers == null) {
+             blocksToBroadcastToPlayers = new ObjectLinkedOpenHashSet<>();
+diff --git a/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java b/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
+index 71d18b7b85c4df18b8d7e3fc959be67653278993..14e3d581b736621770ac4462cd21bde79d3a1870 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
+@@ -152,14 +152,16 @@ public class MultiPaperChunkHandler {
+         if (holder != null && level.getChunkIfLoaded(holder.chunkX, holder.chunkZ) != null) {
+             // Chunk is loaded
+             if (packet instanceof ClientboundBlockUpdatePacket update) {
+-                setBlock(((LevelChunk) blockUpdateChunk), update.getPos(), update.getBlockState());
++                if (!hasNewerOwnChange(update.getPos())) setBlock(((LevelChunk) blockUpdateChunk), update.getPos(), update.getBlockState());
+             } else if (packet instanceof ClientboundSectionBlocksUpdatePacket update) {
+                 update.runUpdates((pos, state) -> {
+-                    setBlock(((LevelChunk) blockUpdateChunk), pos, state);
++                    if (!hasNewerOwnChange(pos)) setBlock(((LevelChunk) blockUpdateChunk), pos, state);
+                 });
+             } else if (packet instanceof ClientboundBlockEntityDataPacket update) {
+                 BlockEntity existingBlockEntity = blockUpdateChunk.getBlockEntity(update.getPos());
+-                if (existingBlockEntity != null && existingBlockEntity.minecraftKey.toString().equals(update.getTag().getString("id"))) {
++                if (hasNewerOwnChange(update.getPos())) {
++                    // Keep our change, the owner is about to receive it
++                } else if (existingBlockEntity != null && existingBlockEntity.minecraftKey.toString().equals(update.getTag().getString("id"))) {
+                     existingBlockEntity.load(update.getTag());
+                     holder.vanillaChunkHolder.blockChanged(update.getPos());
+                 } else if (!blockUpdateChunk.getBlockState(update.getPos()).hasBlockEntity() && depth < 1) {
+@@ -199,6 +201,14 @@ public class MultiPaperChunkHandler {
+         blockUpdateChunk = null;
+     }
+ 
++    /**
++     * The owner of a chunk sends every change it receives back to all servers, the sender included. If we changed the
++     * block again in the meantime, that echo is out of date: the owner gets our change at the end of this tick.
++     */
++    private static boolean hasNewerOwnChange(BlockPos pos) {
++        return !MultiPaper.isChunkLocal(holder) && holder.vanillaChunkHolder.hasUnsentChange(pos);
++    }
++
+     private static void setBlockInUnloadedChunk(ChunkAccess chunk, BlockPos pos, BlockState blockState) {
+         if (chunk instanceof LevelChunk levelChunk) {
+             levelChunk.setBlockState(pos, blockState, false, false);
