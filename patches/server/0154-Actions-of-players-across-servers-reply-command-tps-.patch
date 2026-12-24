@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 01:52:20 +0100
+Subject: [PATCH] Actions of players across servers, reply command, tps book
+
+
+diff --git a/src/main/java/org/bukkit/craftbukkit/command/CraftCommandMap.java b/src/main/java/org/bukkit/craftbukkit/command/CraftCommandMap.java
+index c7270f02a32b32db0e21dfeab60a96c292ad0d03..f7324555dafc99b9f4da65e993508aafaa99c5ce 100644
+--- a/src/main/java/org/bukkit/craftbukkit/command/CraftCommandMap.java
++++ b/src/main/java/org/bukkit/craftbukkit/command/CraftCommandMap.java
+@@ -29,7 +29,6 @@ public class CraftCommandMap extends SimpleCommandMap {
+         register("multipaper", new ServersCommand("servers"));
+         register("multipaper", new MPMapCommand("mpmap"));
+         register("multipaper", new SListCommand("slist"));
+-        register("multipaper", new puregero.multipaper.commands.TpsCommand("tps")); // before the original, which stays as paper:tps or spigot:tps
+         register("multipaper", new EntitiesMapCommand("entitiesmap"));
+     }
+     // MultiPaper end
+diff --git a/src/main/java/org/spigotmc/SpigotConfig.java b/src/main/java/org/spigotmc/SpigotConfig.java
+index 87a8b14f010e0e710b7e8979e09e85abdf329fa8..224ebd91991c3d3d67b13037a8a4282fb37570f3 100644
+--- a/src/main/java/org/spigotmc/SpigotConfig.java
++++ b/src/main/java/org/spigotmc/SpigotConfig.java
+@@ -283,7 +283,7 @@ public class SpigotConfig
+ 
+     private static void tpsCommand()
+     {
+-        SpigotConfig.commands.put( "tps", new TicksPerSecondCommand( "tps" ) );
++        SpigotConfig.commands.put( "tps", new puregero.multipaper.commands.TpsCommand( "tps" ) ); // MultiPaper - a book with a page per server
+     }
+ 
+     public static int playerSample;

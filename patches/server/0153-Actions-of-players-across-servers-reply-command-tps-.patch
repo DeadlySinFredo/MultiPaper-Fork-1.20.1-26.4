@@ -1,0 +1,726 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 00:41:27 +0100
+Subject: [PATCH] Actions of players across servers, reply command, tps book
+
+
+diff --git a/src/main/java/net/minecraft/commands/Commands.java b/src/main/java/net/minecraft/commands/Commands.java
+index ac93dcca5576b9d4e7d15305f5d0dbaf940b7b1d..8736f7c9bc13751738a3a0de6d219ec1ec96ee27 100644
+--- a/src/main/java/net/minecraft/commands/Commands.java
++++ b/src/main/java/net/minecraft/commands/Commands.java
+@@ -187,6 +187,7 @@ public class Commands {
+         LocateCommand.register(this.dispatcher, commandRegistryAccess);
+         LootCommand.register(this.dispatcher, commandRegistryAccess);
+         MsgCommand.register(this.dispatcher);
++        puregero.multipaper.commands.MessageCommands.register(this.dispatcher); // MultiPaper - /r and /reply across servers
+         ParticleCommand.register(this.dispatcher, commandRegistryAccess);
+         PlaceCommand.register(this.dispatcher);
+         PlaySoundCommand.register(this.dispatcher);
+diff --git a/src/main/java/net/minecraft/server/ServerTickRateManager.java b/src/main/java/net/minecraft/server/ServerTickRateManager.java
+index 37dcf3dc3e50afd85912a7496c828576a38a4e9c..651ddadbdf4e0c0d039c3241220ab9f4bf3e6a42 100644
+--- a/src/main/java/net/minecraft/server/ServerTickRateManager.java
++++ b/src/main/java/net/minecraft/server/ServerTickRateManager.java
+@@ -32,10 +32,12 @@ public class ServerTickRateManager extends TickRateManager {
+ 
+     private void updateStateToClients() {
+         this.server.getPlayerList().broadcastAll(ClientboundTickingStatePacket.from(this));
++        puregero.multipaper.externalserverprotocol.TickStatePacket.onChange(this); // MultiPaper - sync /tick
+     }
+ 
+     private void updateStepTicks() {
+         this.server.getPlayerList().broadcastAll(ClientboundTickingStepPacket.from(this));
++        puregero.multipaper.externalserverprotocol.TickStatePacket.onChange(this); // MultiPaper - sync /tick
+     }
+ 
+     public boolean stepGameIfPaused(int ticks) {
+diff --git a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+index 5431c850454837c4e92f0c7977005d31ed3997d8..403ec62302838c8c7c2bb9df526df9e295eb5e8b 100644
+--- a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
++++ b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+@@ -1352,6 +1352,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+     @Override
+     public void handleContainerSlotStateChanged(ServerboundContainerSlotStateChangedPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
++        if (MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper - crafter slots
+         if (!this.player.isSpectator() && packet.containerId() == this.player.containerMenu.containerId) {
+             AbstractContainerMenu container = this.player.containerMenu;
+ 
+diff --git a/src/main/java/org/bukkit/craftbukkit/command/CraftCommandMap.java b/src/main/java/org/bukkit/craftbukkit/command/CraftCommandMap.java
+index f7324555dafc99b9f4da65e993508aafaa99c5ce..c7270f02a32b32db0e21dfeab60a96c292ad0d03 100644
+--- a/src/main/java/org/bukkit/craftbukkit/command/CraftCommandMap.java
++++ b/src/main/java/org/bukkit/craftbukkit/command/CraftCommandMap.java
+@@ -29,6 +29,7 @@ public class CraftCommandMap extends SimpleCommandMap {
+         register("multipaper", new ServersCommand("servers"));
+         register("multipaper", new MPMapCommand("mpmap"));
+         register("multipaper", new SListCommand("slist"));
++        register("multipaper", new puregero.multipaper.commands.TpsCommand("tps")); // before the original, which stays as paper:tps or spigot:tps
+         register("multipaper", new EntitiesMapCommand("entitiesmap"));
+     }
+     // MultiPaper end
+diff --git a/src/main/java/puregero/multipaper/ExternalPlayer.java b/src/main/java/puregero/multipaper/ExternalPlayer.java
+index c1f266cc55b0a9d88e57aac1369b5150f7963bab..443a87a34ea40d0ada2cd43c3873254c96bbb665 100644
+--- a/src/main/java/puregero/multipaper/ExternalPlayer.java
++++ b/src/main/java/puregero/multipaper/ExternalPlayer.java
+@@ -48,6 +48,7 @@ public class ExternalPlayer extends ServerPlayer {
+ 
+     public ExternalPlayer(ExternalServerConnection externalServerConnection, GameProfile gameProfile, String world, double x, double y, double z, float yaw, float pitch, GameType gamemode, InetSocketAddress address, CompoundTag saveData, int entityId) {
+         super(((CraftServer) Bukkit.getServer()).getServer(), ((CraftWorld) Bukkit.getWorld(world)).getHandle(), gameProfile, net.minecraft.server.level.ClientInformation.createDefault());
++        MultiPaperInventoryHandler.onJoin(gameProfile.getId());
+         MultiPaperInventoryHandler.updatingInventory = true;
+         this.load(saveData);
+         MultiPaperInventoryHandler.updatingInventory = false;
+@@ -116,6 +117,10 @@ public class ExternalPlayer extends ServerPlayer {
+ 
+         @Override
+         public void send(Packet<?> packet, @Nullable PacketSendListener packetsendlistener, boolean flush) { // 1.20.2+: every send ends here
++            if (packet instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket bundle) {
++                for (Packet<?> bundled : bundle.subPackets()) send(bundled);
++                return;
++            }
+             if (sendPackets && !(packet instanceof ClientboundPlayerAbilitiesPacket)
+                     && !(packet instanceof ClientboundSetPlayerTeamPacket)
+                     && !(packet instanceof ClientboundCommandsPacket)
+diff --git a/src/main/java/puregero/multipaper/ExternalServerConnection.java b/src/main/java/puregero/multipaper/ExternalServerConnection.java
+index 0554eafde8c8431b94adf17769565e36360bf9d2..50f12924330b5e43b0e93e1a7d1a532791149bbc 100644
+--- a/src/main/java/puregero/multipaper/ExternalServerConnection.java
++++ b/src/main/java/puregero/multipaper/ExternalServerConnection.java
+@@ -40,7 +40,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel>
+     public ExternalServer externalServer = null;
+     public final CompletableFuture<Void> onConnect = new CompletableFuture<>();
+     public HashSet<String> subscribedWorlds = new HashSet<>();
+-    private static final Queue<List<ExternalPlayer>> externalPlayerListPool = new LinkedList<>();
++    private final Queue<List<ExternalPlayer>> externalPlayerListPool = new LinkedList<>();
+     private final HashMap<Packet<?>, List<ExternalPlayer>> packetsToSend = new LinkedHashMap<>();
+     public final ConcurrentHashMap<ChunkKey, Consumer<DataInputStream>> chunkCallbacks = new ConcurrentHashMap<>();
+     public long lastPacketSent = 0;
+diff --git a/src/main/java/puregero/multipaper/MultiPaper.java b/src/main/java/puregero/multipaper/MultiPaper.java
+index 294ad17b2dc2e8179f15bbcafe998421ea93d4dc..fe352a1925fb7f4b3e2d243a18c49b12b922fcc1 100644
+--- a/src/main/java/puregero/multipaper/MultiPaper.java
++++ b/src/main/java/puregero/multipaper/MultiPaper.java
+@@ -147,6 +147,7 @@ public class MultiPaper {
+         MultiPaperInventoryHandler.tick();
+ 
+         if (MinecraftServer.getServer().getTickCount() % 20 == 0) {
++            puregero.multipaper.externalserverprotocol.ServerStatsPacket.broadcast();
+             for (ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
+                 broadcastPacketToExternalServers(new TimeUpdatePacket(level));
+             }
+@@ -238,6 +239,7 @@ public class MultiPaper {
+     }
+ 
+     public static void onPlayerJoin(ServerPlayer player) {
++        MultiPaperInventoryHandler.onJoin(player.getUUID());
+         player.didMultiPaperJoin = true;
+         PlayerCreatePacket.sendPlayer(player,
+                 getConnection().getServersMap().values().stream()
+@@ -248,6 +250,7 @@ public class MultiPaper {
+     }
+ 
+     public static void onPlayerDisconnect(ServerPlayer player) {
++        MultiPaperInventoryHandler.onDisconnect(player);
+         if (!(player instanceof ExternalPlayer) && player.didMultiPaperJoin) {
+             broadcastPacketToExternalServers(player, new PlayerRemovePacket(player));
+         }
+diff --git a/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java b/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java
+index cb89571cce1e50199efe48dfd327b5b3d2ad2e2f..2414b4a9bfacd6b65a9af12364b2276fd362addf 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java
+@@ -202,7 +202,7 @@ public class MultiPaperEntitiesHandler {
+             VecDeltaCodec vecDeltaCodec = new VecDeltaCodec();
+             vecDeltaCodec.setBase(entity.position());
+             Vec3 vector = vecDeltaCodec.decode(moveEntityPacket.getXa(), moveEntityPacket.getYa(), moveEntityPacket.getZa());
+-            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) vector.x, (int) vector.y, (int) vector.z)))) {
++            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(BlockPos.containing(vector)))) {
+                 setRemovedRecursive(entity);
+                 return;
+             }
+@@ -226,6 +226,8 @@ public class MultiPaperEntitiesHandler {
+             entity.onGround = teleportEntityPacket.isOnGround();
+         } else if (packet instanceof ClientboundSetEntityMotionPacket setEntityMotionPacket) {
+             entity.setDeltaMovement(setEntityMotionPacket.getXa() / 8000.0D, setEntityMotionPacket.getYa() / 8000.0D, setEntityMotionPacket.getZa() / 8000.0D);
++        } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundProjectilePowerPacket powerPacket) {
++            if (entity instanceof net.minecraft.world.entity.projectile.AbstractHurtingProjectile projectile) projectile.accelerationPower = powerPacket.getAccelerationPower();
+         } else if (packet instanceof ClientboundRotateHeadPacket rotateHeadPacket) {
+             entity.setYHeadRot(rotateHeadPacket.getYHeadRot() * 360f / 256);
+         } else if (packet instanceof ClientboundSetEntityDataPacket setEntityDataPacket) {
+@@ -369,6 +371,12 @@ public class MultiPaperEntitiesHandler {
+     }
+ 
+     public static void onEntityUpdate(Entity entity, Packet<?> packet, NewChunkHolder newChunkHolder) {
++        if (packet instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket bundle) {
++            // Only the packets in a bundle can be encoded, e.g. motion and power of a fireball
++            for (Packet<?> bundled : bundle.subPackets()) onEntityUpdate(entity, bundled, newChunkHolder);
++            return;
++        }
++
+         if (!entity.shouldBeSaved() && !(entity instanceof ServerPlayer) && (entity.getPassengers().isEmpty() || entity.getIndirectPassengersStream().noneMatch(e -> e instanceof ServerPlayer))) return;
+ 
+         if (packet instanceof ClientboundSetEquipmentPacket && entity instanceof ServerPlayer) {
+diff --git a/src/main/java/puregero/multipaper/MultiPaperInventoryHandler.java b/src/main/java/puregero/multipaper/MultiPaperInventoryHandler.java
+index 3dac426b306de975b6668b385d9cc7190d8be525..df2606fc30d88d3cb5178f1a4484f5b15521e0e7 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperInventoryHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperInventoryHandler.java
+@@ -42,6 +42,24 @@ import java.util.function.Supplier;
+ 
+ public class MultiPaperInventoryHandler {
+ 
++    // Players of this server who left a moment ago. What they last did in a container of another server can still be on its way back
++    private static final com.google.common.cache.Cache<UUID, ServerPlayer> departed = com.google.common.cache.CacheBuilder.newBuilder().expireAfterWrite(10, java.util.concurrent.TimeUnit.SECONDS).build();
++
++    public static void onDisconnect(ServerPlayer player) {
++        if (MultiPaper.isRealPlayer(player)) {
++            departed.put(player.getUUID(), player);
++        }
++    }
++
++    /** The player is back, here or on another server: from now on the copy of the last visit is out of date. */
++    public static void onJoin(UUID uuid) {
++        departed.invalidate(uuid);
++    }
++
++    public static ServerPlayer departed(UUID uuid) {
++        return departed.getIfPresent(uuid);
++    }
++
+     private static final Logger LOGGER = LogManager.getLogger(MultiPaperInventoryHandler.class.getSimpleName());
+ 
+     public static boolean updatingInventory = false;
+diff --git a/src/main/java/puregero/multipaper/commands/MessageCommands.java b/src/main/java/puregero/multipaper/commands/MessageCommands.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7075d38fbfa77f91569947f8b1765d328028afeb
+--- /dev/null
++++ b/src/main/java/puregero/multipaper/commands/MessageCommands.java
+@@ -0,0 +1,93 @@
++package puregero.multipaper.commands;
++
++import com.google.common.cache.Cache;
++import com.google.common.cache.CacheBuilder;
++import com.mojang.brigadier.CommandDispatcher;
++import com.mojang.brigadier.exceptions.CommandSyntaxException;
++import com.mojang.brigadier.tree.LiteralCommandNode;
++import net.minecraft.commands.CommandSourceStack;
++import net.minecraft.commands.Commands;
++import net.minecraft.commands.arguments.EntityArgument;
++import net.minecraft.commands.arguments.MessageArgument;
++import net.minecraft.network.chat.ChatType;
++import net.minecraft.network.chat.OutgoingChatMessage;
++import net.minecraft.network.chat.PlayerChatMessage;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.players.PlayerList;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.externalserverprotocol.ReplyTargetPacket;
++
++import java.util.Collection;
++import java.util.List;
++import java.util.UUID;
++
++/**
++ * {@code /r} and {@code /reply}: answers whoever the player last exchanged a private message with, on whatever server
++ * that player is. {@code /msg} already finds the players of the other servers; it is registered again here, over the
++ * vanilla one, only to remember who talked to whom.
++ */
++public class MessageCommands {
++
++    private static final Cache<UUID, UUID> LAST_PARTNER = CacheBuilder.newBuilder().maximumSize(10_000).build();
++
++    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
++        // Same names as the vanilla nodes: brigadier merges them and takes the new action, /tell and /w lead here too
++        dispatcher.register(Commands.literal("msg")
++                .then(Commands.argument("targets", EntityArgument.players())
++                        .then(Commands.argument("message", MessageArgument.message()).executes(context -> {
++                            Collection<ServerPlayer> targets = EntityArgument.getPlayers(context, "targets");
++                            if (!targets.isEmpty()) {
++                                MessageArgument.resolveChatMessage(context, "message", message -> send(context.getSource(), targets, message));
++                            }
++                            return targets.size();
++                        }))));
++
++        LiteralCommandNode<CommandSourceStack> reply = dispatcher.register(Commands.literal("reply")
++                .then(Commands.argument("message", MessageArgument.message()).executes(context -> {
++                    ServerPlayer target = partner(context.getSource());
++                    MessageArgument.resolveChatMessage(context, "message", message -> send(context.getSource(), List.of(target), message));
++                    return 1;
++                })));
++        dispatcher.register(Commands.literal("r").redirect(reply));
++    }
++
++    private static ServerPlayer partner(CommandSourceStack source) throws CommandSyntaxException {
++        ServerPlayer sender = source.getPlayerOrException();
++        UUID partner = LAST_PARTNER.getIfPresent(sender.getUUID());
++        ServerPlayer target = partner == null ? null : source.getServer().getPlayerList().getPlayer(partner);
++        if (target == null || !sender.getBukkitEntity().canSee(target.getBukkitEntity())) {
++            throw EntityArgument.NO_PLAYERS_FOUND.create();
++        }
++        return target;
++    }
++
++    /** As the vanilla /msg. */
++    private static void send(CommandSourceStack source, Collection<ServerPlayer> targets, PlayerChatMessage message) {
++        ChatType.Bound incoming = ChatType.bind(ChatType.MSG_COMMAND_INCOMING, source);
++        OutgoingChatMessage tracked = OutgoingChatMessage.create(message);
++        boolean fullyFiltered = false;
++
++        for (ServerPlayer target : targets) {
++            ChatType.Bound outgoing = ChatType.bind(ChatType.MSG_COMMAND_OUTGOING, source).withTargetName(target.getDisplayName());
++            source.sendChatMessage(tracked, false, outgoing);
++            boolean filtered = source.shouldFilterMessageTo(target);
++            target.sendChatMessage(tracked, filtered, incoming);
++            fullyFiltered |= filtered && message.isFullyFiltered();
++
++            ServerPlayer sender = source.getPlayer();
++            if (sender != null) {
++                remember(sender.getUUID(), target.getUUID());
++                MultiPaper.broadcastPacketToExternalServers(new ReplyTargetPacket(sender.getUUID(), target.getUUID()));
++            }
++        }
++
++        if (fullyFiltered) {
++            source.sendSystemMessage(PlayerList.CHAT_FILTERED_FULL);
++        }
++    }
++
++    public static void remember(UUID sender, UUID target) {
++        LAST_PARTNER.put(sender, target);
++        LAST_PARTNER.put(target, sender);
++    }
++}
+diff --git a/src/main/java/puregero/multipaper/commands/TpsCommand.java b/src/main/java/puregero/multipaper/commands/TpsCommand.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1732a9b92e9e795b12704b45b611b517a8e6c2f2
+--- /dev/null
++++ b/src/main/java/puregero/multipaper/commands/TpsCommand.java
+@@ -0,0 +1,136 @@
++package puregero.multipaper.commands;
++
++import net.kyori.adventure.text.Component;
++import net.kyori.adventure.text.TextComponent;
++import net.kyori.adventure.text.format.NamedTextColor;
++import net.kyori.adventure.text.format.TextDecoration;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.SimpleContainer;
++import net.minecraft.world.SimpleMenuProvider;
++import net.minecraft.world.entity.player.Inventory;
++import net.minecraft.world.inventory.LecternMenu;
++import net.minecraft.world.inventory.SimpleContainerData;
++import org.bukkit.Material;
++import org.bukkit.command.CommandSender;
++import org.bukkit.craftbukkit.entity.CraftPlayer;
++import org.bukkit.craftbukkit.inventory.CraftItemStack;
++import org.bukkit.entity.Player;
++import org.bukkit.inventory.ItemStack;
++import org.bukkit.inventory.meta.BookMeta;
++import org.spigotmc.TicksPerSecondCommand;
++import puregero.multipaper.ExternalServer;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.externalserverprotocol.ServerStatsPacket;
++
++import java.util.Comparator;
++import java.util.List;
++import java.util.Locale;
++
++/**
++ * {@code /tps}: a book with one page for every server of the network. It is shown as a lectern, because only then the
++ * server is told when a page is turned and can fill in fresh values. The console, and everybody with an argument
++ * ({@code /tps mem}, {@code /tps text}), gets the text of the original command.
++ */
++public class TpsCommand extends TicksPerSecondCommand {
++
++    public TpsCommand(String name) {
++        super(name);
++    }
++
++    @Override
++    public boolean execute(CommandSender sender, String label, String[] args) {
++        if (args.length > 0 || !(sender instanceof CraftPlayer player)) {
++            return super.execute(sender, label, args);
++        }
++        if (testPermission(sender)) {
++            ServerPlayer handle = player.getHandle();
++            handle.openMenu(new SimpleMenuProvider((id, inventory, opener) -> new Menu(id, inventory, new SimpleContainer(1), player), net.minecraft.network.chat.Component.literal("TPS")));
++        }
++        return true;
++    }
++
++    private static final class Menu extends LecternMenu {
++
++        private final SimpleContainer book;
++        private final Player reader;
++
++        private Menu(int id, Inventory inventory, SimpleContainer book, Player reader) {
++            super(id, book, new SimpleContainerData(1), inventory);
++            this.book = book;
++            this.reader = reader;
++            refresh();
++        }
++
++        private int refresh() {
++            List<ExternalServer> servers = servers();
++            book.setItem(0, CraftItemStack.asNMSCopy(book(servers, reader.locale().getLanguage().equals("de"))));
++            return servers.size();
++        }
++
++        @Override
++        public void clicked(int slot, int button, net.minecraft.world.inventory.ClickType type, net.minecraft.world.entity.player.Player player) {
++            // The vanilla client has no slots to click here, a modified one must not get the book
++        }
++
++        @Override
++        public boolean clickMenuButton(net.minecraft.world.entity.player.Player player, int button) {
++            int page = switch (button) {
++                case 1 -> getPage() - 1;
++                case 2 -> getPage() + 1;
++                default -> button - 100; // jump to a page; 3 would be to take the book
++            };
++            if (page < 0) {
++                return false;
++            }
++            setData(0, Math.min(page, refresh() - 1));
++            return true;
++        }
++    }
++
++    private static List<ExternalServer> servers() {
++        return MultiPaper.getConnection().getServersMap().values().stream().sorted(Comparator.comparing(ExternalServer::getName)).toList();
++    }
++
++    private static ItemStack book(List<ExternalServer> servers, boolean german) {
++        ItemStack item = new ItemStack(Material.WRITTEN_BOOK);
++        BookMeta meta = (BookMeta) item.getItemMeta();
++        meta.setTitle("TPS");
++        meta.setAuthor("MultiPaper");
++        for (ExternalServer server : servers) {
++            meta.addPages(page(server, german));
++        }
++        item.setItemMeta(meta);
++        return item;
++    }
++
++    private static Component page(ExternalServer server, boolean german) {
++        TextComponent.Builder page = Component.text().append(Component.text(server.getName(), NamedTextColor.DARK_BLUE, TextDecoration.BOLD));
++        if (server.isMe()) {
++            page.append(Component.text(german ? " (hier)" : " (here)", NamedTextColor.DARK_GRAY));
++        }
++        ServerStatsPacket stats = ServerStatsPacket.of(server);
++        if (stats == null || !(server.isMe() || server.isAlive())) {
++            return page.append(Component.text(german ? "\n\nkeine Antwort" : "\n\nnot responding", NamedTextColor.DARK_RED)).build();
++        }
++
++        int averages = stats.tps.length;
++        page.append(Component.text("\n\nTPS", NamedTextColor.BLACK, TextDecoration.BOLD));
++        for (int i = 0; i < 3 && averages >= 3; i++) {
++            double tps = stats.tps[averages - 3 + i];
++            page.append(Component.text("\n " + new String[] {"1 min: ", "5 min: ", "15 min: "}[i], NamedTextColor.BLACK))
++                    .append(Component.text(number(Math.min(tps, 20)), tps > 18 ? NamedTextColor.DARK_GREEN : tps > 16 ? NamedTextColor.GOLD : NamedTextColor.RED));
++        }
++        page.append(Component.text("\nMSPT: ", NamedTextColor.BLACK))
++                .append(Component.text(number(stats.mspt), stats.mspt < 40 ? NamedTextColor.DARK_GREEN : stats.mspt < 50 ? NamedTextColor.GOLD : NamedTextColor.RED));
++        long minutes = stats.uptimeSeconds / 60;
++        return page.append(Component.text("\n\n" + (german ? "Spieler: " : "Players: ") + stats.players
++                + "\nRAM: " + number(stats.usedMemory / 1024.0) + "/" + number(stats.maxMemory / 1024.0) + " GB"
++                + "\nChunks: " + stats.chunks
++                + (german ? "\nEntitys: " : "\nEntities: ") + stats.entities
++                + (german ? "\nLaufzeit: " : "\nUptime: ") + minutes / 60 + "h " + minutes % 60 + "m", NamedTextColor.BLACK)).build();
++    }
++
++    private static String number(double value) {
++        return String.format(Locale.ROOT, "%.1f", value);
++    }
++}
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/AddItemToContainerPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/AddItemToContainerPacket.java
+index 411341a3d507a3acdbe2e50565a3798319e5ea30..470e803d579d48a563e4e7817abd9f26e1e27f2b 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/AddItemToContainerPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/AddItemToContainerPacket.java
+@@ -72,6 +72,7 @@ public class AddItemToContainerPacket extends ExternalServerPacket {
+ 
+             if (container == null) {
+                 LOGGER.warn("Tried to set a " + itemStack + " in slot " + slot + " in a non-existant container at " + world + " " + pos);
++                level.addFreshEntity(new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, itemStack)); // drop it instead of losing it
+             } else {
+                 // We can assume the item is being added from the side as it's cross servers, so any side direction such as north will do
+                 ItemStack leftOver = HopperBlockEntity.addItem(null, container, itemStack, Direction.NORTH);
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/ExternalServerPacketSerializer.java b/src/main/java/puregero/multipaper/externalserverprotocol/ExternalServerPacketSerializer.java
+index cee921f2584bfa2c961018fc5730619db2a1683f..87f5cb2982b02d962aa8ab27f82300a0de70c3de 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/ExternalServerPacketSerializer.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/ExternalServerPacketSerializer.java
+@@ -82,6 +82,9 @@ public class ExternalServerPacketSerializer {
+         addPacket(AddPendingMessagePacket.class, AddPendingMessagePacket::new);
+         addPacket(SetPlayerChatStatePacket.class, SetPlayerChatStatePacket::new);
+         addPacket(EntityPersistentDataUpdatePacket.class, EntityPersistentDataUpdatePacket::new);
++        addPacket(TickStatePacket.class, TickStatePacket::new);
++        addPacket(ReplyTargetPacket.class, ReplyTargetPacket::new);
++        addPacket(ServerStatsPacket.class, ServerStatsPacket::new);
+     }
+ 
+     private static void addPacket(Class<? extends ExternalServerPacket> clazz, Function<FriendlyByteBuf, ExternalServerPacket> deserializer) {
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java
+index 89679e74124ef1aa0edccf5b07b386f71755e03b..e536a2f16a60b9452f600e5fc13b367386234b0b 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java
+@@ -126,6 +126,8 @@ public class HelloPacket extends ExternalServerPacket {
+             }
+         });
+ 
++        MultiPaper.runSync(() -> TickStatePacket.sendTo(connection));
++
+         if (MultiPaperConfiguration.get().syncSettings.syncScoreboards) {
+             MultiPaper.runSync(() -> {
+                 // Only send scoreboards if we haven't just loaded
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerInventoryUpdatePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerInventoryUpdatePacket.java
+index e20c14d56cea263fa8f3b28c65b5f523f826f4aa..9e925f954ee1ee649aecdff6e64b37f4c3e5d186 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerInventoryUpdatePacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerInventoryUpdatePacket.java
+@@ -56,7 +56,8 @@ public class PlayerInventoryUpdatePacket extends ExternalServerPacket {
+     @Override
+     public void handle(ExternalServerConnection connection) {
+         MultiPaper.runSync(() -> {
+-            ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
++            ServerPlayer online = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
++            ServerPlayer player = online != null ? online : MultiPaperInventoryHandler.departed(uuid);
+ 
+             if (player == null) {
+                 LOGGER.warn("Tried to update the inventory of a non-existent player uuid " + uuid);
+@@ -76,6 +77,11 @@ public class PlayerInventoryUpdatePacket extends ExternalServerPacket {
+                 MultiPaperInventoryHandler.updateInventory(player, component, item.getInt("Slot"), replacingItem, itemStack);
+             });
+ 
++            if (online == null) {
++                player.getBukkitEntity().saveData(); // The player has left already: without this the items are lost, or doubled if they went into a container
++                return;
++            }
++
+             player.detectEquipmentUpdatesPublic();
+         });
+     }
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/ReplyTargetPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/ReplyTargetPacket.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..39873d85ba20368eed525cfee8cd5a7add74d1f2
+--- /dev/null
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/ReplyTargetPacket.java
+@@ -0,0 +1,35 @@
++package puregero.multipaper.externalserverprotocol;
++
++import net.minecraft.network.FriendlyByteBuf;
++import puregero.multipaper.ExternalServerConnection;
++import puregero.multipaper.commands.MessageCommands;
++
++import java.util.UUID;
++
++/** Who sent a private message to whom, so that both can answer with /r on every server. */
++public class ReplyTargetPacket extends ExternalServerPacket {
++
++    private final UUID sender;
++    private final UUID target;
++
++    public ReplyTargetPacket(UUID sender, UUID target) {
++        this.sender = sender;
++        this.target = target;
++    }
++
++    public ReplyTargetPacket(FriendlyByteBuf in) {
++        sender = in.readUUID();
++        target = in.readUUID();
++    }
++
++    @Override
++    public void write(FriendlyByteBuf out) {
++        out.writeUUID(sender);
++        out.writeUUID(target);
++    }
++
++    @Override
++    public void handle(ExternalServerConnection connection) {
++        MessageCommands.remember(sender, target);
++    }
++}
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/ServerStatsPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/ServerStatsPacket.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..c8b71bdb00a5d0bfe1e6a1ceb9b63dd69f977412
+--- /dev/null
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/ServerStatsPacket.java
+@@ -0,0 +1,91 @@
++package puregero.multipaper.externalserverprotocol;
++
++import net.minecraft.network.FriendlyByteBuf;
++import net.minecraft.server.MinecraftServer;
++import org.bukkit.Bukkit;
++import org.bukkit.World;
++import puregero.multipaper.ExternalServer;
++import puregero.multipaper.ExternalServerConnection;
++import puregero.multipaper.MultiPaper;
++
++import java.lang.management.ManagementFactory;
++import java.util.Map;
++import java.util.concurrent.ConcurrentHashMap;
++
++/** The load of a server, sent to the others once a second for the book of /tps. */
++public class ServerStatsPacket extends ExternalServerPacket {
++
++    private static final Map<String, ServerStatsPacket> LATEST = new ConcurrentHashMap<>();
++
++    /** The averages the server software keeps, the last three are 1, 5 and 15 minutes. */
++    public final double[] tps;
++    public final double mspt;
++    public final int players;
++    public final int usedMemory;
++    public final int maxMemory;
++    public final int chunks;
++    public final int entities;
++    public final long uptimeSeconds;
++
++    /** The load of this server now; main thread only. */
++    public ServerStatsPacket() {
++        tps = Bukkit.getTPS();
++        mspt = Bukkit.getAverageTickTime();
++        players = (int) MinecraftServer.getServer().getPlayerList().players.stream().filter(MultiPaper::isRealPlayer).count();
++        Runtime runtime = Runtime.getRuntime();
++        usedMemory = (int) ((runtime.totalMemory() - runtime.freeMemory()) >> 20);
++        maxMemory = (int) (runtime.maxMemory() >> 20);
++        int loadedChunks = 0;
++        int loadedEntities = 0;
++        for (World world : Bukkit.getWorlds()) {
++            loadedChunks += world.getChunkCount();
++            loadedEntities += world.getEntityCount();
++        }
++        chunks = loadedChunks;
++        entities = loadedEntities;
++        uptimeSeconds = ManagementFactory.getRuntimeMXBean().getUptime() / 1000;
++    }
++
++    public ServerStatsPacket(FriendlyByteBuf in) {
++        tps = new double[in.readUnsignedByte()];
++        for (int i = 0; i < tps.length; i++) {
++            tps[i] = in.readDouble();
++        }
++        mspt = in.readDouble();
++        players = in.readInt();
++        usedMemory = in.readInt();
++        maxMemory = in.readInt();
++        chunks = in.readInt();
++        entities = in.readInt();
++        uptimeSeconds = in.readLong();
++    }
++
++    @Override
++    public void write(FriendlyByteBuf out) {
++        out.writeByte(tps.length);
++        for (double average : tps) {
++            out.writeDouble(average);
++        }
++        out.writeDouble(mspt);
++        out.writeInt(players);
++        out.writeInt(usedMemory);
++        out.writeInt(maxMemory);
++        out.writeInt(chunks);
++        out.writeInt(entities);
++        out.writeLong(uptimeSeconds);
++    }
++
++    @Override
++    public void handle(ExternalServerConnection connection) {
++        LATEST.put(connection.externalServer.getName(), this);
++    }
++
++    public static void broadcast() {
++        MultiPaper.broadcastPacketToExternalServers(new ServerStatsPacket());
++    }
++
++    /** The load of a server, or null while nothing has arrived from it. */
++    public static ServerStatsPacket of(ExternalServer server) {
++        return server.isMe() ? new ServerStatsPacket() : LATEST.get(server.getName());
++    }
++}
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/TickStatePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/TickStatePacket.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..35b3aa96e6d951bb978db3ae5093279833418fbe
+--- /dev/null
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/TickStatePacket.java
+@@ -0,0 +1,77 @@
++package puregero.multipaper.externalserverprotocol;
++
++import net.minecraft.network.FriendlyByteBuf;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.ServerTickRateManager;
++import puregero.multipaper.ExternalServerConnection;
++import puregero.multipaper.MultiPaper;
++
++/**
++ * Tick rate, freeze and steps of the {@code /tick} command, sent whenever a server changes them. The receiving servers
++ * take them over without sending them on. A sprint stays on the server it was started on.
++ */
++public class TickStatePacket extends ExternalServerPacket {
++
++    private static boolean applying = false;
++
++    private final float rate;
++    private final boolean frozen;
++    private final int steps;
++
++    public TickStatePacket(ServerTickRateManager manager) {
++        this.rate = manager.tickrate();
++        this.frozen = manager.isFrozen();
++        this.steps = manager.frozenTicksToRun();
++    }
++
++    public TickStatePacket(FriendlyByteBuf in) {
++        rate = in.readFloat();
++        frozen = in.readBoolean();
++        steps = in.readInt();
++    }
++
++    @Override
++    public void write(FriendlyByteBuf out) {
++        out.writeFloat(rate);
++        out.writeBoolean(frozen);
++        out.writeInt(steps);
++    }
++
++    @Override
++    public void handle(ExternalServerConnection connection) {
++        MultiPaper.runSync(() -> {
++            ServerTickRateManager manager = MinecraftServer.getServer().tickRateManager();
++            applying = true;
++            try {
++                if (manager.tickrate() != rate) {
++                    manager.setTickRate(rate);
++                }
++                if (manager.isFrozen() != frozen) {
++                    manager.setFrozen(frozen);
++                }
++                if (steps > 0) {
++                    manager.stepGameIfPaused(steps);
++                } else {
++                    manager.stopStepping();
++                }
++            } finally {
++                applying = false;
++            }
++        });
++    }
++
++    /** Called by ServerTickRateManager after a change on this server. */
++    public static void onChange(ServerTickRateManager manager) {
++        if (!applying && !manager.isSprinting()) {
++            MultiPaper.broadcastPacketToExternalServers(new TickStatePacket(manager));
++        }
++    }
++
++    /** A server that has just connected runs at the default rate. */
++    public static void sendTo(ExternalServerConnection connection) {
++        ServerTickRateManager manager = MinecraftServer.getServer().tickRateManager();
++        if (manager.tickrate() != 20.0F || manager.isFrozen()) {
++            connection.send(new TickStatePacket(manager));
++        }
++    }
++}
+diff --git a/src/main/java/puregero/multipaper/permissions/MultiPaperCommandPermissions.java b/src/main/java/puregero/multipaper/permissions/MultiPaperCommandPermissions.java
+index fd646fda87471b37e7a121340563dd14a44b123c..c9229286fb2c497d465beebcf43700209d4d29d0 100644
+--- a/src/main/java/puregero/multipaper/permissions/MultiPaperCommandPermissions.java
++++ b/src/main/java/puregero/multipaper/permissions/MultiPaperCommandPermissions.java
+@@ -16,6 +16,7 @@ public class MultiPaperCommandPermissions {
+         DefaultPermissions.registerPermission(PREFIX + "mpdebug", "MPDebug command", PermissionDefault.TRUE, commands);
+         DefaultPermissions.registerPermission(PREFIX + "mpmap", "MPMap command", PermissionDefault.TRUE, commands);
+         DefaultPermissions.registerPermission(PREFIX + "entitiesmap", "Entitiesmap command", PermissionDefault.OP, commands);
++        DefaultPermissions.registerPermission("minecraft.command.reply", "Answer the last private message", PermissionDefault.TRUE, commands); // named like the other vanilla style commands
+ 
+         commands.recalculatePermissibles();
+     }
