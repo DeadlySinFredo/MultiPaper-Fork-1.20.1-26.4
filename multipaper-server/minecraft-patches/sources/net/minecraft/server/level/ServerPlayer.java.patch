@@ -131,6 +131,15 @@
      public void initMenu(AbstractContainerMenu menu) {
          menu.addSlotListener(this.containerListener);
          menu.setSynchronizer(this.containerSynchronizer);
+@@ -1001,7 +_,7 @@
+             }
+ 
+             if (this.tickCount % 10 == 0 && this.foodData.needsFood()) {
+-                this.foodData.setFoodLevel(this.foodData.getFoodLevel() + 1);
++                this.foodData.setFoodLevel(this.foodData.getFoodLevel() + 1); puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this, new puregero.multipaper.externalserverprotocol.PlayerFoodUpdatePacket(this)); // MultiPaper - peaceful food
+             }
+         }
+     }
 @@ -1513,6 +_,26 @@
                      this.stopUsingItem();
                  }

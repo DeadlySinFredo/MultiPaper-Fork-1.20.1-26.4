@@ -82,6 +82,9 @@ public class ExternalServerPacketSerializer {
         addPacket(AddPendingMessagePacket.class, AddPendingMessagePacket::new);
         addPacket(SetPlayerChatStatePacket.class, SetPlayerChatStatePacket::new);
         addPacket(EntityPersistentDataUpdatePacket.class, EntityPersistentDataUpdatePacket::new);
+        addPacket(TickStatePacket.class, TickStatePacket::new);
+        addPacket(ReplyTargetPacket.class, ReplyTargetPacket::new);
+        addPacket(ServerStatsPacket.class, ServerStatsPacket::new);
     }
 
     private static void addPacket(Class<? extends ExternalServerPacket> clazz, Function<FriendlyByteBuf, ExternalServerPacket> deserializer) {

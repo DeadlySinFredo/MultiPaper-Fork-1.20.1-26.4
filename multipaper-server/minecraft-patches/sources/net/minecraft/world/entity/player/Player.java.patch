@@ -71,3 +71,12 @@
          this.attackStrengthTicker = 0;
      }
  
+@@ -2400,6 +_,8 @@
+     }
+ 
+     public boolean hasClientLoaded() {
++        // MultiPaper - the home server of an external player has checked this already, and the timer never runs here
++        if (this instanceof puregero.multipaper.ExternalPlayer) return true;
+         return this.clientLoaded; // Paper - Add PlayerLoadedWorldEvent
+     }
+ 

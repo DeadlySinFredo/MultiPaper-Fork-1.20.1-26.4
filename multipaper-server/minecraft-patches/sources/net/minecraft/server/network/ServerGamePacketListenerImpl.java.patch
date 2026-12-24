@@ -94,6 +94,14 @@
          if (packet.getId() == this.awaitingTeleport) {
              if (this.awaitingPositionFromClient == null) {
                  ServerGamePacketListenerImpl.LOGGER.warn("Disconnected on accept teleport packet. Was not expecting position data from client at this time"); // Purpur - Add more logger output for invalid movement kicks
+@@ -779,6 +_,7 @@
+ 
+     @Override
+     public void handleBundleItemSelectedPacket(ServerboundSelectBundleItemPacket packet) {
++        if (MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper - bundle selection
+         this.player.containerMenu.setSelectedBundleItemIndex(packet.slotId(), packet.selectedItemIndex());
+     }
+ 
 @@ -786,6 +_,7 @@
      public void handleRecipeBookChangeSettingsPacket(ServerboundRecipeBookChangeSettingsPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
@@ -126,6 +134,14 @@
          int item = packet.getItem();
          if (this.player.containerMenu instanceof MerchantMenu merchantMenu) {
              // CraftBukkit start
+@@ -1327,6 +_,7 @@
+     @Override
+     public void handleContainerSlotStateChanged(ServerboundContainerSlotStateChangedPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.serverLevel());
++        if (MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper - crafter slots
+         if (!this.player.isSpectator() && packet.containerId() == this.player.containerMenu.containerId) {
+             if (this.player.containerMenu instanceof CrafterMenu crafterMenu && crafterMenu.getContainer() instanceof CrafterBlockEntity crafterBlockEntity) {
+                 crafterBlockEntity.setSlotState(packet.slotId(), packet.newState());
 @@ -1933,6 +_,7 @@
                      this.player.gameMode.captureSentBlockEntities = true;
                      // Paper end - Send block entities after destroy prediction

@@ -41,6 +41,24 @@ import java.util.function.Supplier;
 
 public class MultiPaperInventoryHandler {
 
+    // Players of this server who left a moment ago. What they last did in a container of another server can still be on its way back
+    private static final com.google.common.cache.Cache<UUID, ServerPlayer> departed = com.google.common.cache.CacheBuilder.newBuilder().expireAfterWrite(10, java.util.concurrent.TimeUnit.SECONDS).build();
+
+    public static void onDisconnect(ServerPlayer player) {
+        if (MultiPaper.isRealPlayer(player)) {
+            departed.put(player.getUUID(), player);
+        }
+    }
+
+    /** The player is back, here or on another server: from now on the copy of the last visit is out of date. */
+    public static void onJoin(UUID uuid) {
+        departed.invalidate(uuid);
+    }
+
+    public static ServerPlayer departed(UUID uuid) {
+        return departed.getIfPresent(uuid);
+    }
+
     private static final Logger LOGGER = LogManager.getLogger(MultiPaperInventoryHandler.class.getSimpleName());
 
     public static boolean updatingInventory = false;

@@ -202,7 +202,7 @@ public class MultiPaperEntitiesHandler {
             VecDeltaCodec vecDeltaCodec = new VecDeltaCodec();
             vecDeltaCodec.setBase(entity.position());
             Vec3 vector = vecDeltaCodec.decode(moveEntityPacket.getXa(), moveEntityPacket.getYa(), moveEntityPacket.getZa());
-            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) vector.x, (int) vector.y, (int) vector.z)))) {
+            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(BlockPos.containing(vector)))) {
                 setRemovedRecursive(entity);
                 return;
             }
@@ -221,6 +221,8 @@ public class MultiPaperEntitiesHandler {
             if (!teleportEntity(entity, net.minecraft.world.entity.PositionMoveRotation.calculateAbsolute(net.minecraft.world.entity.PositionMoveRotation.of(entity), teleportEntityPacket.change(), teleportEntityPacket.relatives()), teleportEntityPacket.onGround())) return;
         } else if (packet instanceof ClientboundSetEntityMotionPacket setEntityMotionPacket) {
             entity.setDeltaMovement(setEntityMotionPacket.getXa() / 8000.0D, setEntityMotionPacket.getYa() / 8000.0D, setEntityMotionPacket.getZa() / 8000.0D);
+        } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundProjectilePowerPacket powerPacket) {
+            if (entity instanceof net.minecraft.world.entity.projectile.AbstractHurtingProjectile projectile) projectile.accelerationPower = powerPacket.getAccelerationPower();
         } else if (packet instanceof ClientboundRotateHeadPacket rotateHeadPacket) {
             entity.setYHeadRot(rotateHeadPacket.getYHeadRot() * 360f / 256);
         } else if (packet instanceof ClientboundSetEntityDataPacket setEntityDataPacket) {
@@ -364,6 +366,12 @@ public class MultiPaperEntitiesHandler {
     }
 
     public static void onEntityUpdate(Entity entity, Packet<?> packet, NewChunkHolder newChunkHolder) {
+        if (packet instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket bundle) {
+            // Only the packets in a bundle can be encoded, e.g. motion and power of a fireball
+            for (Packet<?> bundled : bundle.subPackets()) onEntityUpdate(entity, bundled, newChunkHolder);
+            return;
+        }
+
         if (!entity.shouldBeSaved() && !(entity instanceof ServerPlayer) && (entity.getPassengers().isEmpty() || entity.getIndirectPassengersStream().noneMatch(e -> e instanceof ServerPlayer))) return;
 
         if (packet instanceof ClientboundSetEquipmentPacket && entity instanceof ServerPlayer) {

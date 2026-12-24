@@ -1,0 +1,15 @@
+--- a/net/minecraft/server/ServerTickRateManager.java
++++ b/net/minecraft/server/ServerTickRateManager.java
+@@ -32,10 +_,12 @@
+ 
+     private void updateStateToClients() {
+         this.server.getPlayerList().broadcastAll(ClientboundTickingStatePacket.from(this));
++        puregero.multipaper.externalserverprotocol.TickStatePacket.onChange(this); // MultiPaper - sync /tick
+     }
+ 
+     private void updateStepTicks() {
+         this.server.getPlayerList().broadcastAll(ClientboundTickingStepPacket.from(this));
++        puregero.multipaper.externalserverprotocol.TickStatePacket.onChange(this); // MultiPaper - sync /tick
+     }
+ 
+     public boolean stepGameIfPaused(int ticks) {

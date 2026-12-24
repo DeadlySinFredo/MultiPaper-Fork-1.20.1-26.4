@@ -56,7 +56,8 @@ public class PlayerInventoryUpdatePacket extends ExternalServerPacket {
     @Override
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
-            ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
+            ServerPlayer online = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
+            ServerPlayer player = online != null ? online : MultiPaperInventoryHandler.departed(uuid);
 
             if (player == null) {
                 LOGGER.warn("Tried to update the inventory of a non-existent player uuid " + uuid);
@@ -75,6 +76,11 @@ public class PlayerInventoryUpdatePacket extends ExternalServerPacket {
 
                 MultiPaperInventoryHandler.updateInventory(player, component, item.getInt("Slot"), replacingItem, itemStack);
             });
+
+            if (online == null) {
+                player.getBukkitEntity().saveData(); // The player has left already: without this the items are lost, or doubled if they went into a container
+                return;
+            }
 
             player.detectEquipmentUpdatesPublic();
         });
