@@ -48,6 +48,7 @@ public class ExternalPlayer extends ServerPlayer {
 
     public ExternalPlayer(ExternalServerConnection externalServerConnection, GameProfile gameProfile, String world, double x, double y, double z, float yaw, float pitch, GameType gamemode, InetSocketAddress address, CompoundTag saveData, int entityId) {
         super(((CraftServer) Bukkit.getServer()).getServer(), ((CraftWorld) Bukkit.getWorld(world)).getHandle(), gameProfile, net.minecraft.server.level.ClientInformation.createDefault());
+        MultiPaperInventoryHandler.onJoin(gameProfile.id());
         MultiPaperInventoryHandler.updatingInventory = true;
         this.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registryAccess(), saveData));
         MultiPaperInventoryHandler.updatingInventory = false;
@@ -121,12 +122,17 @@ public class ExternalPlayer extends ServerPlayer {
 
         @Override
         public void send(Packet<?> packet, @Nullable io.netty.channel.ChannelFutureListener packetsendlistener, boolean flush) { // 1.20.2+: every send ends here
+            if (packet instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket bundle) {
+                for (Packet<?> bundled : bundle.subPackets()) send(bundled);
+                return;
+            }
             if (sendPackets && !(packet instanceof ClientboundPlayerAbilitiesPacket)
                     && !(packet instanceof ClientboundSetPlayerTeamPacket)
                     && !(packet instanceof ClientboundCommandsPacket)
                     && !(packet instanceof ClientboundSetScorePacket)
                     && !(packet instanceof ClientboundSetObjectivePacket)
                     && !(packet instanceof ClientboundSetDisplayObjectivePacket)
+                    && !(packet instanceof net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket) // the home server tracks waypoints itself
                     && !(packet instanceof ClientboundSetChunkCacheCenterPacket)
                     && !(packet instanceof ClientboundSetChunkCacheRadiusPacket)) {
 //                LOGGER.info("Forwarding packet " + packet);

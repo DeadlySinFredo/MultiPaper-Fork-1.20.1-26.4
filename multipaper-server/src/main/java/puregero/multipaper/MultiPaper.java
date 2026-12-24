@@ -147,6 +147,7 @@ public class MultiPaper {
         MultiPaperInventoryHandler.tick();
 
         if (MinecraftServer.getServer().getTickCount() % 20 == 0) {
+            puregero.multipaper.externalserverprotocol.ServerStatsPacket.broadcast();
             for (ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
                 broadcastPacketToExternalServers(new TimeUpdatePacket(level));
             }
@@ -238,6 +239,7 @@ public class MultiPaper {
     }
 
     public static void onPlayerJoin(ServerPlayer player) {
+        MultiPaperInventoryHandler.onJoin(player.getUUID());
         player.didMultiPaperJoin = true;
         PlayerCreatePacket.sendPlayer(player,
                 getConnection().getServersMap().values().stream()
@@ -248,6 +250,7 @@ public class MultiPaper {
     }
 
     public static void onPlayerDisconnect(ServerPlayer player) {
+        MultiPaperInventoryHandler.onDisconnect(player);
         if (!(player instanceof ExternalPlayer) && player.didMultiPaperJoin) {
             broadcastPacketToExternalServers(player, new PlayerRemovePacket(player));
         }

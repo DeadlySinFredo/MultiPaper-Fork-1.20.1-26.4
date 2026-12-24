@@ -28,3 +28,12 @@
          SpigotConfig.config.addDefault(path, def);
          return SpigotConfig.config.getDouble(path, SpigotConfig.config.getDouble(path));
      }
+@@ -229,7 +_,7 @@
+     }
+ 
+     private static void tpsCommand() {
+-        SpigotConfig.commands.put("tps", new TicksPerSecondCommand("tps"));
++        SpigotConfig.commands.put("tps", new puregero.multipaper.commands.TpsCommand("tps")); // MultiPaper - a book with a page per server
+     }
+ 
+     public static int playerSample;
