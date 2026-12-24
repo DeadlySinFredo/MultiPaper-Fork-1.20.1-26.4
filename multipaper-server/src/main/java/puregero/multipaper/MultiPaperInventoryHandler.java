@@ -44,6 +44,24 @@ import java.util.function.Supplier;
 
 public class MultiPaperInventoryHandler {
 
+    // Players of this server who left a moment ago. What they last did in a container of another server can still be on its way back
+    private static final com.google.common.cache.Cache<UUID, ServerPlayer> departed = com.google.common.cache.CacheBuilder.newBuilder().expireAfterWrite(10, java.util.concurrent.TimeUnit.SECONDS).build();
+
+    public static void onDisconnect(ServerPlayer player) {
+        if (MultiPaper.isRealPlayer(player)) {
+            departed.put(player.getUUID(), player);
+        }
+    }
+
+    /** The player is back, here or on another server: from now on the copy of the last visit is out of date. */
+    public static void onJoin(UUID uuid) {
+        departed.invalidate(uuid);
+    }
+
+    public static ServerPlayer departed(UUID uuid) {
+        return departed.getIfPresent(uuid);
+    }
+
     private static final Logger LOGGER = LogManager.getLogger(MultiPaperInventoryHandler.class.getSimpleName());
 
     public static boolean updatingInventory = false;
@@ -101,11 +119,42 @@ public class MultiPaperInventoryHandler {
         }
     }
 
-    private static void updateEquipment(ServerPlayer player, String name, int slot, ItemStack item) {
+    private static void updateEquipment(ServerPlayer player, String name, int slot, ItemStack replacingItem, ItemStack item) {
         EquipmentSlot[] slots = equipmentSlots(name);
-        // shortcut: an update from another server just replaces the item, the old dupe-merge of the filtered lists is not done for armor/offhand
-        player.getInventory().equipment.set(slots[slot], item);
+        if (!MultiPaper.isRealPlayer(player)) {
+            broadcastEquipmentChanges(player, name); // Changes of ours that are not sent yet: send them before they are overwritten
+        }
+        ItemStack current = player.getInventory().equipment.get(slots[slot]);
         lastEquipment(player, name, slots)[slot] = item.copy(); // so tick() does not echo it back
+        if (!MultiPaper.isRealPlayer(player) || replacingItem == null || ItemStack.matches(replacingItem, current)) {
+            player.getInventory().equipment.set(slots[slot], item);
+            return;
+        }
+
+        // The player's own server changed the slot itself in the meantime: keep its item, tick() sends it to the others
+        if (!replacingItem.isEmpty() && isSameItemSameTagIgnoringDurability(replacingItem, item)) {
+            if (isSameItemSameTagIgnoringDurability(current, item)) {
+                current.setDamageValue(current.getDamageValue() + item.getDamageValue() - replacingItem.getDamageValue());
+                current.setCount(Math.max(0, current.getCount() + item.getCount() - replacingItem.getCount()));
+            } else if (item.getCount() != replacingItem.getCount()) {
+                // The player has moved the stack to another slot: used up there are the items used up here
+                int difference = item.getCount() - replacingItem.getCount();
+                ItemStack changed = item.copy();
+                changed.setCount(Math.abs(difference));
+                if (difference > 0) {
+                    addItem(changed, player);
+                } else {
+                    removeNearbyItems(player, changed);
+                }
+            }
+        } else {
+            if (!item.isEmpty()) {
+                addItem(item, player);
+            }
+            if (!replacingItem.isEmpty()) {
+                removeNearbyItems(player, replacingItem);
+            }
+        }
     }
 
     public static boolean handlePacketFromExternalServer(ExternalServer server, ServerPlayer player, Packet<?> packet) {
@@ -187,7 +236,7 @@ public class MultiPaperInventoryHandler {
         NonNullListFilter<ItemStack> component = null;
         switch (name) {
             case "items" -> component = player.getInventory().items;
-            case "armor", "offhand" -> updateEquipment(player, name, slot, item);
+            case "armor", "offhand" -> updateEquipment(player, name, slot, replacingItem, item);
             case "enderchest" -> MultiPaperEnderChestHandler.updateInventory(player, slot, item);
             default -> throw new IllegalArgumentException("Unknown inventory component of " + name);
         }

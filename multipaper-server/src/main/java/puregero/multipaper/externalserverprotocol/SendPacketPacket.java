@@ -86,6 +86,11 @@ public class SendPacketPacket extends ExternalServerPacket {
                 continue;
             }
 
+            if (packet instanceof net.minecraft.network.protocol.game.ClientboundPlayerChatPacket chatPacket) {
+                player.connection.sendForwardedChat(chatPacket);
+                continue;
+            }
+
             player.connection.send(packet);
         }
     }
