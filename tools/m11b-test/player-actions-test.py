@@ -171,6 +171,7 @@ def drops():
 
 def blocks():
     print('placing and breaking blocks by hand:')
+    s1('tp alice 20.5 100 20.5'); s2('tp bob 22.5 100 20.5'); time.sleep(1) # nobody stands where a block goes
     for i, (p, other) in enumerate(((alice, s2), (bob, s1))):
         clean(); p.server(f'gamemode survival {p.name}'); p.server(f'tp {p.name} 8.5 100 8.5'); time.sleep(1.5)
         p.server(f'item replace entity {p.name} weapon.mainhand with minecraft:dirt 5'); time.sleep(0.5); x = 10; z = 8 + i * 2
@@ -288,7 +289,7 @@ def crafter():
 def chat():
     print('chat, /msg and /r across servers:')
     def says(p, command, q, kind, text):
-        n = len(q.lines); p.do(command); return q.wait(f'{kind} {text}', 5, n)
+        n = len(q.lines); p.do(command); return q.wait((f'{kind} {text}', f'PLAYERCHAT {text}'), 5, n) # 1.20.1 sends commands as player chat
     last = lambda p: [l for l in p.lines if not l.startswith(('HEALTH', 'SLOT', 'ENTITY'))][-3:]
     check('bob reads the chat of alice', says(alice, '!say open1', bob, 'PLAYERCHAT', 'open1'), last(bob))
     check('alice reads the chat of bob', says(bob, '!say open2', alice, 'PLAYERCHAT', 'open2'), last(alice))
