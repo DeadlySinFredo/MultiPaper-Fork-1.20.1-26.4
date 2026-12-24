@@ -90,6 +90,14 @@
          if (packet.getId() == this.awaitingTeleport) {
              if (this.awaitingPositionFromClient == null) {
                  ServerGamePacketListenerImpl.LOGGER.warn("Disconnected on accept teleport packet. Was not expecting position data from client at this time"); // Purpur - Add more logger output for invalid movement kicks
+@@ -824,6 +_,7 @@
+     @Override
+     public void handleBundleItemSelectedPacket(ServerboundSelectBundleItemPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        if (MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper - bundle selection
+         this.player.containerMenu.setSelectedBundleItemIndex(packet.slotId(), packet.selectedItemIndex());
+     }
+ 
 @@ -831,6 +_,7 @@
      public void handleRecipeBookChangeSettingsPacket(ServerboundRecipeBookChangeSettingsPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -122,6 +130,14 @@
          int item = packet.getItem();
          if (this.player.containerMenu instanceof MerchantMenu merchantMenu) {
              // CraftBukkit start
+@@ -1453,6 +_,7 @@
+     @Override
+     public void handleContainerSlotStateChanged(ServerboundContainerSlotStateChangedPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        if (MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper - crafter slots
+         if (!this.player.isSpectator() && packet.containerId() == this.player.containerMenu.containerId) {
+             if (this.player.containerMenu instanceof CrafterMenu crafterMenu && crafterMenu.getContainer() instanceof CrafterBlockEntity crafterBlockEntity) {
+                 crafterBlockEntity.setSlotState(packet.slotId(), packet.newState());
 @@ -2083,6 +_,7 @@
                      this.player.gameMode.captureSentBlockEntities = true;
                      // Paper end - Send block entities after destroy prediction
@@ -232,7 +248,7 @@
      public void sendPlayerChatMessage(PlayerChatMessage chatMessage, ChatType.Bound boundChatType) {
          // CraftBukkit start - SPIGOT-7262: if hidden we have to send as disguised message. Query whether we should send at all (but changing this may not be expected).
          if (!this.getCraftPlayer().canSeePlayer(chatMessage.link().sender())) {
-@@ -2832,19 +_,7 @@
+@@ -2832,23 +_,19 @@
                  boundChatType
              )
          );
@@ -252,6 +268,18 @@
 +        this.addPendingMessage(chatMessage); // MultiPaper - moved to addPendingMessage()
          }
          // Paper end - Ensure that client receives chat packets in the same order that we add into the message signature cache
+     }
+ 
++    // MultiPaper start - clients leave when the numbers of the chat messages have a gap, another server cannot know the next one
++    public void sendForwardedChat(final ClientboundPlayerChatPacket packet) {
++        synchronized (this.messageSignatureCache) {
++            this.send(new ClientboundPlayerChatPacket(this.nextChatIndex++, packet.sender(), packet.index(), packet.signature(), packet.body(), packet.unsignedContent(), packet.filterMask(), packet.chatType()));
++        }
++    }
++    // MultiPaper end
++
+     public void sendDisguisedChatMessage(Component message, ChatType.Bound boundChatType) {
+         this.send(new ClientboundDisguisedChatPacket(message, boundChatType));
      }
 @@ -2896,6 +_,8 @@
              this.player.resetLastActionTime();
@@ -338,3 +366,12 @@
                      });
                  }
              );
+@@ -3792,6 +_,8 @@
+     }
+ 
+     public boolean hasClientLoaded() {
++        // MultiPaper - the home server of an external player has checked this already, and the timer never runs here
++        if (this.player instanceof puregero.multipaper.ExternalPlayer) return true;
+         return !this.waitingForRespawn && this.clientLoadedTimeoutTimer <= 0;
+     }
+ 
