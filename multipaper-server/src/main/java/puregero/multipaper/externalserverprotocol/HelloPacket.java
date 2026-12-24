@@ -126,6 +126,8 @@ public class HelloPacket extends ExternalServerPacket {
             }
         });
 
+        MultiPaper.runSync(() -> TickStatePacket.sendTo(connection));
+
         if (MultiPaperConfiguration.get().syncSettings.syncScoreboards) {
             MultiPaper.runSync(() -> {
                 // Only send scoreboards if we haven't just loaded

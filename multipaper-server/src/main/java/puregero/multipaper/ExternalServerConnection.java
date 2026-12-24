@@ -40,7 +40,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
     public ExternalServer externalServer = null;
     public final CompletableFuture<Void> onConnect = new CompletableFuture<>();
     public HashSet<String> subscribedWorlds = new HashSet<>();
-    private static final Queue<List<ExternalPlayer>> externalPlayerListPool = new LinkedList<>();
+    private final Queue<List<ExternalPlayer>> externalPlayerListPool = new LinkedList<>();
     private final HashMap<Packet<?>, List<ExternalPlayer>> packetsToSend = new LinkedHashMap<>();
     public final ConcurrentHashMap<ChunkKey, Consumer<DataInputStream>> chunkCallbacks = new ConcurrentHashMap<>();
     public long lastPacketSent = 0;
