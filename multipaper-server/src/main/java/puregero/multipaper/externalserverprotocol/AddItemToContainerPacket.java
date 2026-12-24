@@ -72,6 +72,7 @@ public class AddItemToContainerPacket extends ExternalServerPacket {
 
             if (container == null) {
                 LOGGER.warn("Tried to set a " + itemStack + " in slot " + slot + " in a non-existant container at " + world + " " + pos);
+                level.addFreshEntity(new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, itemStack)); // drop it instead of losing it
             } else {
                 // We can assume the item is being added from the side as it's cross servers, so any side direction such as north will do
                 ItemStack leftOver = HopperBlockEntity.addItem(null, container, itemStack, Direction.NORTH);

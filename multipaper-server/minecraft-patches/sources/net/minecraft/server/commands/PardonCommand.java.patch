@@ -13,21 +13,36 @@
  import net.minecraft.commands.CommandPermissionLevels;
  import net.minecraft.commands.CommandSourceStack;
  import net.minecraft.commands.Commands;
-@@ -14,6 +_,8 @@
+@@ -14,6 +_,7 @@
  import net.minecraft.network.chat.Component;
  import net.minecraft.server.players.NameAndId;
  import net.minecraft.server.players.UserBanList;
 +import net.minecraft.server.players.UserBanListEntry;
-+import puregero.multipaper.BanListGameProfileArgument;
  
  public class PardonCommand {
      private static final SimpleCommandExceptionType ERROR_NOT_BANNED = new SimpleCommandExceptionType(Component.translatable("commands.pardon.failed"));
-@@ -26,7 +_,7 @@
-             Commands.literal("pardon")
-                 .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
+@@ -28,10 +_,23 @@
                  .then(
--                    Commands.argument("targets", GameProfileArgument.gameProfile())
-+                    Commands.argument("targets", new BanListGameProfileArgument().toBrigadier()) // MultiPaper - also get gameprofiles from the ban list (26.4: arguments are SerializableArgument, wrapped for brigadier)
+                     Commands.argument("targets", GameProfileArgument.gameProfile())
                          .suggests(SUGGEST_BANNED_PLAYER)
-                         .executes(c -> pardonPlayers(c.getSource(), GameProfileArgument.getGameProfiles(c, "targets")))
+-                        .executes(c -> pardonPlayers(c.getSource(), GameProfileArgument.getGameProfiles(c, "targets")))
++                        .executes(c -> pardonPlayers(c.getSource(), bannedPlayers(c)))
                  )
+         );
+     }
++
++    // MultiPaper start - also find a player by the name in the ban list. The argument itself has to stay the vanilla one, clients get its type
++    private static Collection<NameAndId> bannedPlayers(final com.mojang.brigadier.context.CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
++        String name = context.getNodes().getLast().getRange().get(context.getInput());
++        for (UserBanListEntry entry : context.getSource().getServer().getPlayerList().getBans().getEntries()) {
++            if (entry.getUser() != null && name.equalsIgnoreCase(entry.getUser().name())) {
++                return java.util.List.of(entry.getUser());
++            }
++        }
++
++        return GameProfileArgument.getGameProfiles(context, "targets");
++    }
++    // MultiPaper end
+ 
+     private static int pardonPlayers(final CommandSourceStack source, final Collection<NameAndId> players) throws CommandSyntaxException {
+         UserBanList list = source.getServer().getPlayerList().getBans();

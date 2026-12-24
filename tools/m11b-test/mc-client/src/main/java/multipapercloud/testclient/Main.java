@@ -39,9 +39,18 @@ public final class Main {
         java.util.Map<java.util.UUID, String> names = new java.util.concurrent.ConcurrentHashMap<>();
         AtomicInteger logins = new AtomicInteger();
         CountDownLatch ended = new CountDownLatch(1);
+        Actions actions = new Actions(session, Session.class, Packet.class, MinecraftProtocol.class);
         session.addListener(new SessionAdapter() {
             @Override
             public void packetReceived(Session from, Packet packet) {
+                try {
+                    String line = actions.received(packet);
+                    if (line != null) {
+                        say(line);
+                    }
+                } catch (Exception e) {
+                    say("ACTION " + packet.getClass().getSimpleName() + " " + e);
+                }
                 if (packet instanceof ClientboundLoginPacket) {
                     say("LOGIN " + logins.incrementAndGet());
                 } else if (packet instanceof ClientboundCustomQueryPacket query) {
@@ -60,7 +69,7 @@ public final class Main {
                     try {
                         Object type = packet.getClass().getMethod("getType").invoke(packet);
                         java.util.UUID uuid = (java.util.UUID) packet.getClass().getMethod("getUuid").invoke(packet);
-                        say("ENTITY " + type + " " + names.getOrDefault(uuid, uuid.toString()));
+                        say("ENTITY " + type + " " + names.getOrDefault(uuid, uuid.toString()) + " " + packet.getClass().getMethod("getEntityId").invoke(packet));
                     } catch (ReflectiveOperationException e) {
                         throw new IllegalStateException(e);
                     }
@@ -81,7 +90,14 @@ public final class Main {
         Thread input = Thread.ofPlatform().daemon().start(() -> {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
                 for (String line; (line = in.readLine()) != null; ) {
-                    if (!line.isBlank()) {
+                    if (line.startsWith("!")) {
+                        try {
+                            actions.command(line.strip());
+                            say("DID " + line.strip());
+                        } catch (Exception e) {
+                            say("ACTION " + line.strip() + " " + e + (e.getCause() == null ? "" : " " + e.getCause()));
+                        }
+                    } else if (!line.isBlank()) {
                         session.send(new ServerboundChatCommandPacket(line.strip().replaceFirst("^/", "")));
                         say("SENT " + line.strip());
                     }

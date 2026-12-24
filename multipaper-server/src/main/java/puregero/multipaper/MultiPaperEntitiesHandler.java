@@ -201,7 +201,7 @@ public class MultiPaperEntitiesHandler {
             VecDeltaCodec vecDeltaCodec = new VecDeltaCodec();
             vecDeltaCodec.setBase(entity.position());
             Vec3 vector = moveEntityPacket.getPositionDelta().decode(vecDeltaCodec).endPosition(); // MultiPaper - 26.3 delta can be stepped, use the end position
-            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(ChunkPos.containing(new BlockPos((int) vector.x, (int) vector.y, (int) vector.z)))) {
+            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(ChunkPos.containing(BlockPos.containing(vector)))) {
                 setRemovedRecursive(entity);
                 return;
             }
@@ -219,6 +219,8 @@ public class MultiPaperEntitiesHandler {
             if (!teleportEntity(entity, net.minecraft.world.entity.PositionMoveRotation.calculateAbsolute(net.minecraft.world.entity.PositionMoveRotation.of(entity), teleportEntityPacket.change(), teleportEntityPacket.relatives()), teleportEntityPacket.onGround())) return;
         } else if (packet instanceof ClientboundSetEntityMotionPacket setEntityMotionPacket) {
             entity.setDeltaMovement(setEntityMotionPacket.movement());
+        } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundProjectilePowerPacket powerPacket) {
+            if (entity instanceof net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile projectile) projectile.accelerationPower = powerPacket.getAccelerationPower();
         } else if (packet instanceof ClientboundRotateHeadPacket rotateHeadPacket) {
             entity.setYHeadRot(rotateHeadPacket.getYHeadRot() * 360f / 256);
         } else if (packet instanceof ClientboundSetEntityDataPacket setEntityDataPacket) {
@@ -261,6 +263,11 @@ public class MultiPaperEntitiesHandler {
             ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
             if (trackedEntity != null) {
                 trackedEntity.sendToTrackingPlayers(new ClientboundAnimatePacket(entity, animatePacket.getAction()));
+            }
+        } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSwingAnimationPacket swing) { // 26.4: no longer part of ClientboundAnimatePacket
+            ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
+            if (trackedEntity != null) {
+                trackedEntity.sendToTrackingPlayers(new net.minecraft.network.protocol.game.ClientboundSwingAnimationPacket(entity.getId(), swing.hand(), swing.animation()));
             }
         } else if (packet instanceof ClientboundDamageEventPacket damageEventPacket) {
             ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
@@ -362,6 +369,12 @@ public class MultiPaperEntitiesHandler {
     }
 
     public static void onEntityUpdate(Entity entity, Packet<?> packet, NewChunkHolder newChunkHolder) {
+        if (packet instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket bundle) {
+            // Only the packets in a bundle can be encoded, e.g. motion and power of a fireball
+            for (Packet<?> bundled : bundle.subPackets()) onEntityUpdate(entity, bundled, newChunkHolder);
+            return;
+        }
+
         if (!entity.shouldBeSaved() && !(entity instanceof ServerPlayer) && (entity.getPassengers().isEmpty() || entity.getIndirectPassengersStream().noneMatch(e -> e instanceof ServerPlayer))) return;
 
         if (packet instanceof ClientboundSetEquipmentPacket && entity instanceof ServerPlayer) {
