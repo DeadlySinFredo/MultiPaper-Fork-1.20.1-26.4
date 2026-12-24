@@ -6,18 +6,19 @@ its own release with a ready-to-run server jar and a matching MultiPaper-Master 
 
 | Minecraft | Branch | Upstream | Java | Release |
 |---|---|---|---|---|
-| 1.20.1 | [`ver/1.20.1`](../../tree/ver/1.20.1) | Purpur 1.20.1 | 17+ | [v1.20.1-2](../../releases/tag/v1.20.1-2) |
-| 1.20.6 | [`ver/1.20.6`](../../tree/ver/1.20.6) | Purpur 1.20.6 | 21 | [v1.20.6-2](../../releases/tag/v1.20.6-2) |
-| 1.21.1 | [`ver/1.21.1`](../../tree/ver/1.21.1) | Purpur 1.21.1 | 21 | [v1.21.1-2](../../releases/tag/v1.21.1-2) |
-| 1.21.4 | [`ver/1.21.4`](../../tree/ver/1.21.4) | Purpur 1.21.4 | 21 | [v1.21.4-2](../../releases/tag/v1.21.4-2) |
-| 1.21.11 | [`ver/1.21.11`](../../tree/ver/1.21.11) | Purpur 1.21.11 | 21 | [v1.21.11-2](../../releases/tag/v1.21.11-2) |
-| 26.1.2 | [`ver/26.1.2`](../../tree/ver/26.1.2) | Purpur 26.1.2 | 25 | [v26.1.2-2](../../releases/tag/v26.1.2-2) |
-| 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2-2](../../releases/tag/v26.2-2) |
-| 26.3 | [`ver/26.3`](../../tree/ver/26.3) | Purpur 26.3 | 25 | [v26.3-2](../../releases/tag/v26.3-2) |
-| 26.4 | [`ver/26.4`](../../tree/ver/26.4) (also `main`) | Purpur 26.4 | 25 | [v26.4-2](../../releases/tag/v26.4-2) |
+| 1.20.1 | [`ver/1.20.1`](../../tree/ver/1.20.1) | Purpur 1.20.1 | 17+ | [v1.20.1-3](../../releases/tag/v1.20.1-3) |
+| 1.20.6 | [`ver/1.20.6`](../../tree/ver/1.20.6) | Purpur 1.20.6 | 21 | [v1.20.6-3](../../releases/tag/v1.20.6-3) |
+| 1.21.1 | [`ver/1.21.1`](../../tree/ver/1.21.1) | Purpur 1.21.1 | 21 | [v1.21.1-3](../../releases/tag/v1.21.1-3) |
+| 1.21.4 | [`ver/1.21.4`](../../tree/ver/1.21.4) | Purpur 1.21.4 | 21 | [v1.21.4-3](../../releases/tag/v1.21.4-3) |
+| 1.21.11 | [`ver/1.21.11`](../../tree/ver/1.21.11) | Purpur 1.21.11 | 21 | [v1.21.11-3](../../releases/tag/v1.21.11-3) |
+| 26.1.2 | [`ver/26.1.2`](../../tree/ver/26.1.2) | Purpur 26.1.2 | 25 | [v26.1.2-3](../../releases/tag/v26.1.2-3) |
+| 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2-3](../../releases/tag/v26.2-3) |
+| 26.3 | [`ver/26.3`](../../tree/ver/26.3) | Purpur 26.3 | 25 | [v26.3-3](../../releases/tag/v26.3-3) |
+| 26.4 | [`ver/26.4`](../../tree/ver/26.4) (also `main`) | Purpur 26.4 | 25 | [v26.4-3](../../releases/tag/v26.4-3) |
 
-**Update to the `-2` releases.** The first releases (`v1.20.1` to `v26.4`) can lose items and block
-changes between servers; see "Fixed in the `-2` releases" below.
+**Update to the `-3` releases.** In the `-2` releases players on 1.21.4 and later cannot use anything in chunks
+that belong to another server, operators are kicked on 26.4, and 1.20.1 and 1.20.6 can crash while two servers
+generate the same chunks; see "New in the `-3` releases" below.
 
 ### Running
 
@@ -42,6 +43,27 @@ the one from the same release as your servers.
 - **1.21.4 and later:** region writes reach the master again (Moonrise `finishWrite`).
 - **1.20.6:** the player chunk loader waits for a chunk that is being reloaded with
   another server's data instead of crashing.
+
+### New in the `-3` releases
+
+**Features**
+
+- `/msg` reaches players on every server, and the new `/r` (or `/reply`) answers the last private message,
+  whatever server the other player is on.
+- `/tps` opens a book with one page per connected server: TPS, MSPT, players, memory, chunks, entities, uptime.
+  Turning a page loads fresh values. `/tps mem` and the console still get text. Permission: `bukkit.command.tps`.
+- `/tick rate`, `/tick freeze` and `/tick step` apply to all servers (1.20.6 and later).
+
+**Fixes**
+
+- **1.21.4 and later:** chests, buttons, blocks and mobs work again in chunks that belong to another server.
+- **26.4:** operators are no longer disconnected when they join (`/pardon` argument).
+- **1.20.1 and 1.20.6:** no more crash when two servers generate the same chunks at the same time.
+- **All versions:** items are neither lost nor doubled when a player leaves or changes servers right after moving them.
+- **1.21.11 and later:** chat messages forwarded from another server are numbered correctly; armor and offhand
+  changes made on two servers at once are merged.
+- Fireballs and wind charges, crafter slots, bundle selection (where the version has them) and arm swings (26.3 and later) reach the other servers.
+- An item on its way into a container that is gone is dropped instead of lost.
 
 ### Fixed in the `-2` releases
 
@@ -75,7 +97,15 @@ players join through Velocity). What it checks, and what it does not:
 | Points of interest (`poi`) stored on the master | tested | tested | tested | tested | tested | tested | tested | tested | tested |
 | Blocks, containers and scores survive a restart | tested | tested | tested | tested | tested | tested | tested | tested | tested |
 | Rapid repeated changes from both servers (stress test) | tested | tested | tested | tested | tested | tested | tested | tested | tested |
-| Clicking items in a container across servers, Nether, End, many players, plugins | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked |
+| Taking and putting back items in a container by hand, both players at once | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Leaving with an open container or right after moving items | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Dropping and picking up items, building, hitting mobs, death and respawn | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Nether and End | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Chat, `/msg`, `/r`, `/tps` book | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| `/tick` | n/a | tested | tested | tested | tested | tested | tested | tested | tested |
+| Bans, whitelist, operators | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| LuckPerms and a test plugin start on both servers | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Many players at once, other plugins | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked |
 
 "tested" means the automated integration test passed for the released jar. It is not a
 guarantee for every gameplay mechanic; report problems as issues with the version number.
@@ -86,11 +116,10 @@ Every version: server and master build, the patches reapply to identical trees, 
 integration test runs two servers and one master on one world, joined through Velocity.
 The test checks block sync, the tab list, player entities in both directions and entity
 visibility, and the logs must be free of exceptions. A gameplay test and a stress test
-(`gameplay-test.sh` and `race-test.py` in [`tools/m11b-test`](../../tree/main/tools/m11b-test)) cover the other rows of the table.
+(`gameplay-test.sh`, `player-actions-test.py` and `race-test.py` in [`tools/m11b-test`](../../tree/main/tools/m11b-test)) cover the other rows of the table.
 
 ### Known limitations
 
-- 26.4: `/pardon` uses a rewritten argument type and has not been tried in game yet.
 - If two servers change the same container at the same moment by command or plugin, the last change
   wins. Hoppers and players are not affected by design: their changes are sent to the server that owns the chunk.
 - 26.4: `spigot.*` system property overrides are gone (spigot.yml moved into Paper's config).
