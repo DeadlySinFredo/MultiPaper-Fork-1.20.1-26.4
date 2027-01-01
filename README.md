@@ -6,19 +6,18 @@ its own release with a ready-to-run server jar and a matching MultiPaper-Master 
 
 | Minecraft | Branch | Upstream | Java | Release |
 |---|---|---|---|---|
-| 1.20.1 | [`ver/1.20.1`](../../tree/ver/1.20.1) | Purpur 1.20.1 | 17+ | [v1.20.1-3](../../releases/tag/v1.20.1-3) |
-| 1.20.6 | [`ver/1.20.6`](../../tree/ver/1.20.6) | Purpur 1.20.6 | 21 | [v1.20.6-3](../../releases/tag/v1.20.6-3) |
-| 1.21.1 | [`ver/1.21.1`](../../tree/ver/1.21.1) | Purpur 1.21.1 | 21 | [v1.21.1-3](../../releases/tag/v1.21.1-3) |
-| 1.21.4 | [`ver/1.21.4`](../../tree/ver/1.21.4) | Purpur 1.21.4 | 21 | [v1.21.4-3](../../releases/tag/v1.21.4-3) |
-| 1.21.11 | [`ver/1.21.11`](../../tree/ver/1.21.11) | Purpur 1.21.11 | 21 | [v1.21.11-3](../../releases/tag/v1.21.11-3) |
-| 26.1.2 | [`ver/26.1.2`](../../tree/ver/26.1.2) | Purpur 26.1.2 | 25 | [v26.1.2-3](../../releases/tag/v26.1.2-3) |
-| 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2-3](../../releases/tag/v26.2-3) |
-| 26.3 | [`ver/26.3`](../../tree/ver/26.3) | Purpur 26.3 | 25 | [v26.3-3](../../releases/tag/v26.3-3) |
-| 26.4 | [`ver/26.4`](../../tree/ver/26.4) (also `main`) | Purpur 26.4 | 25 | [v26.4-3](../../releases/tag/v26.4-3) |
+| 1.20.1 | [`ver/1.20.1`](../../tree/ver/1.20.1) | Purpur 1.20.1 | 17+ | [v1.20.1-4](../../releases/tag/v1.20.1-4) |
+| 1.20.6 | [`ver/1.20.6`](../../tree/ver/1.20.6) | Purpur 1.20.6 | 21 | [v1.20.6-4](../../releases/tag/v1.20.6-4) |
+| 1.21.1 | [`ver/1.21.1`](../../tree/ver/1.21.1) | Purpur 1.21.1 | 21 | [v1.21.1-4](../../releases/tag/v1.21.1-4) |
+| 1.21.4 | [`ver/1.21.4`](../../tree/ver/1.21.4) | Purpur 1.21.4 | 21 | [v1.21.4-4](../../releases/tag/v1.21.4-4) |
+| 1.21.11 | [`ver/1.21.11`](../../tree/ver/1.21.11) | Purpur 1.21.11 | 21 | [v1.21.11-4](../../releases/tag/v1.21.11-4) |
+| 26.1.2 | [`ver/26.1.2`](../../tree/ver/26.1.2) | Purpur 26.1.2 | 25 | [v26.1.2-4](../../releases/tag/v26.1.2-4) |
+| 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2-4](../../releases/tag/v26.2-4) |
+| 26.3 | [`ver/26.3`](../../tree/ver/26.3) | Purpur 26.3 | 25 | [v26.3-4](../../releases/tag/v26.3-4) |
+| 26.4 | [`ver/26.4`](../../tree/ver/26.4) (also `main`) | Purpur 26.4 | 25 | [v26.4-4](../../releases/tag/v26.4-4) |
 
-**Update to the `-3` releases.** In the `-2` releases players on 1.21.4 and later cannot use anything in chunks
-that belong to another server, operators are kicked on 26.4, and 1.20.1 and 1.20.6 can crash while two servers
-generate the same chunks; see "New in the `-3` releases" below.
+**Update to the `-4` releases: servers and master together.** A server from a `-4` release needs a master from a `-4`
+release. Older releases lose a block when a piston next to a server border pulls it, see "New in the `-4` releases" below.
 
 ### Running
 
@@ -28,9 +27,62 @@ generate the same chunks; see "New in the `-3` releases" below.
    downloads the vanilla server from Mojang and patches it (Paperclip).
 4. Point every server at the master in `multipaper.yml`
    (`master-connection.master-address`) and give each one its own `my-name`.
+5. If the port of the master (35353) can be reached from outside a private network, set a password, see below.
 
 The master jar is plain Java and speaks the same protocol on every version, but use
 the one from the same release as your servers.
+
+### Password and encryption
+
+On its first start the master writes `master.properties`. Set `password` there and the same one in `multipaper.yml` of
+every server (`master-connection.password`), then restart them all. With a password every connection between servers and
+masters is encrypted and only who knows the password can connect, so they can run on different machines. The file
+suggests a long random password; use that or one like it, as anybody who reaches the port can try out short ones.
+
+- Without a password everything works as before: unencrypted and open to everybody who reaches the port.
+- Not covered: the connection from Velocity or BungeeCord to the servers. Keep the server ports closed to the outside.
+- The encryption is Noise (`NNpsk2`, X25519, AES-256-GCM, SHA-256).
+
+### Several masters
+
+One master is active, the others keep a copy of everything. When the active one fails, another takes over and the
+servers go on; in the tests this took 4 to 9 seconds, and 13 when the second master failed just after the first one.
+
+1. Start each master in its own folder, best on its own machine. In `master.properties` of each one list the others:
+   `peers=192.168.0.12:35353,192.168.0.13:35353`, and the same `password` everywhere.
+2. List all masters in `multipaper.yml` of every server:
+   `master-address: 192.168.0.11:35353,192.168.0.12:35353,192.168.0.13:35353`.
+3. Wait for `has a complete copy and can take over` in the log of the active master.
+
+- **Three masters** decide by majority and are the safe choice. **Two masters** work too, but when they lose each other
+  the standby only takes over if the servers have lost the active one as well.
+- A master that missed something does not take over by itself. When it waits, its log says why. The console
+  command `activate` makes it the active one anyway, for example when the others are gone for good or when
+  more than one of them has a world at the first start.
+- For about 6 seconds after a takeover chunks that are not loaded yet have to wait.
+- World files that a standby has to replace are kept in a `replaced-<time>` folder of that master.
+- A plugin that counts something up with MultiPaper's data storage at the very moment of a takeover can count it twice.
+- Several masters need the standalone master jar. As a Velocity plugin the master cannot have standbys.
+
+### Plugins for all servers
+
+Put a plugin jar into `synced-server-files/plugins` of the (active) master. Every server downloads it when it starts, before it
+loads its plugins. When you delete the jar there, the servers move theirs to `removed-plugins` with the next start.
+When the plugins on the master have changed, a running server says that it needs a restart: in its log, and in the chat to
+online operators (in German or English, after the language of their client). Standby masters get the plugins too. Whether a plugin shares its data between servers is up to the plugin (for LuckPerms use a common database).
+
+### Stopping or restarting a server
+
+When a server is told to stop (`/stop`, `/restart`, `docker stop`), it first sends its players to the other servers, the one
+with the fewest players first, and shuts down when they are gone or after 6 seconds. The players stay in the game, in the same
+place and with their items. This needs a proxy (Velocity or BungeeCord) and `my-name` equal to the server's name in the
+proxy. In Velocity `bungee-plugin-message-channel` has to stay `true`, which is the default. When the last
+server stops, or after a crash, players are disconnected as usual.
+
+Stop the servers before the masters. A server that stops while no master can be reached waits for one, so that nothing is lost.
+
+Players can also change between the servers themselves with `/server <name>` of Velocity. The old server saves the player
+before the new one lets them in.
 
 ### What was changed besides the port
 
@@ -43,6 +95,43 @@ the one from the same release as your servers.
 - **1.21.4 and later:** region writes reach the master again (Moonrise `finishWrite`).
 - **1.20.6:** the player chunk loader waits for a chunk that is being reloaded with
   another server's data instead of crashing.
+
+### New in the `-4` releases
+
+**Features**
+
+- Several masters: a standby takes over when the active one fails.
+- Password and encryption between servers and masters, and between the servers.
+- Plugins for all servers in one folder of the master, with a message to operators when a server needs a restart.
+- `/tick sprint` applies to all servers (1.20.6 and later).
+- A server that stops or restarts first sends its players to another server.
+- `/server` of the proxy works between the servers of one cluster. Before, it was refused with "You are already logged in".
+
+**Fixes**
+
+- **All versions:** a block that a sticky piston pulls next to a server border no longer disappears. Changes that have to
+  reach the other server at once were sent too late.
+- **All versions:** quick changes of the same block or container by commands or plugins are no longer undone by a late answer of the server
+  that owns the chunk. This was rare on one machine and frequent with servers on different machines.
+- **All versions:** hoppers take items from and put them into containers behind a server border, also at negative
+  coordinates and with double chests on the border.
+- **All versions:** a player who gets out of a vehicle is only moved by their own server. On 26.3 and 26.4 the
+  other server moved the player back again and again after crossing a border.
+- **1.21.11 to 26.4:** a boat or minecart with a player no longer gets stuck when it crosses a server border. The other server
+  was sometimes not told that somebody sits in it, took it for empty and pulled it back.
+- **All versions:** two servers no longer wait for each other when they load new terrain next to each other at the same moment. Both could
+  stand still for 15 seconds, from 1.20.1 to 1.21.4 also for good.
+- **All versions:** a server answers at once when it stops generating a chunk that another server has asked for. Before, the other
+  one could stand still for 15 seconds.
+- **All versions:** a chunk that changes in the moment it is sent to another server no longer arrives there in an older state.
+- **1.20.1 to 26.3:** entities that end up riding each other in a circle no longer crash the server.
+- **All versions:** a server no longer crashes when a chunk is reloaded in the moment a neighbouring chunk starts to generate.
+- **All versions:** a server no longer crashes when another server asks for a chunk that is still being loaded.
+- **All versions:** the change of a chunk's owner is no longer lost when the chunk changes while it is being sent.
+- **All versions:** damage to an animal or monster in a chunk that no server owns at that moment reaches the other servers. Before,
+  one that was killed there stayed alive on the other servers.
+- **26.4:** a server that stops while players are on another server saves its worlds. Before, the shutdown was aborted by an error.
+- **Master:** writes of the same file or chunk are kept in order, and a write that failed is not confirmed any more.
 
 ### New in the `-3` releases
 
@@ -97,6 +186,7 @@ players join through Velocity). What it checks, and what it does not:
 | Points of interest (`poi`) stored on the master | tested | tested | tested | tested | tested | tested | tested | tested | tested |
 | Blocks, containers and scores survive a restart | tested | tested | tested | tested | tested | tested | tested | tested | tested |
 | Rapid repeated changes from both servers (stress test) | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| The same with 30 ms delay in each direction between the servers | tested | tested | tested | tested | tested | tested | tested | tested | tested |
 | Taking and putting back items in a container by hand, both players at once | tested | tested | tested | tested | tested | tested | tested | tested | tested |
 | Leaving with an open container or right after moving items | tested | tested | tested | tested | tested | tested | tested | tested | tested |
 | Dropping and picking up items, building, hitting mobs, death and respawn | tested | tested | tested | tested | tested | tested | tested | tested | tested |
@@ -105,7 +195,16 @@ players join through Velocity). What it checks, and what it does not:
 | `/tick` | n/a | tested | tested | tested | tested | tested | tested | tested | tested |
 | Bans, whitelist, operators | tested | tested | tested | tested | tested | tested | tested | tested | tested |
 | LuckPerms and a test plugin start on both servers | tested | tested | tested | tested | tested | tested | tested | tested | tested |
-| Many players at once, other plugins | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked |
+| Redstone, pistons, hoppers and water across a server border | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Minecarts, boats and riding across a server border | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Portals to chunks of another server | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Failing, hanging and disconnected masters, no block missing afterwards | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Password: nothing readable on the wire, wrong password stays out | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Plugin folder of the master, restart message | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Changing the server with `/server` of Velocity, items and chat stay | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Stopping a server moves its players, worlds are saved | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| Many players at once: 60 Java and 2 Bedrock players on three servers for 5 minutes at 20 TPS | not checked | not checked | tested | not checked | not checked | not checked | tested | not checked | not checked |
+| Other plugins | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked | not checked |
 
 "tested" means the automated integration test passed for the released jar. It is not a
 guarantee for every gameplay mechanic; report problems as issues with the version number.
@@ -116,7 +215,7 @@ Every version: server and master build, the patches reapply to identical trees, 
 integration test runs two servers and one master on one world, joined through Velocity.
 The test checks block sync, the tab list, player entities in both directions and entity
 visibility, and the logs must be free of exceptions. A gameplay test and a stress test
-(`gameplay-test.sh`, `player-actions-test.py` and `race-test.py` in [`tools/m11b-test`](../../tree/main/tools/m11b-test)) cover the other rows of the table.
+(`gameplay-test.sh`, `player-actions-test.py`, `race-test.py`, `ground-test.py` and `masters-test.sh` in [`tools/m11b-test`](../../tree/main/tools/m11b-test)) cover the other rows of the table.
 
 ### Known limitations
 
