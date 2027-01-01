@@ -4,12 +4,23 @@ import puregero.multipaper.mastermessagingprotocol.messages.masterbound.ReadChun
 import puregero.multipaper.mastermessagingprotocol.messages.serverbound.ChunkLoadedOnAnotherServerMessage;
 import puregero.multipaper.mastermessagingprotocol.messages.serverbound.DataMessageReply;
 import puregero.multipaper.server.*;
+import puregero.multipaper.server.cluster.MasterCluster;
 import puregero.multipaper.server.util.RegionFileCache;
 
 import java.io.File;
+import java.util.concurrent.TimeUnit;
 
 public class ReadChunkHandler {
     public static void handle(ServerConnection connection, ReadChunkMessage message) {
+        if (!MasterCluster.isSettled()) {
+            connection.getChannel().eventLoop().schedule(() -> {
+                if (connection.getChannel().isActive()) { // else it would subscribe a server that is gone
+                    handle(connection, message);
+                }
+            }, 200, TimeUnit.MILLISECONDS);
+            return;
+        }
+
         if (checkIfLoadedOnAnotherServer(connection, message.world, message.path, message.cx, message.cz, message)) {
             return;
         }

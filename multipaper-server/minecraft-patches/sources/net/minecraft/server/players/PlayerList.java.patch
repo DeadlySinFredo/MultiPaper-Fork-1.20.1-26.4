@@ -292,15 +292,23 @@
              if (interval == -1 || now - player.lastSave >= interval) {
                  this.save(player);
                  if (interval != -1 && ++numSaved >= io.papermc.paper.configuration.GlobalConfiguration.get().players.autoSave.maxPerTick()) {
-@@ -1088,6 +_,11 @@
- 
-     public boolean isUsingWhitelist() {
+@@ -1090,6 +_,11 @@
          return this.server.isUsingWhitelist();
-+    }
-+
+     }
+ 
 +    // MultiPaper - kept for WhitelistTogglePacket, 1.21.11 stores the toggle in the server properties
 +    public void setUsingWhiteList(boolean whitelistEnabled) {
 +        this.server.setUsingWhitelist(whitelistEnabled);
-     }
- 
++    }
++
      public List<ServerPlayer> getPlayersWithAddress(final String ip) {
+         List<ServerPlayer> result = new ArrayList<>();
+ 
+@@ -1121,6 +_,7 @@
+     public void removeAllForShutdown(final boolean isRestarting) {
+         // Paper end - restart reasons
+         for (ServerPlayer player : List.copyOf(this.players)) {
++            if (player instanceof puregero.multipaper.ExternalPlayer) continue; // MultiPaper - they have no channel and stay online on their own server
+             // Paper start - restart reasons
+             final Component reason = io.papermc.paper.adventure.PaperAdventure.asVanilla(
+                 java.util.Objects.requireNonNullElseGet(

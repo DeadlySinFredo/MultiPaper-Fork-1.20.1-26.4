@@ -68,7 +68,7 @@
                  && this.server.playerIdleTimeout() > 0
                  && Util.getMillis() - this.player.getLastActionTime() > TimeUnit.MINUTES.toMillis(this.server.playerIdleTimeout())
                  && !this.player.wonGame) {
-@@ -487,6 +_,17 @@
+@@ -487,9 +_,20 @@
          this.lastGoodZ = this.player.getZ();
      }
  
@@ -85,7 +85,11 @@
 +
      @Override
      public boolean isAcceptingMessages() {
-         return this.connection.isConnected() && !this.waitingForSwitchToConfig;
+-        return this.connection.isConnected() && !this.waitingForSwitchToConfig;
++        return this.connection.isConnected() && !this.connection.released /* MultiPaper */ && !this.waitingForSwitchToConfig;
+     }
+ 
+     @Override
 @@ -815,6 +_,7 @@
      @Override
      public void handleAcceptTeleportPacket(final ServerboundAcceptTeleportationPacket packet) {
@@ -94,6 +98,14 @@
          if (packet.id() == this.awaitingTeleport) {
              if (this.awaitingPositionFromClient == null || containsInvalidValues(packet.x(), packet.y(), packet.z(), packet.yRot(), packet.xRot())) {
                  ServerGamePacketListenerImpl.LOGGER.warn("Disconnected on accept teleport packet. Was not expecting position data from client at this time"); // Purpur - Add more logger output for invalid movement kicks
+@@ -835,6 +_,7 @@
+             this.lastGoodZ = this.awaitingPositionFromClient.z;
+             this.player.hasChangedDimension();
+             this.awaitingPositionFromClient = null;
++            if (!MultiPaper.isExternalPlayer(this.player)) // MultiPaper - its own server checks the position
+             this.handlePlayerPositionChange(packet.x(), packet.y(), packet.z(), packet.yRot(), packet.xRot(), false, false);
+         }
+     }
 @@ -857,6 +_,7 @@
      @Override
      public void handleBundleItemSelectedPacket(final ServerboundSelectBundleItemPacket packet) {
@@ -178,6 +190,14 @@
          if (this.hasClientLoaded()) {
              this.ackBlockChangesUpTo(packet.sequence());
              ServerLevel level = this.player.level();
+@@ -2415,6 +_,7 @@
+ 
+     @Override
+     public void onDisconnect(final DisconnectionDetails details) {
++        if (this.connection.released && this.player.hasDisconnected()) return; // MultiPaper - done when the player was handed over
+         LOGGER.info("{} lost connection: {}", this.player.getPlainTextName(), details.reason().getString());
+         // Paper start - Fix kick event leave message not being sent
+         if (!this.waitingForSwitchToConfig) this.removePlayerFromWorld(details); // Paper - Don't remove player twice when disconnected during config switch
 @@ -2451,7 +_,7 @@
              quitMessage = details.quitMessage().map(io.papermc.paper.adventure.PaperAdventure::asAdventure).orElse(null);
          }

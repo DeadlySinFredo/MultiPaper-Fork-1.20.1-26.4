@@ -51,6 +51,21 @@ public class RequestChunkPacket extends ExternalServerPacket {
         out.writeInt(cz);
     }
 
+    /**
+     * Two servers that load the same new ground at once can wait for each other's chunks. A chunk that is still being read
+     * here has nothing newer than the disk, so let the other server read it there instead of waiting for the time limit.
+     */
+    private static void answerIfBothWait(ExternalServerConnection connection, NewChunkHolder holder, CompletableFuture<ChunkAccess> answer, int checks) {
+        CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS).execute(() -> {
+            if (answer.isDone() || checks == 0) return;
+            if (holder.getCurrentChunk() == null && !connection.chunkCallbacks.isEmpty()) {
+                answer.complete(null);
+            } else {
+                answerIfBothWait(connection, holder, answer, checks - 1);
+            }
+        });
+    }
+
     @Override
     public void handle(ExternalServerConnection connection) {
         World bukkitWorld = Bukkit.getWorld(world);
@@ -83,6 +98,11 @@ public class RequestChunkPacket extends ExternalServerPacket {
             }
         }
 
+        if (!futureToWaitOn.isDone()) {
+            futureToWaitOn = futureToWaitOn.copy();
+            answerIfBothWait(connection, newChunkHolder, futureToWaitOn, 14);
+        }
+
         futureToWaitOn.thenAccept(chunk -> {
             if (future != newChunkHolder.onCurrentChunkLoaded()) {
                 // The future has been updated, try again
@@ -110,6 +130,11 @@ public class RequestChunkPacket extends ExternalServerPacket {
                 ChunkAccess fullChunk = chunk instanceof ImposterProtoChunk imposterProtoChunk ? imposterProtoChunk.getWrapped() : chunk;
 
                 if (fullChunk instanceof LevelChunk levelChunk) {
+                    if (!levelChunk.moonrise$isPostProcessingDone() && !Bukkit.isPrimaryThread()) {
+                        // Reading this chunk creates its block entities, which the main thread may be doing right now
+                        level.getChunkSource().mainThreadProcessor.scheduleOnMain(() -> handle(connection));
+                        return;
+                    }
                     // Cache these tags in case they get deleted while we serialize the chunk (multi-threaded fun!)
                     entitiesToLoad = levelChunk.entitiesToLoad;
                     blockEntitiesToLoad = levelChunk.blockEntitiesToLoad;
@@ -125,9 +150,11 @@ public class RequestChunkPacket extends ExternalServerPacket {
                 }
 
                 connection.send(new SendChunkPacket(world, cx, cz, tag));
-            } catch (ConcurrentModificationException e) {
-                LOGGER.warn("Got ConcurrentModificationException while sending chunk, sending it in main thread instead");
-                MultiPaper.runSync(() -> handle(connection));
+            } catch (RuntimeException e) {
+                // the main thread may change the chunk while we read it, that can end in any exception
+                if (!(e instanceof ConcurrentModificationException) && Bukkit.isPrimaryThread()) throw e;
+                LOGGER.warn("Got " + e.getClass().getSimpleName() + " while sending chunk, sending it in main thread instead");
+                level.getChunkSource().mainThreadProcessor.scheduleOnMain(() -> handle(connection));
             }
         })
         // Timeout instantly if this server is blocking our chunk loading, as this is probably also blocking their chunk loading

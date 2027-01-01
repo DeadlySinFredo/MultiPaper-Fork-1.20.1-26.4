@@ -13,3 +13,19 @@
      }
  
      public boolean stepGameIfPaused(final int ticks) {
+@@ -64,6 +_,7 @@
+ 
+     public boolean stopSprinting(final @Nullable CommandSourceStack source) { // Paper - source can be nullable because finishTickSprint allows null
+         if (this.remainingSprintTicks > 0L) {
++            puregero.multipaper.externalserverprotocol.TickSprintPacket.onSprint(0L); // MultiPaper - sync /tick sprint
+             this.finishTickSprint(source);
+             return true;
+         } else {
+@@ -85,6 +_,7 @@
+         this.remainingSprintTicks = time;
+         this.previousIsFrozen = this.isFrozen();
+         this.setFrozen(false);
++        puregero.multipaper.externalserverprotocol.TickSprintPacket.onSprint(this.scheduledCurrentSprintTicks); // MultiPaper - sync /tick sprint
+         return interrupted;
+     }
+ 

@@ -79,6 +79,16 @@
      }
  
      private void refreshDirtyAttributes() {
+@@ -1466,7 +_,9 @@
+             health = Math.max(health, 0.0F);
+         }
+ 
++        final float oldHealth = this.entityData.get(DATA_HEALTH_ID); // MultiPaper
+         this.entityData.set(DATA_HEALTH_ID, health);
++        if (this.valid && this.entityData.get(DATA_HEALTH_ID) != oldHealth) puregero.multipaper.MultiPaperEntitiesHandler.onHealthChange(this); // MultiPaper
+     }
+     public void setHealth(final float health) {
+         this.setHealth(health, true);
 @@ -1483,6 +_,13 @@
  
      @Override

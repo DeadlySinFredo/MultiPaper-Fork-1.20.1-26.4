@@ -15,6 +15,15 @@ one server use '127.0.0.1' and another use '192.168.0.5'. They must both be set
 to '192.168.0.5'. This can also be set using
 `java -Dmultipaper.master-connection.master-address=127.0.0.1:35353 -jar multipaper.jar`.
 
+For several masters list all of their addresses, separated by commas:
+`192.168.0.11:35353,192.168.0.12:35353`. The servers connect to the active one
+and move to the next active one when it fails.
+
+`password`  
+The same as `password` in the `master.properties` of the master. With a password
+the connections between the servers and the masters, and between the servers, are
+encrypted. Empty means no password and no encryption.
+
 `advertise-to-built-in-proxy`  
 Whether to let players join this server using the Master's built-in proxy.
 

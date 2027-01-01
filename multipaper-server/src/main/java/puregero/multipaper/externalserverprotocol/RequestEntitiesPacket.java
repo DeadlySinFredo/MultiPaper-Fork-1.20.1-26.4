@@ -70,9 +70,11 @@ public class RequestEntitiesPacket extends ExternalServerPacket {
                         connection.send(new EntityUpdatePacket(player, net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket.of(player)));
                     }
                 })));
-            } catch (ConcurrentModificationException e) {
-                LOGGER.warn("Got ConcurrentModificationException while sending entities, sending it in main thread instead");
-                MultiPaper.runSync(() -> sendChunkLater(connection, world, cx, cz, depth));
+            } catch (RuntimeException e) {
+                // the main thread may change the entities while we read them, that can end in any exception
+                if (!(e instanceof ConcurrentModificationException) && Bukkit.isPrimaryThread()) throw e;
+                LOGGER.warn("Got " + e.getClass().getSimpleName() + " while sending entities, sending it in main thread instead");
+                level.getChunkSource().mainThreadProcessor.scheduleOnMain(() -> sendChunkLater(connection, world, cx, cz, depth));
             }
         }
     }
