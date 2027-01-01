@@ -14,6 +14,7 @@ import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import puregero.multipaper.mastermessagingprotocol.messages.Message;
 import puregero.multipaper.mastermessagingprotocol.messages.Protocol;
+import puregero.multipaper.mastermessagingprotocol.secure.SecureChannelHandler;
 
 import java.util.concurrent.ThreadFactory;
 import java.util.function.Consumer;
@@ -31,6 +32,9 @@ public class MessageBootstrap<I extends Message<?>, O extends Message<?>> extend
             return thread;
         }
     };
+
+    /** The key made of the password, see {@link SecureChannelHandler}; null: connections are not encrypted. */
+    public static volatile byte[] key;
 
     public static EventLoopGroup eventLoopGroup;
     private static Class<? extends SocketChannel> socketChannelClass;
@@ -66,6 +70,7 @@ public class MessageBootstrap<I extends Message<?>, O extends Message<?>> extend
                 .group(getEventLoopGroup())
                 .channel(socketChannelClass)
                 .handler(this)
+                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 3000)
                 .option(ChannelOption.SO_KEEPALIVE, true);
     }
 
@@ -93,6 +98,9 @@ public class MessageBootstrap<I extends Message<?>, O extends Message<?>> extend
     protected void initChannel(SocketChannel socketChannel) {
         socketChannel.pipeline().addLast(new MessageLengthEncoder());
         socketChannel.pipeline().addLast(new MessageLengthDecoder());
+        if (key != null) {
+            socketChannel.pipeline().addLast(new SecureChannelHandler(socketChannel.parent() == null, key));
+        }
         socketChannel.pipeline().addLast(new MessageEncoder<>(this.outboundProtocol));
         socketChannel.pipeline().addLast(new MessageDecoder<>(this.inboundProtocol));
         setupChannel.accept(socketChannel);

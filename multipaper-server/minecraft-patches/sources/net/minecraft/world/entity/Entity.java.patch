@@ -341,6 +341,15 @@
              // Paper end - Raw entity serialization API
              return null;
          }
+@@ -3369,7 +_,7 @@
+             return false;
+         }
+ 
+-        if (!entityToRide.couldAcceptPassenger()) {
++        if (!entityToRide.couldAcceptPassenger() || this.getSelfAndPassengers().anyMatch(e -> e == entityToRide)) { // MultiPaper - never ride itself or its own riders
+             return false;
+         }
+ 
 @@ -3388,7 +_,7 @@
              if (entityToRide.getBukkitEntity() instanceof org.bukkit.entity.Vehicle && this.getBukkitEntity() instanceof org.bukkit.entity.LivingEntity) {
                  org.bukkit.event.vehicle.VehicleEnterEvent event = new org.bukkit.event.vehicle.VehicleEnterEvent((org.bukkit.entity.Vehicle) entityToRide.getBukkitEntity(), this.getBukkitEntity());

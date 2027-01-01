@@ -72,7 +72,7 @@
          return !hadChangedSections;
      }
  
-@@ -272,7 +_,60 @@
+@@ -272,10 +_,63 @@
          return this.hasChangedSections || !this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty();
      }
  
@@ -132,15 +132,11 @@
 +
          if (this.hasChangesToBroadcast()) {
              Level level = chunk.getLevel();
-             if (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
-@@ -288,6 +_,7 @@
-                 this.blockChangedLightSectionFilter.clear();
-             }
- 
-+            if (!broadcastingToOtherServersOnly) // MultiPaper
-             if (this.hasChangedSections) {
-                 List<ServerPlayer> players = this.moonrise$getPlayers(false); // Paper - rewrite chunk system
- 
+-            if (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
++            if (!broadcastingToOtherServersOnly && (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty())) { // MultiPaper - the light goes out with the next tick
+                 List<ServerPlayer> borderPlayers = this.moonrise$getPlayers(true); // Paper - rewrite chunk system
+                 if (!borderPlayers.isEmpty()) {
+                     ClientboundLightUpdatePacket lightPacket = new ClientboundLightUpdatePacket(
 @@ -295,21 +_,25 @@
                      ShortSet changedBlocks = this.changedBlocksPerSection[sectionIndex];
                      if (changedBlocks != null) {

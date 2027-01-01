@@ -107,6 +107,15 @@
          Util.shutdownExecutors();
          this.onServerExit();
          // Paper end - Improved watchdog support - move final shutdown items here
+@@ -1336,7 +_,7 @@
+             }
+             // Purpur end - Migrate Setting to reintroduce end void rings
+ 
+-            while (this.running) {
++            while (this.running || puregero.multipaper.PlayerEvacuation.isMovingPlayers()) { // MultiPaper - go on until the players are on another server
+                 final long tickStart = System.nanoTime(); // Paper - improve tick loop
+                 long thisTickNanos; // Paper - improve tick loop - diff on change, expect this to be tick interval
+                 if (!this.isPaused() && this.tickRateManager.isSprinting() && this.tickRateManager.checkShouldSprintThisTick()) {
 @@ -1659,6 +_,8 @@
              this.status = this.buildServerStatus();
          }

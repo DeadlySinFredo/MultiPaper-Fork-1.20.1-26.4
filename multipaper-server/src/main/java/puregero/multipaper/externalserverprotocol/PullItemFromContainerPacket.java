@@ -32,8 +32,8 @@ public class PullItemFromContainerPacket extends ExternalServerPacket {
         this.world = ((ServerLevel) blockEntity.getLevel()).getWorld().getName();
         this.source = blockEntity.getBlockPos();
         this.slot = slot;
-        this.itemStack = itemStack;
-        this.destination = new BlockPos((int) destinationHopper.getLevelX(), (int) destinationHopper.getLevelY(), (int) destinationHopper.getLevelZ());
+        this.itemStack = itemStack.copy(); // written later on another thread
+        this.destination = BlockPos.containing(destinationHopper.getLevelX(), destinationHopper.getLevelY(), destinationHopper.getLevelZ());
     }
 
     public PullItemFromContainerPacket(FriendlyByteBuf in) {
@@ -73,6 +73,8 @@ public class PullItemFromContainerPacket extends ExternalServerPacket {
 
             if (container == null) {
                 LOGGER.warn("Tried to take a " + this.itemStack + " in slot " + this.slot + " in a non-existent container at " + this.world + " " + this.source);
+            } else if (container.getItem(this.slot).isEmpty()) {
+                // Another hopper or a player was faster
             } else if (!ItemStack.isSameItemSameComponents(this.itemStack, container.getItem(this.slot))) {
                 LOGGER.warn("Tried to take a " + this.itemStack + " in slot " + this.slot + " from container at " + this.world + " " + this.source + ", but it is a " + container.getItem(this.slot));
             } else {

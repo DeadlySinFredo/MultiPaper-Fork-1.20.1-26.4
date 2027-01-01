@@ -1,0 +1,11 @@
+--- a/src/main/java/org/bukkit/craftbukkit/util/ServerShutdownThread.java
++++ b/src/main/java/org/bukkit/craftbukkit/util/ServerShutdownThread.java
+@@ -15,7 +_,7 @@
+         try {
+             // Paper start - try to shutdown on main
+             server.halt(false, false);
+-            for (int i = 1000; i > 0 && !server.hasStopped(); i -= 100) {
++            for (int i = 1000; i > 0 && !server.hasStopped(); i -= puregero.multipaper.PlayerEvacuation.isActive() ? 0 : 100) { // MultiPaper - players are being moved
+                 Thread.sleep(100);
+             }
+             if (server.hasStopped()) {

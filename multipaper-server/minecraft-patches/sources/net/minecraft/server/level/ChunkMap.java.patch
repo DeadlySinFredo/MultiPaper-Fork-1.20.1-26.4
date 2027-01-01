@@ -68,18 +68,24 @@
                      tracker.serverEntity.sendChanges();
                  }
              }
-@@ -1338,15 +_,26 @@
+@@ -1336,25 +_,46 @@
+             return this.entity.getId();
+         }
  
-         @Override
-         public void sendToTrackingPlayers(final Packet<? super ClientGamePacketListener> packet) {
-+            // MultiPaper start - Are we ticking this entity?
++        // MultiPaper start - Are we ticking this entity?
++        private void sendToOtherServers(final Packet<? super ClientGamePacketListener> packet) {
 +            ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(entity);
 +            if (!MultiPaper.isExternalPlayer(MultiPaperEntitiesHandler.getControllingPassenger(entity)) &&
 +                    (MultiPaper.isRealPlayer(MultiPaperEntitiesHandler.getControllingPassenger(entity)) ||
 +                    MultiPaper.isChunkLocal(newChunkHolder))) {
 +                MultiPaperEntitiesHandler.onEntityUpdate(entity, packet, newChunkHolder); // MultiPaper
 +            }
-+            // MultiPaper end
++        }
++        // MultiPaper end
++
+         @Override
+         public void sendToTrackingPlayers(final Packet<? super ClientGamePacketListener> packet) {
++            this.sendToOtherServers(packet); // MultiPaper
 +
              for (ServerPlayerConnection connection : this.seenBy) {
 -                connection.send(packet);
@@ -97,6 +103,21 @@
                  player.connection.send(packet);
              }
          }
+ 
+         @Override
+         public void sendToTrackingPlayersFiltered(final Packet<? super ClientGamePacketListener> packet, final Predicate<ServerPlayer> targetPredicate) {
++            // MultiPaper start - the other servers need these as well, debug packets stay here
++            if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetPassengersPacket || packet instanceof net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket) {
++                this.sendToOtherServers(packet);
++            }
++            // MultiPaper end
++
+             for (ServerPlayerConnection connection : this.seenBy) {
+-                if (targetPredicate.test(connection.getPlayer())) {
++                if (!MultiPaper.isExternalPlayer(connection.getPlayer()) && targetPredicate.test(connection.getPlayer())) { // MultiPaper - only send to local players
+                     connection.send(packet);
+                 }
+             }
 @@ -1378,7 +_,7 @@
  
          public void updatePlayer(final ServerPlayer player) {

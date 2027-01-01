@@ -37,7 +37,7 @@
              if (result != null) {
                  this.entityDataLoadTaskWaiters = null;
                  this.pendingEntityChunk = result.left() == null ? EMPTY_ENTITY_CHUNK : result.left();
-+                MultiPaper.runSync(() -> world.moonrise$getChunkTaskScheduler().chunkHolderManager.getOrCreateEntityChunk(chunkX, chunkZ, false)); // MultiPaper - we can't leave entities cached in nbt. We need all entities accessible in case another server updates the entities in the chunk
++                world.getChunkSource().mainThreadProcessor.scheduleOnMain(() -> world.moonrise$getChunkTaskScheduler().chunkHolderManager.getOrCreateEntityChunk(chunkX, chunkZ, false)); // MultiPaper - we can't leave entities cached in nbt. We need all entities accessible in case another server updates the entities in the chunk
                  if (result.right() != null) {
                      LOGGER.error("Unhandled entity data load exception, data data will be lost: ", result.right());
                  }
@@ -126,6 +126,14 @@
                          if (holder.setNeighbourFullLoaded(-dx, -dz)) {
                              changedFullStatus.add(holder);
                          }
+@@ -1456,6 +_,7 @@
+             // reset priority, we have nothing left to generate to
+             this.setPriority(null);
+             this.checkUnload();
++            if (onCurrentChunkLoaded != null) onCurrentChunkLoaded.completeAsync(() -> currentChunk, world.getChunkSource().mainThreadProcessor::scheduleOnMain); // MultiPaper - cancelled: another server may still wait for an answer
+             return;
+         }
+ 
 @@ -1464,6 +_,7 @@
          final ChunkCompletion completion = new ChunkCompletion(newChunk, newStatus);
          CHUNK_COMPLETION_ARRAY_HANDLE.setVolatile(this.chunkCompletions, newStatus.getIndex(), completion);

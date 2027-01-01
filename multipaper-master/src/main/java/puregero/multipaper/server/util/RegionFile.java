@@ -159,7 +159,7 @@ public class RegionFile {
      * pool isn't full of tasks that are waiting upon a single RegionFile.
      * @param task The task to execute
      */
-    public <T> CompletableFuture<T> submitTask(Function<RegionFile, T> task) {
+    public synchronized <T> CompletableFuture<T> submitTask(Function<RegionFile, T> task) {
         CompletableFuture<T> future = lastTaskInQueue.orTimeout(15, TimeUnit.SECONDS).exceptionally(e -> {
             if (e instanceof TimeoutException || e.getCause() instanceof TimeoutException) {
                 e.printStackTrace();
@@ -397,7 +397,7 @@ public class RegionFile {
             }
             setTimestamp(x, z, (int) (System.currentTimeMillis() / 1000L));
         } catch (IOException e) {
-            e.printStackTrace();
+            throw new java.io.UncheckedIOException(e);
         }
     }
 
