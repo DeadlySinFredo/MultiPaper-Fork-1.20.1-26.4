@@ -1,0 +1,11 @@
+--- a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
+@@ -93,6 +_,8 @@
+         }
+         // Paper end - login cookie API
+ 
++        // MultiPaper - the server that still has this player hands him over first
++        if (this.state == ServerLoginPacketListenerImpl.State.VERIFYING && puregero.multipaper.PlayerHandover.isWaiting(this.authenticatedProfile.id())) return;
+         if (this.state == ServerLoginPacketListenerImpl.State.VERIFYING) {
+             this.verifyLoginAndFinishConnectionSetup(Objects.requireNonNull(this.authenticatedProfile));
+         }

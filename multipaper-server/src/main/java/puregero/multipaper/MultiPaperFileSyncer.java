@@ -27,6 +27,11 @@ public class MultiPaperFileSyncer extends Thread {
     public static void init() {
         MultiPaper.getConnection().sendAndAwaitReply(new RequestFilesToSyncMessage(), FilesToSyncMessage.class)
                 .thenApply(message -> message.filesToSync)
+                .thenApply(files -> {
+                    pluginsAtStart = plugins(files);
+                    removePluginsGoneFromMaster(pluginsAtStart.keySet());
+                    return files;
+                })
                 .thenComposeAsync(MultiPaperFileSyncer::uploadFiles)
                 .join();
         try {
@@ -35,6 +40,103 @@ public class MultiPaperFileSyncer extends Thread {
             e.printStackTrace();
         }
         instance = new MultiPaperFileSyncer();
+
+        Thread pluginCheck = new Thread(MultiPaperFileSyncer::reportChangedPlugins, "MultiPaper-PluginCheck");
+        pluginCheck.setDaemon(true);
+        pluginCheck.start();
+    }
+
+    private static final Path PLUGINS_FROM_MASTER = Path.of("plugins", ".from-master");
+    private static final long PLUGIN_CHECK_MILLIS = 15000;
+    private static volatile Map<String, Long> pluginsAtStart = Map.of();
+
+    /** The plugin jars among the files of the master, with the time they were last modified. */
+    private static Map<String, Long> plugins(FilesToSyncMessage.FileToSync[] files) {
+        Map<String, Long> plugins = new TreeMap<>();
+        for (FilesToSyncMessage.FileToSync file : files) {
+            String path = file.getPath().replace('\\', '/');
+            if (path.matches("plugins/[^/]+\\.jar")) {
+                plugins.put(path, file.getLastModified());
+            }
+        }
+        return plugins;
+    }
+
+    /** Moves plugins that came from the master and are not there any more out of the way. */
+    private static void removePluginsGoneFromMaster(Set<String> plugins) {
+        try {
+            Set<String> remembered = new TreeSet<>(plugins);
+            for (String path : Files.exists(PLUGINS_FROM_MASTER) ? Files.readAllLines(PLUGINS_FROM_MASTER) : List.<String>of()) {
+                Path file = Path.of(path);
+                if (!plugins.contains(path) && path.matches("plugins/[^/]+\\.jar") && Files.isRegularFile(file)) {
+                    try {
+                        Path target = Path.of("removed-plugins").resolve(file.getFileName());
+                        Files.createDirectories(target.getParent());
+                        Files.move(file, target, StandardCopyOption.REPLACE_EXISTING);
+                        LOGGER.info(path + " has been removed from the master, moved it to " + target);
+                    } catch (IOException e) {
+                        LOGGER.error("Could not remove " + path, e);
+                        remembered.add(path);
+                    }
+                }
+            }
+            Files.createDirectories(PLUGINS_FROM_MASTER.getParent());
+            Files.write(PLUGINS_FROM_MASTER, remembered);
+        } catch (IOException e) {
+            LOGGER.error("Could not check the plugins of the master", e);
+        }
+    }
+
+    private static void tellOperators(String changes, Set<UUID> told) {
+        MultiPaper.runSync(() -> {
+            for (org.bukkit.entity.Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
+                if (MultiPaper.isRealPlayer(player) && player.isOp() && told.add(player.getUniqueId())) {
+                    String server = MultiPaperConfiguration.get().masterConnection.myName;
+                    player.sendMessage(org.bukkit.ChatColor.GOLD + (player.locale().getLanguage().equals("de")
+                            ? "[MultiPaper] Der Server " + server + " muss neu gestartet werden, Plugins haben sich ge\u00e4ndert: "
+                            : "[MultiPaper] Server " + server + " needs a restart, plugins have changed: ") + changes);
+                }
+            }
+        });
+    }
+
+    /** Plugins are only loaded when a server starts, so say when this one does not have what the master has. */
+    private static void reportChangedPlugins() {
+        Map<String, Long> loaded = pluginsAtStart;
+        Map<String, Long> last = loaded;
+        Map<String, Long> reported = loaded;
+        String changes = "";
+        Set<UUID> told = new HashSet<>();
+        while (true) {
+            try {
+                Thread.sleep(PLUGIN_CHECK_MILLIS);
+                Map<String, Long> now = MultiPaper.getConnection().sendAndAwaitReply(new RequestFilesToSyncMessage(), FilesToSyncMessage.class)
+                        .thenApply(message -> plugins(message.filesToSync)).join();
+                if (now.equals(last) && !now.equals(reported)) { // else a jar may still be being copied to the master
+                    reported = now;
+                    Set<String> changed = new TreeSet<>(now.keySet());
+                    changed.addAll(loaded.keySet());
+                    for (String path : List.copyOf(changed)) {
+                        if (Objects.equals(now.get(path), loaded.get(path))) {
+                            changed.remove(path);
+                        }
+                    }
+                    if (!changed.isEmpty()) {
+                        LOGGER.warn("Plugins have changed on the master, restart this server to use them: " + String.join(", ", changed));
+                    }
+                    changes = String.join(", ", changed).replace("plugins/", "").replace(".jar", ""); // the client makes a link of "name.jar"
+                    told = new HashSet<>();
+                }
+                if (!changes.isEmpty()) {
+                    tellOperators(changes, told); // every time, so that those who join later hear of it as well
+                }
+                last = now;
+            } catch (InterruptedException e) {
+                return;
+            } catch (RuntimeException e) {
+                LOGGER.warn("Could not check the plugins of the master", e);
+            }
+        }
     }
 
     public MultiPaperFileSyncer() {

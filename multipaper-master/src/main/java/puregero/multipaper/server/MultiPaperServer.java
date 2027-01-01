@@ -6,6 +6,8 @@ import puregero.multipaper.mastermessagingprotocol.messages.masterbound.MasterBo
 import puregero.multipaper.mastermessagingprotocol.messages.masterbound.MasterBoundProtocol;
 import puregero.multipaper.mastermessagingprotocol.messages.serverbound.ServerBoundMessage;
 import puregero.multipaper.mastermessagingprotocol.messages.serverbound.ServerBoundProtocol;
+import puregero.multipaper.server.cluster.MasterCluster;
+import puregero.multipaper.server.cluster.MasterConfig;
 import puregero.multipaper.server.proxy.ProxyServer;
 import puregero.multipaper.server.util.LogToFile;
 
@@ -52,6 +54,9 @@ public class MultiPaperServer extends MessageBootstrap<MasterBoundMessage, Serve
             }
         }
 
+        MasterConfig.load();
+        PluginFolder.watch();
+        MasterCluster.start(); // before the port is open: until then nobody knows whether this one is the active master
         new MultiPaperServer(address, port);
 
         if (new CommandLineInput().run()) {
@@ -99,6 +104,7 @@ public class MultiPaperServer extends MessageBootstrap<MasterBoundMessage, Serve
     private static void setupGracefulShutdown() {
         var shutdownListener = new Thread(() -> {
             System.out.println("Exiting safely...");
+            MasterCluster.stop();
 
             awaitAsyncTasks();
 

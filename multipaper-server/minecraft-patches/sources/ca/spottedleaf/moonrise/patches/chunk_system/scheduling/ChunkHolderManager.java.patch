@@ -21,13 +21,13 @@
          holder.onUnload();
          this.autoSaveQueue.remove(holder);
          PlatformHooks.get().onChunkHolderDelete(this.world, holder.vanillaChunkHolder);
-@@ -1400,6 +_,115 @@
+@@ -1400,6 +_,118 @@
              this.processTicketOp(operation);
          }
      }
 +
 +    // MultiPaper start
-+    public void unloadChunkNowNoSave(NewChunkHolder chunkHolder) {
++    public boolean unloadChunkNowNoSave(NewChunkHolder chunkHolder) { // false: a generating chunk uses it
 +        TickThread.ensureTickThread("Cannot unload chunks off-main");
 +
 +        if (BLOCK_TICKET_UPDATES.get() == Boolean.TRUE) {
@@ -46,6 +46,8 @@
 +        try {
 +            final ReentrantAreaLock.Node schedulingLock = this.taskScheduler.schedulingLockArea.lock(chunkHolder.chunkX, chunkHolder.chunkZ);
 +            try {
++                // generation tasks are created under this lock, a check before it may be outdated
++                if (chunkHolder.isUsedForGeneration()) return false;
 +                state = chunkHolder.unloadStage1();
 +                if (state == null) {
 +                    // can unload immediately
@@ -61,7 +63,7 @@
 +
 +        if (state == null) { // MultiPaper - unloaded immediately
 +            this.recreateTicketedHolder(chunkHolder);
-+            return;
++            return true;
 +        }
 +
 +        final Boolean before = this.blockTicketUpdates();
@@ -90,6 +92,7 @@
 +            this.ticketLockArea.unlock(ticketLock2);
 +        }
 +        if (removed) this.recreateTicketedHolder(chunkHolder); // MultiPaper
++        return true;
 +    }
 +
 +    // the chunk system expects a holder for every chunk with a ticket level (neighbours of generating chunks, player loaded chunks),

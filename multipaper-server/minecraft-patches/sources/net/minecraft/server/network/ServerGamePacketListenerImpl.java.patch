@@ -66,7 +66,7 @@
                  && this.server.playerIdleTimeout() > 0
                  && Util.getMillis() - this.player.getLastActionTime() > TimeUnit.MINUTES.toMillis(this.server.playerIdleTimeout())
                  && !this.player.wonGame) {
-@@ -466,6 +_,15 @@
+@@ -466,9 +_,18 @@
          this.lastGoodZ = this.player.getZ();
      }
  
@@ -81,7 +81,11 @@
 +
      @Override
      public boolean isAcceptingMessages() {
-         return this.connection.isConnected() && !this.waitingForSwitchToConfig;
+-        return this.connection.isConnected() && !this.waitingForSwitchToConfig;
++        return this.connection.isConnected() && !this.connection.released /* MultiPaper */ && !this.waitingForSwitchToConfig;
+     }
+ 
+     @Override
 @@ -782,6 +_,7 @@
      @Override
      public void handleAcceptTeleportPacket(ServerboundAcceptTeleportationPacket packet) {
@@ -174,6 +178,14 @@
          if (this.hasClientLoaded()) {
              this.ackBlockChangesUpTo(packet.getSequence());
              ServerLevel serverLevel = this.player.level();
+@@ -2311,6 +_,7 @@
+ 
+     @Override
+     public void onDisconnect(DisconnectionDetails details) {
++        if (this.connection.released && this.player.hasDisconnected()) return; // MultiPaper - done when the player was handed over
+         // CraftBukkit start - Rarely it would send a disconnect line twice
+         if (this.processedDisconnect) {
+             return;
 @@ -2344,7 +_,7 @@
          this.player.disconnect();
          // Paper start - Adventure

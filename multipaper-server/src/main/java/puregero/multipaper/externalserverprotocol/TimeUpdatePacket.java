@@ -47,7 +47,7 @@ public class TimeUpdatePacket extends ExternalServerPacket {
         World bukkitWorld = Bukkit.getWorld(world);
         if (bukkitWorld != null) {
             ServerLevel level = ((CraftWorld) bukkitWorld).getHandle();
-            if (force || level.getGameTime() < gameTime - 20) {
+            if (force || (!level.getServer().tickRateManager().isSprinting() && level.getGameTime() < gameTime - 20)) { // each server runs the ticks of a sprint itself
                 // We're more than a second behind, update us
                 ((PrimaryLevelData) level.levelData).setGameTime(gameTime);
                 ((PrimaryLevelData) level.levelData).setDayTime(dayTime);

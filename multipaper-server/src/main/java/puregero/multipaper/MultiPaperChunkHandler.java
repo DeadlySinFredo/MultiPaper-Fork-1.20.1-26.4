@@ -97,13 +97,19 @@ public class MultiPaperChunkHandler {
             return;
         }
         if (blockUpdateChunk == null) { // Don't broadcast the update to other servers if we're handling an update
-            MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalSubscribers, () -> new SendUpdatePacket(newChunkHolder.world.uuid, packet));
+            for (ExternalServer server : newChunkHolder.externalSubscribers) {
+                ExternalServerConnection connection = server.getConnection();
+                if (!server.isMe() && connection != null && connection.isOpen()) {
+                    long number = connection.blockChangeOrder.onSend(newChunkHolder.world.uuid, packet, server == newChunkHolder.externalOwner);
+                    connection.send(new SendUpdatePacket(newChunkHolder.world.uuid, packet, number, connection.blockChangeOrder.getApplied()));
+                }
+            }
         }
     }
 
     public static ChunkAccess blockUpdateChunk = null;
     private static NewChunkHolder holder = null;
-    public static void handleBlockUpdate(UUID world, Packet<?> packet, int depth) {
+    public static void handleBlockUpdate(UUID world, Packet<?> packet, int depth, ExternalServerConnection sender) {
         holder = null;
         blockUpdateChunk = null;
         ChunkAccess tempChunk = null;
@@ -128,7 +134,7 @@ public class MultiPaperChunkHandler {
                 if (!Bukkit.isPrimaryThread()) {
                     new Exception("Loaded chunk " + holder.chunkX + "," + holder.chunkZ + ", outside of the main thread! (currentThread=" + Thread.currentThread() + ")").printStackTrace();
                 }
-                handleBlockUpdate(world, packet, depth);
+                handleBlockUpdate(world, packet, depth, sender);
             });
             return;
         }
@@ -152,20 +158,20 @@ public class MultiPaperChunkHandler {
         if (holder != null && level.getChunkIfLoaded(holder.chunkX, holder.chunkZ) != null) {
             // Chunk is loaded
             if (packet instanceof ClientboundBlockUpdatePacket update) {
-                if (!hasNewerOwnChange(update.getPos())) setBlock(((LevelChunk) blockUpdateChunk), update.getPos(), update.getBlockState());
+                if (!hasNewerOwnChange(update.getPos(), sender)) setBlock(((LevelChunk) blockUpdateChunk), update.getPos(), update.getBlockState());
             } else if (packet instanceof ClientboundSectionBlocksUpdatePacket update) {
                 update.runUpdates((pos, state) -> {
-                    if (!hasNewerOwnChange(pos)) setBlock(((LevelChunk) blockUpdateChunk), pos, state);
+                    if (!hasNewerOwnChange(pos, sender)) setBlock(((LevelChunk) blockUpdateChunk), pos, state);
                 });
             } else if (packet instanceof ClientboundBlockEntityDataPacket update) {
                 BlockEntity existingBlockEntity = blockUpdateChunk.getBlockEntity(update.getPos());
-                if (hasNewerOwnChange(update.getPos())) {
+                if (hasNewerOwnChange(update.getPos(), sender)) {
                     // Keep our change, the owner is about to receive it
                 } else if (existingBlockEntity != null && existingBlockEntity.minecraftKey.toString().equals(update.getTag().getStringOr("id", ""))) {
                     existingBlockEntity.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, net.minecraft.server.MinecraftServer.getServer().registryAccess(), update.getTag()));
                     holder.vanillaChunkHolder.blockChanged(update.getPos());
                 } else if (!blockUpdateChunk.getBlockState(update.getPos()).hasBlockEntity() && depth < 1) {
-                    MCUtil.scheduleTask(1, () -> handleBlockUpdate(world, packet, depth + 1));
+                    MCUtil.scheduleTask(1, () -> handleBlockUpdate(world, packet, depth + 1, sender));
                 } else {
                     blockUpdateChunk.removeBlockEntity(update.getPos());
                     blockUpdateChunk.setBlockEntityNbt(update.getTag());
@@ -203,10 +209,18 @@ public class MultiPaperChunkHandler {
 
     /**
      * The owner of a chunk sends every change it receives back to all servers, the sender included. If we changed the
-     * block again in the meantime, that echo is out of date: the owner gets our change at the end of this tick.
+     * block again in the meantime, that echo is out of date: our change is on its way to the owner (BlockChangeOrder), goes out
+     * at the end of this tick, or waits in blockEntitiesToBroadcast.
      */
-    private static boolean hasNewerOwnChange(BlockPos pos) {
-        return !MultiPaper.isChunkLocal(holder) && holder.vanillaChunkHolder.hasUnsentChange(pos);
+    private static boolean hasNewerOwnChange(BlockPos pos, ExternalServerConnection sender) {
+        if (MultiPaper.isChunkLocal(holder)) return false;
+        if (holder.vanillaChunkHolder.hasUnsentChange(pos)) return true;
+        if (sender.externalServer != holder.externalOwner) return false;
+        if (sender.blockChangeOrder.isUnconfirmed(holder.world.uuid, pos)) return true;
+        for (BlockEntity blockEntity : blockEntitiesToBroadcast) {
+            if (blockEntity.getLevel() == holder.world && blockEntity.getBlockPos().equals(pos)) return true;
+        }
+        return false;
     }
 
     private static void setBlockInUnloadedChunk(ChunkAccess chunk, BlockPos pos, BlockState blockState) {

@@ -52,9 +52,9 @@ public class MultiPaperIO {
     }
 
     private static void processQueue() {
-        ScheduledChunkRead scheduledChunkRead = priorityQueue.peek();
+        ScheduledChunkRead scheduledChunkRead;
 
-        if (scheduledChunkRead != null && (ongoingReads.size() < CONCURRENT_READS || scheduledChunkRead.priority == Priority.BLOCKING)) {
+        while ((scheduledChunkRead = priorityQueue.peek()) != null && (ongoingReads.size() < CONCURRENT_READS || scheduledChunkRead.priority == Priority.BLOCKING || scheduledChunkRead.waitsForOtherServer())) {
             priorityQueue.poll().execute();
         }
     }
@@ -126,9 +126,17 @@ public class MultiPaperIO {
             }
 
             priority = Priority.COMPLETING;
-            ongoingReads.add(this);
+            if (!waitsForOtherServer()) ongoingReads.add(this);
 
             read();
+        }
+
+        /**
+         * Entities are answered by the main thread of the server that owns them. If they took up the read slots, two
+         * servers that load chunks next to each other would wait for each other forever.
+         */
+        boolean waitsForOtherServer() {
+            return chunkRegionKey.getPath().equals("entities");
         }
 
         void read() {

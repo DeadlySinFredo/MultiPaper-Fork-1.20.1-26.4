@@ -6,6 +6,8 @@ import puregero.multipaper.mastermessagingprotocol.messages.masterbound.*;
 import puregero.multipaper.mastermessagingprotocol.messages.serverbound.ServerBoundMessage;
 import puregero.multipaper.mastermessagingprotocol.messages.serverbound.SetSecretMessage;
 import puregero.multipaper.mastermessagingprotocol.messages.serverbound.ShutdownMessage;
+import puregero.multipaper.server.cluster.MasterCluster;
+import puregero.multipaper.server.cluster.Replication;
 import puregero.multipaper.server.handlers.*;
 
 import java.net.InetSocketAddress;
@@ -27,6 +29,7 @@ public class ServerConnection extends MasterBoundMessageHandler {
     private int port = -1;
     private String host;
     private UUID uuid;
+    private final MasterCluster.Session session = new MasterCluster.Session();
 
     /**
      * This connection map may include dead servers! Check if a server is alive
@@ -49,6 +52,11 @@ public class ServerConnection extends MasterBoundMessageHandler {
                 throw new RuntimeException(e);
             }
         }
+    }
+
+    /** This master is not the active one any more: the servers look for the one that is. */
+    public static void closeAll() {
+        connections.forEach(connection -> connection.channel.close());
     }
 
     public ServerConnection(SocketChannel channel) {
@@ -125,17 +133,46 @@ public class ServerConnection extends MasterBoundMessageHandler {
 
         System.out.println("Connection from " + getAddress() + " (" + name + ")");
 
+        MasterCluster.tellEpoch(this); // it may have grown since the login
         send(new SetSecretMessage(MultiPaperServer.SECRET));
     }
 
     @Override
     public boolean onMessage(MasterBoundMessage message) {
         lastPing = System.currentTimeMillis();
+        if (message instanceof MasterBoundClusterMessage cluster) {
+            try {
+                session.handle(this, cluster.payload);
+            } catch (java.io.IOException | RuntimeException e) {
+                System.out.println("Closing " + getAddress() + ": " + e);
+                channel.close();
+            }
+            return true;
+        }
+        if (!session.mayPass()) {
+            if (channel.isActive()) {
+                System.out.println("Refused " + getAddress() + ": " + session.refusal());
+                channel.close();
+            }
+            return true;
+        }
         return false;
     }
 
     @Override
+    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+        if (channel.isActive()) {
+            System.out.println("Closing " + getAddress() + (name == null ? "" : " (" + name + ")") + ": " + cause);
+            channel.close();
+        }
+    }
+
+    @Override
     public void channelInactive(ChannelHandlerContext ctx) {
+        Replication.remove(this);
+        if (name == null) {
+            return; // another master, or a server that was refused
+        }
         EntitiesSubscriptionManager.unsubscribeAll(this);
         ChunkSubscriptionManager.unsubscribeAndUnlockAll(this);
 
