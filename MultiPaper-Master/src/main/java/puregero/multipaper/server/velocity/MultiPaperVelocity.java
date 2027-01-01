@@ -47,6 +47,10 @@ public class MultiPaperVelocity {
         this.port = Math.toIntExact(config.getLong("port", Long.valueOf(MultiPaperServer.DEFAULT_PORT)));
         this.balanceNodes = config.getBoolean("balance-nodes", true);
 
+        puregero.multipaper.server.cluster.MasterConfig.load();
+        if (!puregero.multipaper.server.cluster.MasterConfig.peers.isEmpty()) {
+            this.logger.warn("Several masters (peers= in master.properties) need standalone masters, the one in Velocity runs alone");
+        }
         new MultiPaperServer(this.port);
     }
 
