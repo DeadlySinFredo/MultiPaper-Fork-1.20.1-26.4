@@ -1,4 +1,8 @@
-# MultiPaper for Minecraft 1.20.1 to 26.4
+# MultiPaper fork for Minecraft 1.20.1 to 26.4
+
+> **This is not the original MultiPaper.** It is an independent fork with more Minecraft versions and features of its own.
+> Its servers and masters cannot be mixed with the original ones, and problems with it belong in the issues of this
+> repository, not to the original project.
 
 This fork ports [MultiPaper](https://github.com/MultiPaper/MultiPaper) (originally a
 1.20.1 Purpur fork) to newer Minecraft versions. Each version has its own branch and
@@ -15,6 +19,24 @@ its own release with a ready-to-run server jar and a matching MultiPaper-Master 
 | 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2-4](../../releases/tag/v26.2-4) |
 | 26.3 | [`ver/26.3`](../../tree/ver/26.3) | Purpur 26.3 | 25 | [v26.3-4](../../releases/tag/v26.3-4) |
 | 26.4 | [`ver/26.4`](../../tree/ver/26.4) (also `main`) | Purpur 26.4 | 25 | [v26.4-4](../../releases/tag/v26.4-4) |
+
+### How it differs from the original MultiPaper
+
+Compared with the [original](https://github.com/MultiPaper/MultiPaper) at its last commit (May 2025):
+
+| | Original MultiPaper | This fork |
+|---|---|---|
+| Minecraft versions | up to 1.20.1 | 1.20.1 to 26.4, nine versions |
+| Master | one; when it fails, the cluster stands still | one or several; a standby takes over ([how](#several-masters)) |
+| Connection between servers and master | open and unencrypted | optional password with encryption ([how](#password-and-encryption)) |
+| Plugins | files and folders listed in the config of every server; deleted ones have to be removed by hand on each | one plugin folder on the master for all servers, also for removing ([how](#plugins-for-all-servers)) |
+| Changed plugins | no message | operators are told in the game that a restart is needed |
+| Stopping a server | its players are disconnected | its players are sent to another server first ([how](#stopping-or-restarting-a-server)) |
+| Commands | `/servers`, `/slist`, `/mpdebug`, `/mpmap` | also a `/tps` book with a page per server, `/r` across servers, `/tick` for all servers (1.20.6 and later) |
+| Server borders | as in the original | many fixes for lost blocks, stuck vehicles, hangs and crashes ([list](#new-in-the--4-releases)) |
+
+What stays the same: several servers run one world, and the master stores it and coordinates them. Plugins still have to
+support several servers themselves.
 
 **Update to the `-4` releases: servers and master together.** A server from a `-4` release needs a master from a `-4`
 release. Older releases lose a block when a piston next to a server border pulls it, see "New in the `-4` releases" below.
@@ -66,10 +88,17 @@ servers go on; in the tests this took 4 to 9 seconds, and 13 when the second mas
 
 ### Plugins for all servers
 
-Put a plugin jar into `synced-server-files/plugins` of the (active) master. Every server downloads it when it starts, before it
-loads its plugins. When you delete the jar there, the servers move theirs to `removed-plugins` with the next start.
-When the plugins on the master have changed, a running server says that it needs a restart: in its log, and in the chat to
-online operators (in German or English, after the language of their client). Standby masters get the plugins too. Whether a plugin shares its data between servers is up to the plugin (for LuckPerms use a common database).
+The plugin folder is new in this fork. You install a plugin once, on the master, and every server gets it.
+
+- **Add or update:** put the jar into `synced-server-files/plugins` of the (active) master. Every server downloads it
+  when it starts, before it loads its plugins.
+- **Remove:** delete the jar there. The servers move theirs to `removed-plugins` with the next start.
+- **Restart message:** when the plugins on the master have changed, a running server says that it needs a restart: in its
+  log, and in the chat to online operators (in German or English, after the language of their client).
+- **Several masters:** the standby masters get the plugins too.
+
+The folder distributes the jars. Whether a plugin shares its data between the servers is up to the plugin (for LuckPerms use
+a common database).
 
 ### Stopping or restarting a server
 
@@ -242,7 +271,10 @@ Port notes (German): [`docs/m11b-multipaper-ports.md`](docs/m11b-multipaper-port
 
 ---
 
-# MultiPaper
+# README of the original MultiPaper
+
+Everything from here on comes from the original project and describes how MultiPaper works in general. For downloads and the
+setup of this fork use the sections above; the download page and the Discord below belong to the original project.
 
 [![Discord](https://img.shields.io/discord/937309618743427113.svg?color=738ad6&label=Join%20the%20Discord%20server&logo=discord&logoColor=ffffff)](https://discord.gg/dN3WCZkSRV)
 
