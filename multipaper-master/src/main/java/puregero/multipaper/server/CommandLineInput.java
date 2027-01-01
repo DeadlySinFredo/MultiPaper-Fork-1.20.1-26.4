@@ -18,6 +18,10 @@ public class CommandLineInput {
             } else if (line.equalsIgnoreCase("exit")) {
                 System.out.println("Exiting...");
                 return true;
+            } else if (line.equalsIgnoreCase("masters")) {
+                puregero.multipaper.server.cluster.MasterCluster.status();
+            } else if (line.equalsIgnoreCase("activate")) {
+                puregero.multipaper.server.cluster.MasterCluster.activate();
             } else if (line.equalsIgnoreCase("threaddump")) {
                 System.out.println("Printing thread dump...");
                 for (Thread thread : Thread.getAllStackTraces().keySet()) {
@@ -28,7 +32,7 @@ public class CommandLineInput {
                     }
                 }
             } else {
-                System.out.println("Unknown command, use 'shutdown' to shutdown all servers or 'exit' to stop just this master server");
+                System.out.println("Unknown command, use 'shutdown' to shutdown all servers 'exit' to stop just this master server or 'masters' to see all masters");
             }
         }
 

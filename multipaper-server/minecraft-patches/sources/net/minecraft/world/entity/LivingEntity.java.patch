@@ -79,6 +79,16 @@
      }
  
      private void refreshDirtyAttributes() {
+@@ -1445,7 +_,9 @@
+             return;
+         }
+         // CraftBukkit end
++        final float oldHealth = this.entityData.get(DATA_HEALTH_ID); // MultiPaper
+         this.entityData.set(DATA_HEALTH_ID, Mth.clamp(health, 0.0F, this.getMaxHealth()));
++        if (this.valid && this.entityData.get(DATA_HEALTH_ID) != oldHealth) puregero.multipaper.MultiPaperEntitiesHandler.onHealthChange(this); // MultiPaper
+     }
+ 
+     public boolean isDeadOrDying() {
 @@ -1454,6 +_,13 @@
  
      @Override

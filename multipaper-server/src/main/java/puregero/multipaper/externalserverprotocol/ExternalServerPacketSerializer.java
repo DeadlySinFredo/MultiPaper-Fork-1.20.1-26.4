@@ -86,6 +86,9 @@ public class ExternalServerPacketSerializer {
         addPacket(TickStatePacket.class, TickStatePacket::new);
         addPacket(ReplyTargetPacket.class, ReplyTargetPacket::new);
         addPacket(ServerStatsPacket.class, ServerStatsPacket::new);
+        addPacket(MasterEpochPacket.class, MasterEpochPacket::new);
+        addPacket(PlayerHandoverPacket.class, PlayerHandoverPacket::new);
+        addPacket(TickSprintPacket.class, TickSprintPacket::new);
     }
 
     private static void addPacket(Class<? extends ExternalServerPacket> clazz, Function<FriendlyByteBuf, ExternalServerPacket> deserializer) {

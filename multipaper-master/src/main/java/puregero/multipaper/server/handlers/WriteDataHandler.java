@@ -8,11 +8,10 @@ import puregero.multipaper.server.ServerConnection;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.concurrent.CompletableFuture;
 
 public class WriteDataHandler {
     public static void handle(ServerConnection connection, WriteDataMessage message) {
-        CompletableFuture.runAsync(() -> {
+        FileLocker.inOrder(new File(message.path), () -> {
             try {
                 FileLocker.writeBytes(new File(message.path), message.data);
                 connection.sendReply(new BooleanMessageReply(true), message);

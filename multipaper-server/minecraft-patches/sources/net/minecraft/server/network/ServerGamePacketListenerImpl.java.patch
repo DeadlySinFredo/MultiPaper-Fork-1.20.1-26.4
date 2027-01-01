@@ -66,7 +66,7 @@
                  && this.server.playerIdleTimeout() > 0
                  && Util.getMillis() - this.player.getLastActionTime() > TimeUnit.MINUTES.toMillis(this.server.playerIdleTimeout())
                  && !this.player.wonGame) {
-@@ -473,6 +_,15 @@
+@@ -473,9 +_,18 @@
          this.lastGoodZ = this.player.getZ();
      }
  
@@ -81,7 +81,11 @@
 +
      @Override
      public boolean isAcceptingMessages() {
-         return this.connection.isConnected() && !this.waitingForSwitchToConfig;
+-        return this.connection.isConnected() && !this.waitingForSwitchToConfig;
++        return this.connection.isConnected() && !this.connection.released /* MultiPaper */ && !this.waitingForSwitchToConfig;
+     }
+ 
+     @Override
 @@ -791,6 +_,7 @@
      @Override
      public void handleAcceptTeleportPacket(final ServerboundAcceptTeleportationPacket packet) {
@@ -174,6 +178,14 @@
          if (this.hasClientLoaded()) {
              this.ackBlockChangesUpTo(packet.getSequence());
              ServerLevel level = this.player.level();
+@@ -2371,6 +_,7 @@
+ 
+     @Override
+     public void onDisconnect(final DisconnectionDetails details) {
++        if (this.connection.released && this.player.hasDisconnected()) return; // MultiPaper - done when the player was handed over
+         LOGGER.info("{} lost connection: {}", this.player.getPlainTextName(), details.reason().getString());
+         // Paper start - Fix kick event leave message not being sent
+         final net.kyori.adventure.text.Component quitMessage = details.quitMessage().map(io.papermc.paper.adventure.PaperAdventure::asAdventure).orElse(null);
 @@ -2397,7 +_,7 @@
          this.player.disconnect();
          // Paper start - Adventure

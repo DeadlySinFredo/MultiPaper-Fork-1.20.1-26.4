@@ -1,0 +1,15 @@
+--- a/src/main/java/org/spigotmc/RestartCommand.java
++++ b/src/main/java/org/spigotmc/RestartCommand.java
+@@ -51,6 +_,12 @@
+     // Paper start - sync copied from above with minor changes, async added
+     private static void shutdownServer(boolean isRestarting) {
+         if (MinecraftServer.getServer().isSameThread()) {
++            // MultiPaper start - the main loop moves the players and stops then
++            if (puregero.multipaper.PlayerEvacuation.canMovePlayers()) {
++                MinecraftServer.getServer().safeShutdown(false, isRestarting);
++                return;
++            }
++            // MultiPaper end
+             // Kick all players
+             for (ServerPlayer p : com.google.common.collect.ImmutableList.copyOf(MinecraftServer.getServer().getPlayerList().players)) {
+                 p.connection.disconnect(CraftChatMessage.fromStringOrEmpty(SpigotConfig.restartMessage, true), org.bukkit.event.player.PlayerKickEvent.Cause.RESTART_COMMAND); // Paper - kick event reason (cause is never used)

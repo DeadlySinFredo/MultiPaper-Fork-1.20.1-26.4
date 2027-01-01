@@ -30,7 +30,7 @@
                      return true;
                  }
                  origItemStack.setCount(originalItemCount);
-@@ -285,6 +_,20 @@
+@@ -285,6 +_,21 @@
              }
          }
  
@@ -40,6 +40,7 @@
 +            NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) primaryChest.getLevel(), primaryChest.getBlockPos());
 +            if (MultiPaper.isChunkExternal(newChunkHolder)) {
 +                newChunkHolder.externalOwner.getConnection().send(new PullItemFromContainerPacket(primaryChest, i, origItemStack, hopper));
++                origItemStack.setCount(originalItemCount); // the chest here changes when the other server has taken the item
 +                if (level.paperConfig().hopper.cooldownWhenFull) {
 +                    applyCooldown(hopper);
 +                }
@@ -51,7 +52,7 @@
          final ItemStack remainingItem = addItem(container, hopper, movedItem, null);
          final int remainingItemCount = remainingItem.getCount();
          if (remainingItemCount != movedItemCount) {
-@@ -479,7 +_,12 @@
+@@ -479,7 +_,11 @@
          BlockPos blockPos = BlockPos.containing(hopper.getLevelX(), hopper.getLevelY() + 1.0, hopper.getLevelZ());
          BlockState blockState = level.getBlockState(blockPos);
          Container container = getSourceContainer(level, hopper, blockPos, blockState);
@@ -59,7 +60,6 @@
 +        // MultiPaper start - don't suck from external minecarts and boats
 +        if (container != null
 +                && !(container instanceof Entity entity && MultiPaperEntityInteractHandler.getOwner(entity) != null)
-+                && !(container instanceof net.minecraft.world.CompoundContainer compoundContainer && !MultiPaper.isChunkLocal(level.getChunkIfLoaded(MultiPaperContainerHandler.getPrimaryChest(compoundContainer).getBlockPos())))
 +                && !(container instanceof BlockEntity blockEntity && !MultiPaper.isChunkLocal(level.getChunkIfLoaded(blockEntity.getBlockPos())))) {
 +        // MultiPaper end
              Direction direction = Direction.DOWN;

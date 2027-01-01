@@ -98,13 +98,22 @@ public class HelloPacket extends ExternalServerPacket {
             LOGGER.info("Using compression " + compressionHandler.getClass().getSimpleName() + " with " + connection.externalServer.getName());
             ChannelOutboundHandlerAdapter finalCompressionHandler = compressionHandler;
             connection.getChannel().writeAndFlush(new SetCompressionPacket(compressionType)).addListener(future -> {
-                if (MultiPaperConfiguration.get().peerConnection.consolidationDelay > 0) {
-                    connection.getChannel().pipeline().addFirst("consolidator", new PacketConsolidationHandler());
+                io.netty.channel.ChannelPipeline pipeline = connection.getChannel().pipeline();
+                boolean consolidate = MultiPaperConfiguration.get().peerConnection.consolidationDelay > 0;
+                if (pipeline.get("security") != null) {
+                    // See SetCompressionPacket: inside the encryption
+                    pipeline.addAfter("security", "prepender", new MessageLengthEncoder());
+                    if (consolidate) {
+                        pipeline.addAfter("security", "consolidator", new PacketConsolidationHandler());
+                    }
+                    pipeline.addAfter("security", "compresser", finalCompressionHandler);
+                } else {
+                    if (consolidate) {
+                        pipeline.addFirst("consolidator", new PacketConsolidationHandler());
+                    }
+                    pipeline.addFirst("compresser", finalCompressionHandler)
+                            .addFirst("prepender", new MessageLengthEncoder());
                 }
-
-                connection.getChannel().pipeline()
-                        .addFirst("compresser", finalCompressionHandler)
-                        .addFirst("prepender", new MessageLengthEncoder());
 
                 // Wait for the other side to initiate the compression
                 CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS).execute(() -> connection.onConnect.complete(null));
@@ -125,6 +134,10 @@ public class HelloPacket extends ExternalServerPacket {
                 connection.send(new SubscribeToWorldPacket(world.getName()));
             }
         });
+
+        if (MultiPaper.getConnection().getNewestEpoch() > 0) {
+            connection.send(new MasterEpochPacket(MultiPaper.getConnection().getNewestEpoch()));
+        }
 
         MultiPaper.runSync(() -> TickStatePacket.sendTo(connection));
 
