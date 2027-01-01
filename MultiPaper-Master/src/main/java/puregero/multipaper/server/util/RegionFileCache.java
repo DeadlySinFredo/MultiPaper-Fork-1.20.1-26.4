@@ -1,5 +1,7 @@
 package puregero.multipaper.server.util;
 
+import puregero.multipaper.server.cluster.MasterCluster;
+
 /*
  ** 2011 January 5
  **
@@ -109,6 +111,18 @@ public class RegionFileCache {
         return reg;
     }
 
+    /** Closes a region file that is about to be replaced. */
+    public static void close(File file) throws IOException {
+        Reference<RegionFile> reference;
+        synchronized (RegionFileCache.class) {
+            reference = cache.remove(canonical(file));
+        }
+        RegionFile open = reference == null ? null : reference.get();
+        if (open != null) {
+            open.close();
+        }
+    }
+
     private static synchronized void clearOne() {
         Map.Entry<File, Reference<RegionFile>> clearEntry = cache.entrySet().iterator().next();
         cache.remove(clearEntry.getKey());
@@ -167,9 +181,26 @@ public class RegionFileCache {
     public static CompletableFuture<Void> putChunkDeflatedDataAsync(File basePath, int chunkX, int chunkZ, byte[] data) {
         RegionFile r = getRegionFile(basePath, chunkX, chunkZ);
         return r.submitTask(regionFile -> {
+            MasterCluster.requireActive();
+            try {
+                regionFile.putDeflatedBytes(chunkX, chunkZ, data);
+            } catch (java.io.UncheckedIOException e) {
+                e.printStackTrace();
+                if (MasterCluster.hasPeers()) {
+                    MasterCluster.diskFailed();
+                    throw e; // not confirmed: the server sends it to the next master again
+                }
+            }
+            return puregero.multipaper.server.cluster.Replication.chunk(basePath, chunkX, chunkZ, data);
+        }).thenCompose(copied -> copied); // confirmed to the server only when the standby masters have it as well
+    }
+
+    /** Like the above, but for a standby master: fails when the chunk is not on the disk afterwards. */
+    public static void storeChunk(File basePath, int chunkX, int chunkZ, byte[] data) {
+        getRegionFile(basePath, chunkX, chunkZ).submitTask(regionFile -> {
             regionFile.putDeflatedBytes(chunkX, chunkZ, data);
             return null;
-        });
+        }).join();
     }
 
     private static void putChunkDeflatedData(File basePath, int chunkX, int chunkZ, byte[] data) {

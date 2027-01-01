@@ -2,6 +2,7 @@ package puregero.multipaper.server.handlers;
 
 import puregero.multipaper.mastermessagingprotocol.messages.masterbound.RequestEntityIdBlock;
 import puregero.multipaper.mastermessagingprotocol.messages.serverbound.IntegerPairMessageReply;
+import puregero.multipaper.server.FileLocker;
 import puregero.multipaper.server.ServerConnection;
 
 import java.io.IOException;
@@ -35,6 +36,13 @@ public class RequestEntityIdBlockHandler {
         }
     }
 
+    /** This master takes over: the last blocks the other one gave away may not have arrived here, so skip some. */
+    public static synchronized void reload() {
+        lastBlock = null;
+        loadLastBlock();
+        lastBlock.addAndGet(16 * BLOCK_SIZE);
+    }
+
     private static synchronized void loadLastBlock() {
         if (lastBlock != null) {
             // Already been loaded by another thread
@@ -54,16 +62,16 @@ public class RequestEntityIdBlockHandler {
     }
 
     private static synchronized void saveLastBlock() {
-        if (queueLastBlockSave) {
+        if (queueLastBlockSave && lastBlock != null && puregero.multipaper.server.cluster.MasterCluster.isActive()) {
             queueLastBlockSave = false;
             try {
-                Files.writeString(Path.of("lastblock.txt"), Integer.toString(lastBlock.get()));
+                FileLocker.writeBytes(new java.io.File("lastblock.txt"), Integer.toString(lastBlock.get()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             } catch (IOException e) {
                 e.printStackTrace();
             }
         }
 
-        if (queueLastBlockSave) {
+        if (queueLastBlockSave && lastBlock != null && puregero.multipaper.server.cluster.MasterCluster.isActive()) {
             // Has been requeued during the I/O operation
             saveLastBlock();
         }

@@ -1,0 +1,1824 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DeadlySinFredo <47459310+DeadlySinFredo@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 15:26:59 +0100
+Subject: [PATCH] Several masters, encryption, player handover, fixes at server
+ borders
+
+
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
+index f3c014e75d430b387d85ccdd95510e9398f0d8cf..087f3dacf2fc5d583701b6c4da919f1032a44cb4 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
+@@ -1291,7 +1291,7 @@ public final class ChunkHolderManager {
+     }
+ 
+     // MultiPaper start
+-    public void unloadChunkNowNoSave(NewChunkHolder chunkHolder) {
++    public boolean unloadChunkNowNoSave(NewChunkHolder chunkHolder) { // false: a generating chunk uses it
+         TickThread.ensureTickThread("Cannot unload chunks off-main");
+ 
+         if (BLOCK_TICKET_UPDATES.get() == Boolean.TRUE) {
+@@ -1310,6 +1310,8 @@ public final class ChunkHolderManager {
+         try {
+             final ReentrantAreaLock.Node schedulingLock = this.taskScheduler.schedulingLockArea.lock(chunkHolder.chunkX, chunkHolder.chunkZ);
+             try {
++                // generation tasks are created under this lock, a check before it may be outdated
++                if (chunkHolder.isUsedForGeneration()) return false;
+                 state = chunkHolder.unloadStage1();
+                 if (state == null) {
+                     // can unload immediately
+@@ -1325,7 +1327,7 @@ public final class ChunkHolderManager {
+ 
+         if (state == null) { // MultiPaper - unloaded immediately
+             this.recreateTicketedHolder(chunkHolder);
+-            return;
++            return true;
+         }
+ 
+         final Boolean before = this.blockTicketUpdates();
+@@ -1354,6 +1356,7 @@ public final class ChunkHolderManager {
+             this.ticketLockArea.unlock(ticketLock2);
+         }
+         if (removed) this.recreateTicketedHolder(chunkHolder); // MultiPaper
++        return true;
+     }
+ 
+     // the chunk system expects a holder for every chunk with a ticket level (neighbours of generating chunks, player loaded chunks),
+diff --git a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
+index 5f7b5f4d94d943fc4fb8358af8a57b404a5c4c85..450bc2816edf32600b310b44056fe309e44d5901 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
++++ b/src/main/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
+@@ -167,7 +167,7 @@ public final class NewChunkHolder {
+             if (result != null) {
+                 this.entityDataLoadTaskWaiters = null;
+                 this.pendingEntityChunk = result.left() == null ? EMPTY_ENTITY_CHUNK : result.left();
+-                MultiPaper.runSync(() -> world.moonrise$getChunkTaskScheduler().chunkHolderManager.getOrCreateEntityChunk(chunkX, chunkZ, false)); // MultiPaper - we can't leave entities cached in nbt. We need all entities accessible in case another server updates the entities in the chunk
++                world.getChunkSource().mainThreadProcessor.scheduleOnMain(() -> world.moonrise$getChunkTaskScheduler().chunkHolderManager.getOrCreateEntityChunk(chunkX, chunkZ, false)); // MultiPaper - we can't leave entities cached in nbt. We need all entities accessible in case another server updates the entities in the chunk
+                 if (result.right() != null) {
+                     LOGGER.error("Unhandled entity data load exception, data data will be lost: ", result.right());
+                 }
+@@ -1528,6 +1528,7 @@ public final class NewChunkHolder {
+             // reset priority, we have nothing left to generate to
+             this.setPriority(null);
+             this.checkUnload();
++            if (onCurrentChunkLoaded != null) onCurrentChunkLoaded.completeAsync(() -> currentChunk, world.getChunkSource().mainThreadProcessor::scheduleOnMain); // MultiPaper - cancelled: another server may still wait for an answer
+             return;
+         }
+ 
+@@ -1616,7 +1617,7 @@ public final class NewChunkHolder {
+             this.scheduleNeighbours(needsScheduling, scheduleList);
+         }
+ 
+-        if (onCurrentChunkLoaded != null) onCurrentChunkLoaded.completeAsync(() -> currentChunk, world.getServer()::scheduleOnMain); // MultiPaper - listen for loading of the current chunk
++        if (onCurrentChunkLoaded != null) onCurrentChunkLoaded.completeAsync(() -> currentChunk, world.getChunkSource().mainThreadProcessor::scheduleOnMain); // MultiPaper - listen for loading of the current chunk
+     }
+ 
+     private void scheduleNeighbours(final List<NewChunkHolder> needsScheduling, final List<ChunkProgressionTask> scheduleList) {
+diff --git a/src/main/java/net/minecraft/network/Connection.java b/src/main/java/net/minecraft/network/Connection.java
+index 947ec76121ba02099f67c403628d1ba33d65aaf4..98585409a4d3648a64cf5efb92e3cfe614b0651f 100644
+--- a/src/main/java/net/minecraft/network/Connection.java
++++ b/src/main/java/net/minecraft/network/Connection.java
+@@ -102,6 +102,7 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
+     public java.util.UUID spoofedUUID;
+     public com.mojang.authlib.properties.Property[] spoofedProfile;
+     public boolean preparing = true;
++    public volatile boolean released = false; // MultiPaper - the player went on to another server, the proxy is about to close this
+     // Spigot End
+     @Nullable
+     private volatile PacketListener disconnectListener;
+@@ -621,6 +622,7 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
+     private static int currTick; // Paper - Buffer joins to world
+     private static int tickSecond; // Purpur
+     public void tick() {
++        if (this.released) { puregero.multipaper.PlayerHandover.tick(this); return; } // MultiPaper
+         this.flushQueue();
+         // Paper start - Buffer joins to world
+         if (Connection.currTick != net.minecraft.server.MinecraftServer.currentTick) {
+diff --git a/src/main/java/net/minecraft/server/MinecraftServer.java b/src/main/java/net/minecraft/server/MinecraftServer.java
+index 1f8e5636cc65a2d97c3c497e2691b47328260cfc..a64784d88efdbd322fd290f5e7e1e8f011e843d0 100644
+--- a/src/main/java/net/minecraft/server/MinecraftServer.java
++++ b/src/main/java/net/minecraft/server/MinecraftServer.java
+@@ -1343,7 +1343,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+             }
+             // Purpur end
+ 
+-            while (this.running) {
++            while (this.running || puregero.multipaper.PlayerEvacuation.isMovingPlayers()) { // MultiPaper - go on until the players are on another server
+                 long i;
+ 
+                 if (!this.isPaused() && this.tickRateManager.isSprinting() && this.tickRateManager.checkShouldSprintThisTick()) {
+diff --git a/src/main/java/net/minecraft/server/ServerTickRateManager.java b/src/main/java/net/minecraft/server/ServerTickRateManager.java
+index 651ddadbdf4e0c0d039c3241220ab9f4bf3e6a42..9b01eb8b49ba4cade01034e11e2e452d6bbcf1a1 100644
+--- a/src/main/java/net/minecraft/server/ServerTickRateManager.java
++++ b/src/main/java/net/minecraft/server/ServerTickRateManager.java
+@@ -68,6 +68,7 @@ public class ServerTickRateManager extends TickRateManager {
+     public boolean stopSprinting(boolean sendLog) {
+         // CraftBukkit end
+         if (this.remainingSprintTicks > 0L) {
++            puregero.multipaper.externalserverprotocol.TickSprintPacket.onSprint(0L); // MultiPaper - sync /tick sprint
+             this.finishTickSprint(sendLog); // CraftBukkit - add sendLog parameter
+             return true;
+         } else {
+@@ -83,6 +84,7 @@ public class ServerTickRateManager extends TickRateManager {
+         this.remainingSprintTicks = (long) ticks;
+         this.previousIsFrozen = this.isFrozen();
+         this.setFrozen(false);
++        puregero.multipaper.externalserverprotocol.TickSprintPacket.onSprint(this.scheduledCurrentSprintTicks); // MultiPaper - sync /tick sprint
+         return flag;
+     }
+ 
+diff --git a/src/main/java/net/minecraft/server/level/ChunkHolder.java b/src/main/java/net/minecraft/server/level/ChunkHolder.java
+index 183ed3d333285fa5dc6bce908f0c0f0d1005a79c..b32728cf46af5fd0418035a0806330310f4cb55e 100644
+--- a/src/main/java/net/minecraft/server/level/ChunkHolder.java
++++ b/src/main/java/net/minecraft/server/level/ChunkHolder.java
+@@ -343,7 +343,7 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
+             Level world = chunk.getLevel();
+             List list;
+ 
+-            if (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
++            if (!broadcastingToOtherServersOnly && (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty())) { // MultiPaper - the light goes out with the next tick
+                 list = this.moonrise$getPlayers(true); // Paper - rewrite chunk system
+                 if (!list.isEmpty()) {
+                     ClientboundLightUpdatePacket packetplayoutlightupdate = new ClientboundLightUpdatePacket(chunk.getPos(), this.lightEngine, this.skyChangedLightSectionFilter, this.blockChangedLightSectionFilter);
+@@ -355,7 +355,6 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
+                 this.blockChangedLightSectionFilter.clear();
+             }
+ 
+-            if (!broadcastingToOtherServersOnly) // MultiPaper
+             if (this.hasChangedSections) {
+                 list = this.moonrise$getPlayers(false); // Paper - rewrite chunk system
+ 
+diff --git a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+index 403ec62302838c8c7c2bb9df526df9e295eb5e8b..708b1b2485b45c097d4e8cd5402e4376cdf2a38c 100644
+--- a/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
++++ b/src/main/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+@@ -472,7 +472,7 @@ public class ServerGamePacketListenerImpl extends ServerCommonPacketListenerImpl
+ 
+     @Override
+     public boolean isAcceptingMessages() {
+-        return this.connection.isConnected() && !this.waitingForSwitchToConfig;
++        return this.connection.isConnected() && !this.connection.released /* MultiPaper */ && !this.waitingForSwitchToConfig;
+     }
+ 
+     @Override
+diff --git a/src/main/java/net/minecraft/server/network/ServerLoginPacketListenerImpl.java b/src/main/java/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
+index 19d3423644a6a394743c09eb6935bb7633a329a2..7443f2f9b230a18ce104590aba4c8ee1ae42c068 100644
+--- a/src/main/java/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
++++ b/src/main/java/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
+@@ -110,6 +110,8 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
+             return;
+         }
+         // Paper end - Do not allow logins while the server is shutting down
++        // MultiPaper - the server that still has this player hands him over first
++        if (this.state == ServerLoginPacketListenerImpl.State.VERIFYING && puregero.multipaper.PlayerHandover.isWaiting(this.authenticatedProfile.getId())) return;
+         if (this.state == ServerLoginPacketListenerImpl.State.VERIFYING) {
+             if (this.connection.isConnected()) { // Paper - prevent logins to be processed even though disconnect was called
+             this.verifyLoginAndFinishConnectionSetup((GameProfile) Objects.requireNonNull(this.authenticatedProfile));
+diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
+index 6f2c73a3fb67b1b7f490d67bb1b980bcf9002605..4d2ec035601a3134e331cdc5e640d916204393d7 100644
+--- a/src/main/java/net/minecraft/world/entity/Entity.java
++++ b/src/main/java/net/minecraft/world/entity/Entity.java
+@@ -3219,7 +3219,7 @@ public abstract class Entity implements SyncedDataHolder, Nameable, EntityAccess
+     public boolean startRiding(Entity entity, boolean force) {
+         if (entity == this.vehicle || entity.level != this.level) { // Paper - Ensure entity passenger world matches ridden entity (bad plugins)
+             return false;
+-        } else if (!entity.couldAcceptPassenger()) {
++        } else if (!entity.couldAcceptPassenger() || this.getSelfAndPassengers().anyMatch(e -> e == entity)) { // MultiPaper - never ride itself or its own riders
+             return false;
+         } else {
+             for (Entity entity1 = entity; entity1.vehicle != null; entity1 = entity1.vehicle) {
+diff --git a/src/main/java/net/minecraft/world/entity/LivingEntity.java b/src/main/java/net/minecraft/world/entity/LivingEntity.java
+index 98e4d3b46718d60dcfd748f7613cd9c1f2844617..618117aa588c221bb2077a53309665b29f77723a 100644
+--- a/src/main/java/net/minecraft/world/entity/LivingEntity.java
++++ b/src/main/java/net/minecraft/world/entity/LivingEntity.java
+@@ -1453,7 +1453,9 @@ public abstract class LivingEntity extends Entity implements Attackable {
+             return;
+         }
+         // CraftBukkit end
++        final float oldHealth = this.entityData.get(DATA_HEALTH_ID); // MultiPaper
+         this.entityData.set(LivingEntity.DATA_HEALTH_ID, Mth.clamp(health, 0.0F, this.getMaxHealth()));
++        if (this.valid && this.entityData.get(DATA_HEALTH_ID) != oldHealth) puregero.multipaper.MultiPaperEntitiesHandler.onHealthChange(this); // MultiPaper
+     }
+ 
+     public boolean isDeadOrDying() {
+diff --git a/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+index e451500333667bb46dc7d9d723bbdb722d2093ac..531982d561dc84dac987d3a455b04cde6a2512b1 100644
+--- a/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java
++++ b/src/main/java/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+@@ -318,6 +318,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+             NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) primaryChest.getLevel(), primaryChest.getBlockPos());
+             if (MultiPaper.isChunkExternal(newChunkHolder)) {
+                 newChunkHolder.externalOwner.getConnection().send(new PullItemFromContainerPacket(primaryChest, i, origItemStack, hopper));
++                origItemStack.setCount(originalItemCount); // the chest here changes when the other server has taken the item
+                 if (level.paperConfig().hopper.cooldownWhenFull) {
+                     cooldownHopper(hopper);
+                 }
+@@ -575,7 +576,6 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+         // MultiPaper start - don't suck from external minecarts and boats
+         if (iinventory != null
+                 && !(iinventory instanceof Entity entity && MultiPaperEntityInteractHandler.getOwner(entity) != null)
+-                && !(iinventory instanceof CompoundContainer compoundContainer && !MultiPaper.isChunkLocal(world.getChunkIfLoaded(MultiPaperContainerHandler.getPrimaryChest(compoundContainer).getBlockPos())))
+                 && !(iinventory instanceof BlockEntity blockEntity && !MultiPaper.isChunkLocal(world.getChunkIfLoaded(blockEntity.getBlockPos())))) {
+         // MultiPaper end
+             Direction enumdirection = Direction.DOWN;
+diff --git a/src/main/java/org/bukkit/craftbukkit/util/ServerShutdownThread.java b/src/main/java/org/bukkit/craftbukkit/util/ServerShutdownThread.java
+index e8e93538dfd71de86515d9405f728db1631e949a..1440d521693de09ee65616b295ae0d76bafca1f4 100644
+--- a/src/main/java/org/bukkit/craftbukkit/util/ServerShutdownThread.java
++++ b/src/main/java/org/bukkit/craftbukkit/util/ServerShutdownThread.java
+@@ -14,7 +14,7 @@ public class ServerShutdownThread extends Thread {
+         try {
+             // Paper start - try to shutdown on main
+             server.safeShutdown(false, false);
+-            for (int i = 1000; i > 0 && !server.hasStopped(); i -= 100) {
++            for (int i = 1000; i > 0 && !server.hasStopped(); i -= puregero.multipaper.PlayerEvacuation.isActive() ? 0 : 100) { // MultiPaper - players are being moved
+                 Thread.sleep(100);
+             }
+             if (server.hasStopped()) {
+diff --git a/src/main/java/org/spigotmc/RestartCommand.java b/src/main/java/org/spigotmc/RestartCommand.java
+index 3ba27955548a26367a87d6b87c3c61beb299dfb9..a7cb31d365ea0275f4d65177c17d0cc55a477fd9 100644
+--- a/src/main/java/org/spigotmc/RestartCommand.java
++++ b/src/main/java/org/spigotmc/RestartCommand.java
+@@ -71,6 +71,12 @@ public class RestartCommand extends Command
+     {
+         if ( MinecraftServer.getServer().isSameThread() )
+         {
++            // MultiPaper start - the main loop moves the players and stops then
++            if (puregero.multipaper.PlayerEvacuation.canMovePlayers()) {
++                MinecraftServer.getServer().safeShutdown( false, isRestarting );
++                return;
++            }
++            // MultiPaper end
+             // Kick all players
+             for ( ServerPlayer p : com.google.common.collect.ImmutableList.copyOf( MinecraftServer.getServer().getPlayerList().players ) )
+             {
+diff --git a/src/main/java/puregero/multipaper/BlockChangeOrder.java b/src/main/java/puregero/multipaper/BlockChangeOrder.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..c6ac2553d72535973e22ec9f2cda9fb699818a8d
+--- /dev/null
++++ b/src/main/java/puregero/multipaper/BlockChangeOrder.java
+@@ -0,0 +1,73 @@
++package puregero.multipaper;
++
++import net.minecraft.core.BlockPos;
++import net.minecraft.network.protocol.Packet;
++import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
++import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
++import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
++
++import java.util.Iterator;
++import java.util.LinkedHashMap;
++import java.util.Map;
++import java.util.UUID;
++import java.util.function.Consumer;
++
++/**
++ * The order of block changes on the link to one other server. The owner of a chunk sends every change it receives back to
++ * all servers, the sender included. When we have changed the block again in the meantime, that echo is out of date and must
++ * not undo our newer change. So every update has a number, and carries the number of the last update of the other
++ * server that was in our world when it was made. Used on the main thread.
++ */
++public class BlockChangeOrder {
++
++    private record Key(UUID world, BlockPos pos) {}
++
++    private long sent = 0;
++    private long applied = 0;
++    private final Map<Key, Long> unconfirmed = new LinkedHashMap<>(); // the oldest number comes first
++
++    /** Numbers an update for the other server. If that server owns the chunk, its echo has to confirm the changed blocks. */
++    public synchronized long onSend(UUID world, Packet<?> packet, boolean toOwner) {
++        sent++;
++        if (toOwner) {
++            forEachBlock(packet, pos -> {
++                Key key = new Key(world, pos.immutable());
++                unconfirmed.remove(key);
++                unconfirmed.put(key, sent);
++            });
++        }
++        return sent;
++    }
++
++    /** The other server's update with this number is in our world now. */
++    public synchronized void onApplied(long number) {
++        applied = Math.max(applied, number);
++    }
++
++    public synchronized long getApplied() {
++        return applied;
++    }
++
++    /** The other server had our updates up to this number when it made the update that just arrived. */
++    public synchronized void onConfirmed(long number) {
++        Iterator<Long> iterator = unconfirmed.values().iterator();
++        while (iterator.hasNext() && iterator.next() <= number) {
++            iterator.remove();
++        }
++    }
++
++    /** Did we send a change of this block that the other server did not have yet? */
++    public synchronized boolean isUnconfirmed(UUID world, BlockPos pos) {
++        return !unconfirmed.isEmpty() && unconfirmed.containsKey(new Key(world, pos.immutable()));
++    }
++
++    private static void forEachBlock(Packet<?> packet, Consumer<BlockPos> consumer) {
++        if (packet instanceof ClientboundBlockUpdatePacket update) {
++            consumer.accept(update.getPos());
++        } else if (packet instanceof ClientboundSectionBlocksUpdatePacket update) {
++            update.runUpdates((pos, state) -> consumer.accept(pos));
++        } else if (packet instanceof ClientboundBlockEntityDataPacket update) {
++            consumer.accept(update.getPos());
++        }
++    }
++}
+diff --git a/src/main/java/puregero/multipaper/ExternalPlayer.java b/src/main/java/puregero/multipaper/ExternalPlayer.java
+index 443a87a34ea40d0ada2cd43c3873254c96bbb665..6c87629df2700a0e186244f590948f78ff00e4d2 100644
+--- a/src/main/java/puregero/multipaper/ExternalPlayer.java
++++ b/src/main/java/puregero/multipaper/ExternalPlayer.java
+@@ -89,6 +89,11 @@ public class ExternalPlayer extends ServerPlayer {
+         this.server.getProfileCache().add(this.getGameProfile());
+     }
+ 
++    @Override
++    public void dismountTo(double x, double y, double z) {
++        // The player's own server decides where the player gets out and sends the position
++    }
++
+     @Override
+     public void tick() {
+         // Don't tick
+diff --git a/src/main/java/puregero/multipaper/ExternalServerConnection.java b/src/main/java/puregero/multipaper/ExternalServerConnection.java
+index 50f12924330b5e43b0e93e1a7d1a532791149bbc..5c232847120eaa42abdeb7adcdcc4fa213a157af 100644
+--- a/src/main/java/puregero/multipaper/ExternalServerConnection.java
++++ b/src/main/java/puregero/multipaper/ExternalServerConnection.java
+@@ -45,6 +45,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel>
+     public final ConcurrentHashMap<ChunkKey, Consumer<DataInputStream>> chunkCallbacks = new ConcurrentHashMap<>();
+     public long lastPacketSent = 0;
+     public long lastPacketReceived = 0;
++    public final BlockChangeOrder blockChangeOrder = new BlockChangeOrder();
+     public final ConcurrentHashMap<ChunkKey, Consumer<DataInputStream>> entitiesCallbacks = new ConcurrentHashMap<>();
+ 
+     public ExternalServerConnection() {
+@@ -71,7 +72,10 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel>
+         this.channel = channel;
+     }
+ 
++    private boolean openedHere = false;
++
+     public void sendMinecraftHandshake(String address, String secret, int port) {
++        openedHere = true;
+         // MultiPaper start - Add support for Proxy Protocol
+         if (io.papermc.paper.configuration.GlobalConfiguration.get() == null) {
+             // Paper config hasn't been loaded yet, try again 100ms later
+@@ -122,8 +126,12 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel>
+         com.velocitypowered.natives.compression.VelocityCompressor compressor = com.velocitypowered.natives.util.Natives.compress.get().create(-1);
+         channel.pipeline()
+                 .addLast("packetsplitter", new MessageLengthDecoder())
++                .addLast("packetprepender", new MessageLengthEncoder());
++        if (MessageBootstrap.key != null) {
++            channel.pipeline().addLast("security", new puregero.multipaper.mastermessagingprotocol.secure.SecureChannelHandler(openedHere, MessageBootstrap.key));
++        }
++        channel.pipeline()
+                 .addLast("decoder", new ExternalServerPacketDecoder())
+-                .addLast("packetprepender", new MessageLengthEncoder())
+                 .addLast("encoder", new ExternalServerPacketEncoder())
+                 .addLast("packet_handler", new ExternalServerPacketHandler(this));
+         if (splitter != null) channel.pipeline().remove(splitter); // MultiPaper - hands its buffered bytes to our decoder
+diff --git a/src/main/java/puregero/multipaper/MultiPaper.java b/src/main/java/puregero/multipaper/MultiPaper.java
+index fe352a1925fb7f4b3e2d243a18c49b12b922fcc1..53245c223aa3fa155ba7f082cf1bf29018508342 100644
+--- a/src/main/java/puregero/multipaper/MultiPaper.java
++++ b/src/main/java/puregero/multipaper/MultiPaper.java
+@@ -169,7 +169,8 @@ public class MultiPaper {
+     }
+ 
+     public static void sendTickTime(long time, double tps) {
+-        getConnection().send(new WriteTickTimeMessage(time, (float) tps));
++        // 0: the others and the proxies of the master send no players to a server that is stopping
++        getConnection().send(new WriteTickTimeMessage(time, MinecraftServer.getServer().isRunning() ? (float) tps : 0));
+     }
+ 
+     public static CompletableFuture<Boolean> sendPlayerConnect(ServerPlayer player) {
+@@ -481,7 +482,8 @@ public class MultiPaper {
+     public static void writePlayer(String world, String uuid, CompoundTag compoundTag) throws IOException {
+         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+         NbtIo.writeCompressed(compoundTag, buffer);
+-        getConnection().send(new WritePlayerMessage(world, uuid, buffer.toByteArray()), message -> { /* do nothing */ });
++        CompletableFuture<Void> written = PlayerHandover.lastWrite = new CompletableFuture<>();
++        getConnection().send(new WritePlayerMessage(world, uuid, buffer.toByteArray()), message -> written.complete(null));
+     }
+ 
+     public static String readAdvancements(String world, String uuid) {
+diff --git a/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java b/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
+index 4f1c55fc65cc4b30e74f8fb8d3fe919bfc61e723..a4536fed92754832155d86145a6ecde8d131cc60 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperChunkHandler.java
+@@ -97,13 +97,19 @@ public class MultiPaperChunkHandler {
+             return;
+         }
+         if (blockUpdateChunk == null) { // Don't broadcast the update to other servers if we're handling an update
+-            MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalSubscribers, () -> new SendUpdatePacket(newChunkHolder.world.uuid, packet));
++            for (ExternalServer server : newChunkHolder.externalSubscribers) {
++                ExternalServerConnection connection = server.getConnection();
++                if (!server.isMe() && connection != null && connection.isOpen()) {
++                    long number = connection.blockChangeOrder.onSend(newChunkHolder.world.uuid, packet, server == newChunkHolder.externalOwner);
++                    connection.send(new SendUpdatePacket(newChunkHolder.world.uuid, packet, number, connection.blockChangeOrder.getApplied()));
++                }
++            }
+         }
+     }
+ 
+     public static ChunkAccess blockUpdateChunk = null;
+     private static NewChunkHolder holder = null;
+-    public static void handleBlockUpdate(UUID world, Packet<?> packet, int depth) {
++    public static void handleBlockUpdate(UUID world, Packet<?> packet, int depth, ExternalServerConnection sender) {
+         holder = null;
+         blockUpdateChunk = null;
+         ChunkAccess tempChunk = null;
+@@ -128,7 +134,7 @@ public class MultiPaperChunkHandler {
+                 if (!Bukkit.isPrimaryThread()) {
+                     new Exception("Loaded chunk " + holder.chunkX + "," + holder.chunkZ + ", outside of the main thread! (currentThread=" + Thread.currentThread() + ")").printStackTrace();
+                 }
+-                handleBlockUpdate(world, packet, depth);
++                handleBlockUpdate(world, packet, depth, sender);
+             });
+             return;
+         }
+@@ -152,20 +158,20 @@ public class MultiPaperChunkHandler {
+         if (holder != null && level.getChunkIfLoaded(holder.chunkX, holder.chunkZ) != null) {
+             // Chunk is loaded
+             if (packet instanceof ClientboundBlockUpdatePacket update) {
+-                if (!hasNewerOwnChange(update.getPos())) setBlock(((LevelChunk) blockUpdateChunk), update.getPos(), update.getBlockState());
++                if (!hasNewerOwnChange(update.getPos(), sender)) setBlock(((LevelChunk) blockUpdateChunk), update.getPos(), update.getBlockState());
+             } else if (packet instanceof ClientboundSectionBlocksUpdatePacket update) {
+                 update.runUpdates((pos, state) -> {
+-                    if (!hasNewerOwnChange(pos)) setBlock(((LevelChunk) blockUpdateChunk), pos, state);
++                    if (!hasNewerOwnChange(pos, sender)) setBlock(((LevelChunk) blockUpdateChunk), pos, state);
+                 });
+             } else if (packet instanceof ClientboundBlockEntityDataPacket update) {
+                 BlockEntity existingBlockEntity = blockUpdateChunk.getBlockEntity(update.getPos());
+-                if (hasNewerOwnChange(update.getPos())) {
++                if (hasNewerOwnChange(update.getPos(), sender)) {
+                     // Keep our change, the owner is about to receive it
+                 } else if (existingBlockEntity != null && existingBlockEntity.minecraftKey.toString().equals(update.getTag().getString("id"))) {
+                     existingBlockEntity.loadWithComponents(update.getTag(), net.minecraft.server.MinecraftServer.getServer().registryAccess());
+                     holder.vanillaChunkHolder.blockChanged(update.getPos());
+                 } else if (!blockUpdateChunk.getBlockState(update.getPos()).hasBlockEntity() && depth < 1) {
+-                    MCUtil.scheduleTask(1, () -> handleBlockUpdate(world, packet, depth + 1));
++                    MCUtil.scheduleTask(1, () -> handleBlockUpdate(world, packet, depth + 1, sender));
+                 } else {
+                     blockUpdateChunk.removeBlockEntity(update.getPos());
+                     blockUpdateChunk.setBlockEntityNbt(update.getTag());
+@@ -203,10 +209,18 @@ public class MultiPaperChunkHandler {
+ 
+     /**
+      * The owner of a chunk sends every change it receives back to all servers, the sender included. If we changed the
+-     * block again in the meantime, that echo is out of date: the owner gets our change at the end of this tick.
++     * block again in the meantime, that echo is out of date: our change is on its way to the owner (BlockChangeOrder), goes out
++     * at the end of this tick, or waits in blockEntitiesToBroadcast.
+      */
+-    private static boolean hasNewerOwnChange(BlockPos pos) {
+-        return !MultiPaper.isChunkLocal(holder) && holder.vanillaChunkHolder.hasUnsentChange(pos);
++    private static boolean hasNewerOwnChange(BlockPos pos, ExternalServerConnection sender) {
++        if (MultiPaper.isChunkLocal(holder)) return false;
++        if (holder.vanillaChunkHolder.hasUnsentChange(pos)) return true;
++        if (sender.externalServer != holder.externalOwner) return false;
++        if (sender.blockChangeOrder.isUnconfirmed(holder.world.uuid, pos)) return true;
++        for (BlockEntity blockEntity : blockEntitiesToBroadcast) {
++            if (blockEntity.getLevel() == holder.world && blockEntity.getBlockPos().equals(pos)) return true;
++        }
++        return false;
+     }
+ 
+     private static void setBlockInUnloadedChunk(ChunkAccess chunk, BlockPos pos, BlockState blockState) {
+diff --git a/src/main/java/puregero/multipaper/MultiPaperConnection.java b/src/main/java/puregero/multipaper/MultiPaperConnection.java
+index 5e092eb2ccdcd1894b48e22b91dab632bc03d0c0..b6c75e05ab34144114fd6fa1a79551c7aecba657 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperConnection.java
++++ b/src/main/java/puregero/multipaper/MultiPaperConnection.java
+@@ -28,11 +28,13 @@ import org.bukkit.World;
+ import org.bukkit.craftbukkit.CraftWorld;
+ import puregero.multipaper.config.MultiPaperConfiguration;
+ import puregero.multipaper.externalserverprotocol.EntityRemovePacket;
++import puregero.multipaper.externalserverprotocol.ExternalServerPacket;
+ import puregero.multipaper.externalserverprotocol.SendChunkPacket;
+ import puregero.multipaper.externalserverprotocol.EntityUpdateNBTPacket;
+ import puregero.multipaper.externalserverprotocol.EntityUpdateWithDependenciesPacket;
+ import puregero.multipaper.externalserverprotocol.SendEntitiesPacket;
+ import puregero.multipaper.externalserverprotocol.SendTickListPacket;
++import puregero.multipaper.mastermessagingprotocol.ClusterProtocol;
+ import puregero.multipaper.mastermessagingprotocol.MessageBootstrap;
+ import puregero.multipaper.mastermessagingprotocol.datastream.InboundDataStream;
+ import puregero.multipaper.mastermessagingprotocol.messages.masterbound.*;
+@@ -50,20 +52,32 @@ import java.util.concurrent.CompletableFuture;
+ import java.util.concurrent.ConcurrentHashMap;
+ import java.util.concurrent.TimeUnit;
+ import java.util.function.Consumer;
++import java.util.function.Supplier;
+ 
+ @ChannelHandler.Sharable
+ public class MultiPaperConnection extends ServerBoundMessageHandler {
+ 
+     private static final Logger LOGGER = LogManager.getLogger(MultiPaperConnection.class.getSimpleName());
+     private static final UUID thisServersUuid = UUID.randomUUID();
+-    private static final long PING_TIMEOUT = Long.getLong("multipaper.master.pingtimeout", 60 * 1000L);
++    // With another master to go to there is no reason to wait for a minute
++    private static final long PING_TIMEOUT = Long.getLong("multipaper.master.pingtimeout", MultiPaperConfiguration.get().masterConnection.masterAddress.contains(",") ? 10 * 1000L : 60 * 1000L);
+ 
+     private final String myName;
+     private final MessageBootstrap<ServerBoundMessage, MasterBoundMessage> bootstrap;
+-    private SocketChannel channel;
+-    private boolean channelActive = false;
++    private volatile SocketChannel channel;
++    private volatile SocketChannel pending;
++    private volatile boolean channelActive = false;
++    private final String[] masterAddresses;
++    private volatile int masterIndex = 0;
++    private volatile long masterEpoch = 0;
++    private volatile long newestEpoch = 0;
++    private byte[] nonce;
++    private String lastProblem = "";
+     private long lastPingReceived;
+     private final Set<MasterBoundMessage> unhandledRequests = ConcurrentHashMap.newKeySet();
++    // Held while a message goes to the master or the connection changes, so that each message is sent exactly once per master
++    private final Object sessionLock = new Object();
++    private final java.util.Queue<Runnable> later = new java.util.ArrayDeque<>();
+     private final Map<String, ExternalServer> serversMap = new ConcurrentHashMap<>();
+     public String secret;
+     public Map<String, byte[]> dataCache = Maps.newHashMap();
+@@ -72,22 +86,128 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
+     public MultiPaperConnection() {
+         System.setProperty("multipaper.netty.threads", System.getProperty("multipaper.netty.threads", Integer.toString(Math.min(Runtime.getRuntime().availableProcessors(), 3))));
+         myName = MultiPaperConfiguration.get().masterConnection.myName;
++        masterAddresses = MultiPaperConfiguration.get().masterConnection.masterAddress.strip().split("[,\\s]+");
++        String password = MultiPaperConfiguration.get().masterConnection.password;
++        MessageBootstrap.key = password.isEmpty() ? null : puregero.multipaper.mastermessagingprotocol.secure.NoiseHandshake.key(password);
+         bootstrap = new MessageBootstrap<>(new ServerBoundProtocol(), new MasterBoundProtocol(), channel -> channel.pipeline().addLast(this));
+         MessageBootstrap.getEventLoopGroup().scheduleAtFixedRate(this::ping, 0, PING_TIMEOUT / 4, TimeUnit.MILLISECONDS);
+         connect();
+     }
+ 
+     public void connect() {
+-        String server = MultiPaperConfiguration.get().masterConnection.masterAddress;
+-        LOGGER.info("Connecting to " + server + "...");
++        String server = masterAddresses[Math.floorMod(masterIndex, masterAddresses.length)].strip();
++        if (lastProblem.isEmpty()) {
++            LOGGER.info("Connecting to " + server + "...");
++        }
+         String[] serverParts = server.split(":");
+         bootstrap.connectTo(serverParts[0], Integer.parseInt(serverParts[1])).addListener(future -> {
+             if (future.cause() != null) {
+-                CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS).execute(this::connect);
++                masterIndex++; // try the next one
++                reconnect();
++            }
++        });
++    }
++
++    private void reconnect() {
++        CompletableFuture.delayedExecutor(1000 / Math.min(masterAddresses.length, 4), TimeUnit.MILLISECONDS).execute(this::connect);
++    }
++
++    private void leave(SocketChannel channel, String problem) {
++        if (!problem.equals(lastProblem)) {
++            lastProblem = problem;
++            LOGGER.warn("Master " + channel.remoteAddress() + ": " + problem);
++        }
++        channel.close();
++    }
++
++    @Override
++    public boolean onMessage(ServerBoundMessage message) {
++        if (message instanceof ServerBoundClusterMessage cluster && pending != null) {
++            SocketChannel candidate = pending;
++            pending = null;
++            try {
++                login(candidate, ClusterProtocol.read(cluster.payload));
++            } catch (IOException e) {
++                leave(candidate, "invalid answer: " + e);
++            }
++            return true;
++        }
++        if (message instanceof ServerBoundClusterMessage cluster) {
++            try {
++                java.io.DataInputStream in = ClusterProtocol.read(cluster.payload);
++                if (in.readByte() == ClusterProtocol.EPOCH) {
++                    // The active master goes on without one of its copies. That one must not be accepted later
++                    masterEpoch = in.readLong();
++                    learnEpoch(masterEpoch);
++                }
++            } catch (IOException e) {
++                LOGGER.warn("Invalid message from the master", e);
++            }
++            return true;
++        }
++        return !channelActive;
++    }
++
++    @Override
++    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
++        leave((SocketChannel) ctx.channel(), cause instanceof SecurityException ? cause.getMessage() + " (multipaper.yml: master-connection.password)" : cause.toString());
++    }
++
++    private void login(SocketChannel candidate, java.io.DataInputStream in) throws IOException {
++        String password = MultiPaperConfiguration.get().masterConnection.password;
++        in.readByte();
++        byte[] masterNonce = ClusterProtocol.readBytes(in);
++        if (!ClusterProtocol.matches(ClusterProtocol.masterProof(password, nonce, masterNonce), ClusterProtocol.readBytes(in))) {
++            leave(candidate, "it does not know the password of multipaper.yml (master-connection.password)");
++            return;
++        }
++        ClusterProtocol.State state = ClusterProtocol.State.read(in);
++        candidate.writeAndFlush(new MasterBoundClusterMessage(ClusterProtocol.message(ClusterProtocol.LOGIN, out ->
++                ClusterProtocol.writeBytes(out, ClusterProtocol.clientProof(password, nonce, masterNonce, myName))))).addListener(sent -> {
++            if (!sent.isSuccess()) {
++                return; // the connection is gone already, the next attempt follows
++            }
++            if (!state.active()) {
++                leave(candidate, "it is a standby, waiting for the active one");
++            } else if (state.epoch() < newestEpoch) {
++                leave(candidate, "it misses changes that another master has (epoch " + ClusterProtocol.describe(state.epoch()) + ", newest " + ClusterProtocol.describe(newestEpoch) + ")");
++            } else {
++                masterEpoch = state.epoch();
++                lastProblem = "";
++                startSession(candidate);
++                if (ClusterProtocol.term(newestEpoch) > ClusterProtocol.term(masterEpoch)) {
++                    leave(candidate, "another master has taken over in the meantime");
++                    return;
++                }
++                learnEpoch(masterEpoch);
+             }
+         });
+     }
+ 
++    private void learnEpoch(long epoch) {
++        if (epoch > newestEpoch) {
++            newestEpoch = epoch;
++            if (MinecraftServer.getServer() != null) {
++                MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.MasterEpochPacket(epoch));
++            }
++        }
++    }
++
++    public long getNewestEpoch() {
++        return newestEpoch;
++    }
++
++    /** Another server has heard of a newer epoch. */
++    public void onNewerMaster(long epoch) {
++        if (epoch > newestEpoch) {
++            newestEpoch = epoch;
++            if (channelActive && ClusterProtocol.term(masterEpoch) < ClusterProtocol.term(epoch)) {
++                LOGGER.info("Another master has taken over, leaving " + channel.remoteAddress());
++                channel.close();
++            }
++        }
++    }
++
+     public Channel getChannel() {
+         return channel;
+     }
+@@ -102,7 +222,24 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
+ 
+     @Override
+     public void channelActive(ChannelHandlerContext ctx) {
+-        channel = (SocketChannel) ctx.channel();
++        SocketChannel candidate = (SocketChannel) ctx.channel();
++        pending = candidate;
++        nonce = ClusterProtocol.nonce();
++        candidate.writeAndFlush(new MasterBoundClusterMessage(ClusterProtocol.message(ClusterProtocol.HANDSHAKE, out -> {
++            ClusterProtocol.writeBytes(out, nonce);
++            out.writeByte(ClusterProtocol.KIND_SERVER);
++            out.writeUTF(myName);
++            out.writeLong(newestEpoch); // tells a standby that this server had an active master and has lost it
++        })));
++        candidate.eventLoop().schedule(() -> {
++            if (pending == candidate) {
++                leave(candidate, "no answer, is it older than this server?");
++            }
++        }, 5, TimeUnit.SECONDS);
++    }
++
++    private void startSession(SocketChannel candidate) {
++        channel = candidate;
+         LOGGER.info("Connected to " + channel.remoteAddress());
+         channel.write(new HelloMessage(myName, thisServersUuid));
+ 
+@@ -110,19 +247,25 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
+             channel.write(new SetPortMessage(port));
+         }
+ 
+-        for (MasterBoundMessage unhandledRequest : unhandledRequests) {
+-            channel.write(unhandledRequest);
+-        }
++        // In the order they were made: a newer version of a file must not be overwritten by an older one
++        unhandledRequests.stream().sorted(java.util.Comparator.comparingLong(MasterBoundMessage::getTransactionId)).forEach(channel::write);
+ 
+         lastPingReceived = System.currentTimeMillis();
+ 
++        if (MinecraftServer.getServer() != null && MinecraftServer.getServer().getPlayerList() != null) {
++            for (ServerPlayer player : MinecraftServer.getServer().getPlayerList().players) {
++                if (MultiPaper.isRealPlayer(player)) {
++                    channel.write(setCallback(new PlayerConnectMessage(player.getUUID()), reply -> { })); // a new master does not know who is online
++                }
++            }
++        }
++
+         if (MinecraftServer.getServer() != null) {
+             for (ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
+                 level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolders().forEach(chunkHolder -> {
+-                    chunkHolder.externalSubscribers.clear();
++                    // keep the subscribers: what changes until all of them are back with the new master has to reach them, too many do no harm
+                     channel.write(new SubscribeChunkMessage(level.getWorld().getName(), chunkHolder.chunkX, chunkHolder.chunkZ));
+                     if (chunkHolder.getEntityChunk() != null) {
+-                        chunkHolder.externalEntitiesSubscribers.clear();
+                         channel.write(new SubscribeEntitiesMessage(level.getWorld().getName(), chunkHolder.chunkX, chunkHolder.chunkZ));
+                     }
+                     if (chunkHolder.hasExternalLockRequest) {
+@@ -132,20 +275,43 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
+             }
+         }
+ 
+-        channelActive = true;
++        synchronized (sessionLock) {
++            channelActive = true;
++            java.util.List<Runnable> waiting = java.util.List.copyOf(later);
++            later.clear();
++            waiting.forEach(Runnable::run); // they queue up again if this connection is gone as well
++        }
+         channel.flush();
+     }
+ 
+     @Override
+     public void channelInactive(ChannelHandlerContext ctx) {
+-        channelActive = false;
++        synchronized (sessionLock) {
++            channelActive = false;
++        }
++        pending = null;
+         LOGGER.info("Lost connection to " + ((SocketChannel) ctx.channel()).remoteAddress());
+-        connect();
++        masterIndex++;
++        reconnect();
+     }
+ 
+-    private void waitForActiveChannel() {
+-        while (channel == null || !channel.isActive() || !channelActive) {
+-            // Wait for channel to become active
++    /** @param repeat whether an answer is expected: without one from this master the next one gets the message as well */
++    private void transmit(MasterBoundMessage message, boolean repeat) {
++        while (true) {
++            synchronized (sessionLock) {
++                if (channelActive && channel.isActive()) {
++                    if (repeat) {
++                        unhandledRequests.add(message);
++                    }
++                    channel.writeAndFlush(message);
++                    return;
++                }
++                if (io.netty.util.internal.ThreadExecutorMap.currentExecutor() != null) {
++                    // A network thread must not wait, it may be the one that brings the connection back
++                    later.add(() -> transmit(message, repeat));
++                    return;
++                }
++            }
+             try {
+                 Thread.sleep(50);
+             } catch (InterruptedException e) {
+@@ -170,17 +336,14 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
+     }
+ 
+     public void send(MasterBoundMessage message) {
+-        waitForActiveChannel();
+-        channel.writeAndFlush(message);
++        transmit(message, false);
+     }
+ 
+     public void send(MasterBoundMessage message, Consumer<ServerBoundMessage> callback) {
+-        waitForActiveChannel();
+-        unhandledRequests.add(message);
+-        send(setCallback(message, reply -> {
++        transmit(setCallback(message, reply -> {
+             unhandledRequests.remove(message);
+             callback.accept(reply);
+-        }));
++        }), true);
+     }
+ 
+     public <T extends ServerBoundMessage> CompletableFuture<T> sendAndAwaitReply(MasterBoundMessage message, Class<T> expectedClass) {
+@@ -252,6 +415,18 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
+         });
+     }
+ 
++    private static void sendChunkData(ExternalServer server, Supplier<ExternalServerPacket> data) {
++        ExternalServerPacket packet;
++        try {
++            packet = data.get();
++        } catch (RuntimeException e) {
++            // The main thread may change the chunk while we read it. Read it there again, the change of the owner must not get lost
++            MultiPaper.runSync(() -> server.getConnection().send(data.get()));
++            return;
++        }
++        server.getConnection().send(packet);
++    }
++
+     @Override
+     public void handle(SetChunkOwnerMessage message) {
+         ExternalServer server = message.owner.isEmpty() ? null : getOrCreateServer(message.owner);
+@@ -260,8 +435,8 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
+         if (newChunkHolder != null) {
+             if (newChunkHolder.externalOwner != null && newChunkHolder.externalOwner.isMe() && server != null && !server.isMe()) {
+                 if (newChunkHolder.getCurrentChunk() instanceof LevelChunk levelChunk) {
+-                    server.getConnection().send(new SendEntitiesPacket(levelChunk));
+-                    server.getConnection().send(new SendTickListPacket(levelChunk));
++                    sendChunkData(server, () -> new SendEntitiesPacket(levelChunk));
++                    sendChunkData(server, () -> new SendTickListPacket(levelChunk));
+                 } else {
+                     LOGGER.warn("Chunk " + message.cx + ", " + message.cz + " in world " + message.world + " is not a level chunk, but we own it and want to send tick list to " + server.getName());
+                 }
+diff --git a/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java b/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java
+index 2414b4a9bfacd6b65a9af12364b2276fd362addf..2a1feeaf8a7fe8e067d2d9807518d6bc7434c5bf 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java
++++ b/src/main/java/puregero/multipaper/MultiPaperEntitiesHandler.java
+@@ -40,6 +40,7 @@ public class MultiPaperEntitiesHandler {
+     public static boolean removingEntity = false;
+     public static boolean takingItem = false;
+     public static boolean modifyingPassengers = false;
++    public static boolean loadingEntity = false;
+ 
+     public static Entity getControllingPassenger(Entity entity) {
+         Entity controller = entity.getRootVehicle();
+@@ -140,7 +141,9 @@ public class MultiPaperEntitiesHandler {
+                 // Leaving our jurisdiction, do a full entity update to ensure the new external server has all the required info
+                 if (!(entity instanceof ServerPlayer)) { // Ignore players as they aren't ticked by the new external server
+                     onEntityUnlock(entity);
+-                    MultiPaper.runSync(() -> MultiPaper.broadcastPacketToExternalServers(chunkTo.getChunkHolder().externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(entity)));
++                    MultiPaper.runSync(() -> {
++                        if (!isGone(entity)) MultiPaper.broadcastPacketToExternalServers(chunkTo.getChunkHolder().externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(entity));
++                    });
+                     if (entity instanceof Mob mob) {
+                         MultiPaper.runSync(() -> {
+                             BlockPos goal = mob.getNavigation().getTargetPos();
+@@ -166,7 +169,7 @@ public class MultiPaperEntitiesHandler {
+                             MultiPaper.runSync(() -> toServer.getConnection().send(new EntityUpdatePacket(entity, new ClientboundTeleportEntityPacket(entity))));
+                         } else {
+                             MultiPaper.runSync(() -> {
+-                                EntityUpdateWithDependenciesPacket.sendVehicleAndPassengersPacketsRecursivelyToServers(entity, List.of(toServer));
++                                if (!isGone(entity)) EntityUpdateWithDependenciesPacket.sendVehicleAndPassengersPacketsRecursivelyToServers(entity, List.of(toServer));
+                             });
+                         }
+                     });
+@@ -175,6 +178,11 @@ public class MultiPaperEntitiesHandler {
+         }
+     }
+ 
++    /** Picked up, merged or killed in the meantime: there is nothing left to send. */
++    private static boolean isGone(Entity entity) {
++        return entity.getRemovalReason() != null && !entity.getRemovalReason().shouldSave();
++    }
++
+     public static void onEntityUnlock(Entity entity) {
+         if (entity instanceof Container container) {
+             new ArrayList<>(container.getViewers()).forEach(HumanEntity::closeInventory);
+@@ -235,12 +243,14 @@ public class MultiPaperEntitiesHandler {
+                 ((ExternalPlayer) entity).updatingData = true;
+             }
+ 
++            // Killed here while nobody owns the chunk: an older health that is still on its way must not bring it back to life
++            boolean staysDead = entity instanceof LivingEntity dead && !(entity instanceof Player) && dead.getHealth() <= 0 && !MultiPaper.isChunkExternal(MultiPaper.getChunkHolder(entity));
+             entity.getEntityData().assignValues(setEntityDataPacket.packedItems());
+             if (entity instanceof LivingEntity livingEntity) {
+                 for (SynchedEntityData.DataValue<?> item : setEntityDataPacket.packedItems()) {
+                     if (item.id() == LivingEntity.DATA_HEALTH_ID.id()) {
+                         // Dumb CraftBukkit needs us to set the health using setHealth instead of simply updating the entity data
+-                        livingEntity.setHealth((Float) item.value());
++                        livingEntity.setHealth(staysDead ? 0 : (Float) item.value());
+                     }
+                 }
+             }
+@@ -332,6 +342,18 @@ public class MultiPaperEntitiesHandler {
+         }
+     }
+ 
++    /**
++     * Only the owner of a chunk tells the others about its entities. While nobody owns the chunk, every server applies damage
++     * itself, so it has to tell the others, or an entity killed here stays alive there.
++     */
++    public static void onHealthChange(LivingEntity entity) {
++        if (loadingEntity || entity instanceof Player || !shouldSyncEntity(entity)) return;
++        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(entity);
++        if (newChunkHolder == null || newChunkHolder.externalOwner != null) return;
++        List<SynchedEntityData.DataValue<?>> health = List.of(SynchedEntityData.DataValue.create(LivingEntity.DATA_HEALTH_ID, entity.getHealth()));
++        MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new EntityUpdatePacket(entity, new ClientboundSetEntityDataPacket(entity.getId(), health)));
++    }
++
+     public static void onEntitySpawn(Entity entity) {
+         if (!shouldSyncEntity(entity)) return;
+ 
+diff --git a/src/main/java/puregero/multipaper/MultiPaperFileSyncer.java b/src/main/java/puregero/multipaper/MultiPaperFileSyncer.java
+index 9860e8dce38414c776c56f640f15e2d2eaa8f6b2..1ff39f3f234793d12c0a456ca589101c2dd678b8 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperFileSyncer.java
++++ b/src/main/java/puregero/multipaper/MultiPaperFileSyncer.java
+@@ -27,6 +27,11 @@ public class MultiPaperFileSyncer extends Thread {
+     public static void init() {
+         MultiPaper.getConnection().sendAndAwaitReply(new RequestFilesToSyncMessage(), FilesToSyncMessage.class)
+                 .thenApply(message -> message.filesToSync)
++                .thenApply(files -> {
++                    pluginsAtStart = plugins(files);
++                    removePluginsGoneFromMaster(pluginsAtStart.keySet());
++                    return files;
++                })
+                 .thenComposeAsync(MultiPaperFileSyncer::uploadFiles)
+                 .join();
+         try {
+@@ -35,6 +40,103 @@ public class MultiPaperFileSyncer extends Thread {
+             e.printStackTrace();
+         }
+         instance = new MultiPaperFileSyncer();
++
++        Thread pluginCheck = new Thread(MultiPaperFileSyncer::reportChangedPlugins, "MultiPaper-PluginCheck");
++        pluginCheck.setDaemon(true);
++        pluginCheck.start();
++    }
++
++    private static final Path PLUGINS_FROM_MASTER = Path.of("plugins", ".from-master");
++    private static final long PLUGIN_CHECK_MILLIS = 15000;
++    private static volatile Map<String, Long> pluginsAtStart = Map.of();
++
++    /** The plugin jars among the files of the master, with the time they were last modified. */
++    private static Map<String, Long> plugins(FilesToSyncMessage.FileToSync[] files) {
++        Map<String, Long> plugins = new TreeMap<>();
++        for (FilesToSyncMessage.FileToSync file : files) {
++            String path = file.getPath().replace('\\', '/');
++            if (path.matches("plugins/[^/]+\\.jar")) {
++                plugins.put(path, file.getLastModified());
++            }
++        }
++        return plugins;
++    }
++
++    /** Moves plugins that came from the master and are not there any more out of the way. */
++    private static void removePluginsGoneFromMaster(Set<String> plugins) {
++        try {
++            Set<String> remembered = new TreeSet<>(plugins);
++            for (String path : Files.exists(PLUGINS_FROM_MASTER) ? Files.readAllLines(PLUGINS_FROM_MASTER) : List.<String>of()) {
++                Path file = Path.of(path);
++                if (!plugins.contains(path) && path.matches("plugins/[^/]+\\.jar") && Files.isRegularFile(file)) {
++                    try {
++                        Path target = Path.of("removed-plugins").resolve(file.getFileName());
++                        Files.createDirectories(target.getParent());
++                        Files.move(file, target, StandardCopyOption.REPLACE_EXISTING);
++                        LOGGER.info(path + " has been removed from the master, moved it to " + target);
++                    } catch (IOException e) {
++                        LOGGER.error("Could not remove " + path, e);
++                        remembered.add(path);
++                    }
++                }
++            }
++            Files.createDirectories(PLUGINS_FROM_MASTER.getParent());
++            Files.write(PLUGINS_FROM_MASTER, remembered);
++        } catch (IOException e) {
++            LOGGER.error("Could not check the plugins of the master", e);
++        }
++    }
++
++    private static void tellOperators(String changes, Set<UUID> told) {
++        MultiPaper.runSync(() -> {
++            for (org.bukkit.entity.Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
++                if (MultiPaper.isRealPlayer(player) && player.isOp() && told.add(player.getUniqueId())) {
++                    String server = MultiPaperConfiguration.get().masterConnection.myName;
++                    player.sendMessage(org.bukkit.ChatColor.GOLD + (player.locale().getLanguage().equals("de")
++                            ? "[MultiPaper] Der Server " + server + " muss neu gestartet werden, Plugins haben sich ge\u00e4ndert: "
++                            : "[MultiPaper] Server " + server + " needs a restart, plugins have changed: ") + changes);
++                }
++            }
++        });
++    }
++
++    /** Plugins are only loaded when a server starts, so say when this one does not have what the master has. */
++    private static void reportChangedPlugins() {
++        Map<String, Long> loaded = pluginsAtStart;
++        Map<String, Long> last = loaded;
++        Map<String, Long> reported = loaded;
++        String changes = "";
++        Set<UUID> told = new HashSet<>();
++        while (true) {
++            try {
++                Thread.sleep(PLUGIN_CHECK_MILLIS);
++                Map<String, Long> now = MultiPaper.getConnection().sendAndAwaitReply(new RequestFilesToSyncMessage(), FilesToSyncMessage.class)
++                        .thenApply(message -> plugins(message.filesToSync)).join();
++                if (now.equals(last) && !now.equals(reported)) { // else a jar may still be being copied to the master
++                    reported = now;
++                    Set<String> changed = new TreeSet<>(now.keySet());
++                    changed.addAll(loaded.keySet());
++                    for (String path : List.copyOf(changed)) {
++                        if (Objects.equals(now.get(path), loaded.get(path))) {
++                            changed.remove(path);
++                        }
++                    }
++                    if (!changed.isEmpty()) {
++                        LOGGER.warn("Plugins have changed on the master, restart this server to use them: " + String.join(", ", changed));
++                    }
++                    changes = String.join(", ", changed).replace("plugins/", "").replace(".jar", ""); // the client makes a link of "name.jar"
++                    told = new HashSet<>();
++                }
++                if (!changes.isEmpty()) {
++                    tellOperators(changes, told); // every time, so that those who join later hear of it as well
++                }
++                last = now;
++            } catch (InterruptedException e) {
++                return;
++            } catch (RuntimeException e) {
++                LOGGER.warn("Could not check the plugins of the master", e);
++            }
++        }
+     }
+ 
+     public MultiPaperFileSyncer() {
+diff --git a/src/main/java/puregero/multipaper/MultiPaperIO.java b/src/main/java/puregero/multipaper/MultiPaperIO.java
+index f16c82597424a08343c90a7b6268fef6cc68b33e..d6d9f3e9ad617b42f30259737653afb9334e685c 100644
+--- a/src/main/java/puregero/multipaper/MultiPaperIO.java
++++ b/src/main/java/puregero/multipaper/MultiPaperIO.java
+@@ -52,9 +52,9 @@ public class MultiPaperIO {
+     }
+ 
+     private static void processQueue() {
+-        ScheduledChunkRead scheduledChunkRead = priorityQueue.peek();
++        ScheduledChunkRead scheduledChunkRead;
+ 
+-        if (scheduledChunkRead != null && (ongoingReads.size() < CONCURRENT_READS || scheduledChunkRead.priority == PrioritisedExecutor.Priority.BLOCKING)) {
++        while ((scheduledChunkRead = priorityQueue.peek()) != null && (ongoingReads.size() < CONCURRENT_READS || scheduledChunkRead.priority == PrioritisedExecutor.Priority.BLOCKING || scheduledChunkRead.waitsForOtherServer())) {
+             priorityQueue.poll().execute();
+         }
+     }
+@@ -126,11 +126,19 @@ public class MultiPaperIO {
+             }
+ 
+             priority = PrioritisedExecutor.Priority.COMPLETING;
+-            ongoingReads.add(this);
++            if (!waitsForOtherServer()) ongoingReads.add(this);
+ 
+             read();
+         }
+ 
++        /**
++         * Entities are answered by the main thread of the server that owns them. If they took up the read slots, two
++         * servers that load chunks next to each other would wait for each other forever.
++         */
++        boolean waitsForOtherServer() {
++            return chunkRegionKey.getPath().equals("entities");
++        }
++
+         void read() {
+             MultiPaper.readRegionFileAsync(chunkRegionKey.getName(), chunkRegionKey.getPath(), chunkRegionKey.getX(), chunkRegionKey.getZ()).thenApply(in -> {
+                 try {
+diff --git a/src/main/java/puregero/multipaper/PlayerEvacuation.java b/src/main/java/puregero/multipaper/PlayerEvacuation.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..e6269f84f3957929856e1553642219dc8f20892a
+--- /dev/null
++++ b/src/main/java/puregero/multipaper/PlayerEvacuation.java
+@@ -0,0 +1,99 @@
++package puregero.multipaper;
++
++import com.google.common.io.ByteArrayDataOutput;
++import com.google.common.io.ByteStreams;
++import io.papermc.paper.configuration.GlobalConfiguration;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.level.ServerPlayer;
++import org.apache.logging.log4j.LogManager;
++import org.apache.logging.log4j.Logger;
++import org.bukkit.ChatColor;
++
++import java.util.ArrayList;
++import java.util.Comparator;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++
++/**
++ * A server that is told to stop goes on ticking until the proxy has moved its players to other servers. Works with
++ * proxies that know the plugin channel of BungeeCord (Velocity does by default) and servers named as in the proxy.
++ */
++public class PlayerEvacuation {
++    private static final Logger LOGGER = LogManager.getLogger(PlayerEvacuation.class.getSimpleName());
++    // "docker stop" kills after 10 seconds, saving needs some of them
++    private static final long LIMIT = 6000;
++    private static final long RETRY = 2500;
++    // by then every other server that stops at the same time has said so
++    private static final long FIRST = 500;
++
++    private static volatile long start = 0;
++    private static long next;
++
++    /** Called by the main loop once the server is to stop: is it worth to go on for the players? */
++    public static boolean isMovingPlayers() {
++        long now = System.nanoTime() / 1_000_000;
++        List<ServerPlayer> players = players();
++        if (start == 0) {
++            start = now;
++            next = now + FIRST;
++            if (!canMovePlayers()) return false;
++            LOGGER.info("Moving " + players.size() + " players to other servers before stopping");
++        }
++        // the proxy closes the connection of a moved player when he has arrived
++        if (players.isEmpty() && !PlayerHandover.isPending()) return false;
++        if (now - start > LIMIT) {
++            if (!players.isEmpty()) LOGGER.warn(players.size() + " players could not be moved to another server");
++            return false;
++        }
++        if (now >= next) {
++            next = now + RETRY;
++            Map<String, Integer> servers = servers();
++            if (servers.isEmpty() && !players.isEmpty()) return false;
++            for (ServerPlayer player : players) {
++                String server = servers.entrySet().stream().min(Comparator.comparingInt(Map.Entry::getValue)).get().getKey();
++                servers.merge(server, 1, Integer::sum);
++                move(player, server);
++            }
++        }
++        return true;
++    }
++
++    /** For the thread that waits for the main loop to end */
++    public static boolean isActive() {
++        return start != 0 && System.nanoTime() / 1_000_000 - start < LIMIT + 2000;
++    }
++
++    public static boolean canMovePlayers() {
++        return (GlobalConfiguration.get().proxies.velocity.enabled || org.spigotmc.SpigotConfig.bungee) && !players().isEmpty() && !servers().isEmpty();
++    }
++
++    private static List<ServerPlayer> players() {
++        List<ServerPlayer> players = new ArrayList<>(MinecraftServer.getServer().getPlayerList().getPlayers());
++        players.removeIf(player -> player instanceof ExternalPlayer);
++        return players;
++    }
++
++    /** The other running servers and how many players each of them has */
++    private static Map<String, Integer> servers() {
++        Map<String, Integer> servers = new HashMap<>();
++        for (ExternalServer server : MultiPaper.getConnection().getServersMap().values()) {
++            if (!server.isMe() && server.isAlive() && server.getConnection() != null) servers.put(server.getName(), 0);
++        }
++        for (ServerPlayer player : MinecraftServer.getServer().getPlayerList().getPlayers()) {
++            if (player instanceof ExternalPlayer external) servers.computeIfPresent(external.externalServerConnection.externalServer.getName(), (name, count) -> count + 1);
++        }
++        return servers;
++    }
++
++    private static void move(ServerPlayer player, String server) {
++        player.getBukkitEntity().sendMessage(ChatColor.GOLD + (player.getBukkitEntity().locale().getLanguage().equals("de")
++                ? "[MultiPaper] Dieser Server wird beendet, du wechselst zu " + server + "."
++                : "[MultiPaper] This server is stopping, you are moved to " + server + "."));
++        ByteArrayDataOutput out = ByteStreams.newDataOutput();
++        out.writeUTF("Connect");
++        out.writeUTF(server);
++        byte[] data = out.toByteArray();
++        player.connection.send(new net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket(new net.minecraft.network.protocol.common.custom.DiscardedPayload(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("bungeecord", "main"), io.netty.buffer.Unpooled.wrappedBuffer(data))));
++    }
++}
+diff --git a/src/main/java/puregero/multipaper/PlayerHandover.java b/src/main/java/puregero/multipaper/PlayerHandover.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..ce6765e4f682f9a641e851465145e93367b2757d
+--- /dev/null
++++ b/src/main/java/puregero/multipaper/PlayerHandover.java
+@@ -0,0 +1,87 @@
++package puregero.multipaper;
++
++import io.netty.channel.ChannelHandlerContext;
++import io.netty.channel.ChannelInboundHandlerAdapter;
++import io.netty.util.ReferenceCountUtil;
++import net.minecraft.network.Connection;
++import net.minecraft.network.chat.Component;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.level.ServerPlayer;
++import puregero.multipaper.externalserverprotocol.PlayerHandoverPacket;
++
++import java.util.HashMap;
++import java.util.Map;
++import java.util.UUID;
++import java.util.concurrent.CompletableFuture;
++
++/**
++ * A proxy logs a player in on the new server before it leaves the old one. The new server asks the old one to save and
++ * remove the player and waits for that. The old connection stays open without a player until the proxy closes it, a
++ * proxy would take a closed one for a crash. Everything here runs on the main thread.
++ */
++public class PlayerHandover {
++    private static final long ASK_LIMIT = 5000;
++    private static final long CLOSE_LIMIT = 10000;
++    private static final long DONE = Long.MIN_VALUE;
++
++    /** Set by the write of the player's data that comes with his removal */
++    static volatile CompletableFuture<Void> lastWrite = CompletableFuture.completedFuture(null);
++
++    private static final Map<UUID, Long> asked = new HashMap<>();
++    private static final Map<Connection, Long> released = new HashMap<>();
++
++    /** Does the login of this player have to wait for the server that still has him? */
++    public static boolean isWaiting(UUID uuid) {
++        long now = System.nanoTime() / 1_000_000;
++        asked.values().removeIf(time -> time != DONE && now - time > 2 * ASK_LIMIT);
++        Long since = asked.get(uuid);
++        if (since != null) {
++            if (since != DONE && now - since <= ASK_LIMIT) return true;
++            // done, or the limit is over: then the login is refused, as the player is still there
++            asked.remove(uuid);
++            return false;
++        }
++        if (!(MinecraftServer.getServer().getPlayerList().getPlayer(uuid) instanceof ExternalPlayer player) || !player.externalServerConnection.isOpen()) {
++            return false;
++        }
++        asked.put(uuid, now);
++        player.externalServerConnection.send(new PlayerHandoverPacket(uuid, false));
++        return true;
++    }
++
++    public static void done(UUID uuid) {
++        asked.replace(uuid, DONE);
++    }
++
++    public static void release(UUID uuid, ExternalServerConnection to) {
++        ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
++        if (player != null && !(player instanceof ExternalPlayer)) {
++            Connection connection = player.connection.connection;
++            connection.released = true;
++            released.put(connection, System.nanoTime() / 1_000_000);
++            connection.channel.pipeline().addBefore("packet_handler", "multipaper_released", new ChannelInboundHandlerAdapter() {
++                @Override
++                public void channelRead(ChannelHandlerContext ctx, Object message) {
++                    ReferenceCountUtil.release(message);
++                }
++            });
++            player.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(Component.translatable("multiplayer.disconnect.duplicate_login")));
++        }
++        // the new server must read what was just saved
++        lastWrite.thenRun(() -> to.send(new PlayerHandoverPacket(uuid, true)));
++    }
++
++    /** Called instead of the connection's own tick */
++    public static void tick(Connection connection) {
++        Long since = released.get(connection);
++        if (since == null || System.nanoTime() / 1_000_000 - since > CLOSE_LIMIT) {
++            connection.channel.close();
++        }
++    }
++
++    /** Has the proxy still to close connections of players who were handed over? */
++    static boolean isPending() {
++        released.keySet().removeIf(connection -> !connection.isConnected());
++        return !released.isEmpty();
++    }
++}
+diff --git a/src/main/java/puregero/multipaper/config/MultiPaperConfiguration.java b/src/main/java/puregero/multipaper/config/MultiPaperConfiguration.java
+index d9ae084270c4259371e84246dbc68841ace99d18..d16f3ba7bf9a38397e8ac64f1f2e9437f0a6c79e 100644
+--- a/src/main/java/puregero/multipaper/config/MultiPaperConfiguration.java
++++ b/src/main/java/puregero/multipaper/config/MultiPaperConfiguration.java
+@@ -35,8 +35,12 @@ public class MultiPaperConfiguration extends ConfigurationPart {
+         //
+         // Set the address used to connect to the master database here.
+         // """)
++        // Several masters: all of their addresses, separated by commas
+         public String masterAddress = "localhost:35353";
+ 
++        // The password from the master's master.properties
++        public String password = "";
++
+         // One day we'll get comments in yaml files
+         // @Comment("""
+         //
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateNBTPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateNBTPacket.java
+index 2806ae66a22d29fb7a7b1ceb2217707488988cfb..e18716ad7910942b05d5c1a7b074cfd85e168e4f 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateNBTPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/EntityUpdateNBTPacket.java
+@@ -103,7 +103,12 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
+         } else if (entity instanceof ServerPlayer player) {
+             new Exception("Tried to update the nbt of player " + player.getScoreboardName() + " to " + tag).printStackTrace();
+         } else {
+-            entity.load(tag);
++            puregero.multipaper.MultiPaperEntitiesHandler.loadingEntity = true;
++            try {
++                entity.load(tag);
++            } finally {
++                puregero.multipaper.MultiPaperEntitiesHandler.loadingEntity = false;
++            }
+             if (entity.moonrise$getTrackedEntity() != null) {
+                 entity.moonrise$getTrackedEntity().serverEntity.teleportDelay = 10000;
+             }
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/ExternalServerPacketSerializer.java b/src/main/java/puregero/multipaper/externalserverprotocol/ExternalServerPacketSerializer.java
+index 87f5cb2982b02d962aa8ab27f82300a0de70c3de..07e23f926408f4e4c1bfe8d92988fb5892f45fa1 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/ExternalServerPacketSerializer.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/ExternalServerPacketSerializer.java
+@@ -85,6 +85,9 @@ public class ExternalServerPacketSerializer {
+         addPacket(TickStatePacket.class, TickStatePacket::new);
+         addPacket(ReplyTargetPacket.class, ReplyTargetPacket::new);
+         addPacket(ServerStatsPacket.class, ServerStatsPacket::new);
++        addPacket(MasterEpochPacket.class, MasterEpochPacket::new);
++        addPacket(PlayerHandoverPacket.class, PlayerHandoverPacket::new);
++        addPacket(TickSprintPacket.class, TickSprintPacket::new);
+     }
+ 
+     private static void addPacket(Class<? extends ExternalServerPacket> clazz, Function<FriendlyByteBuf, ExternalServerPacket> deserializer) {
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java
+index e536a2f16a60b9452f600e5fc13b367386234b0b..77e20937afb03587716dbc5e3631684428a38385 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/HelloPacket.java
+@@ -98,14 +98,23 @@ public class HelloPacket extends ExternalServerPacket {
+             LOGGER.info("Using compression " + compressionHandler.getClass().getSimpleName() + " with " + connection.externalServer.getName());
+             ChannelOutboundHandlerAdapter finalCompressionHandler = compressionHandler;
+             connection.getChannel().writeAndFlush(new SetCompressionPacket(compressionType)).addListener(future -> {
+-                if (MultiPaperConfiguration.get().peerConnection.consolidationDelay > 0) {
+-                    connection.getChannel().pipeline().addFirst("consolidator", new PacketConsolidationHandler());
++                io.netty.channel.ChannelPipeline pipeline = connection.getChannel().pipeline();
++                boolean consolidate = MultiPaperConfiguration.get().peerConnection.consolidationDelay > 0;
++                if (pipeline.get("security") != null) {
++                    // See SetCompressionPacket: inside the encryption
++                    pipeline.addAfter("security", "prepender", new MessageLengthEncoder());
++                    if (consolidate) {
++                        pipeline.addAfter("security", "consolidator", new PacketConsolidationHandler());
++                    }
++                    pipeline.addAfter("security", "compresser", finalCompressionHandler);
++                } else {
++                    if (consolidate) {
++                        pipeline.addFirst("consolidator", new PacketConsolidationHandler());
++                    }
++                    pipeline.addFirst("compresser", finalCompressionHandler)
++                            .addFirst("prepender", new MessageLengthEncoder());
+                 }
+ 
+-                connection.getChannel().pipeline()
+-                        .addFirst("compresser", finalCompressionHandler)
+-                        .addFirst("prepender", new MessageLengthEncoder());
+-
+                 // Wait for the other side to initiate the compression
+                 CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS).execute(() -> connection.onConnect.complete(null));
+             });
+@@ -126,6 +135,10 @@ public class HelloPacket extends ExternalServerPacket {
+             }
+         });
+ 
++        if (MultiPaper.getConnection().getNewestEpoch() > 0) {
++            connection.send(new MasterEpochPacket(MultiPaper.getConnection().getNewestEpoch()));
++        }
++
+         MultiPaper.runSync(() -> TickStatePacket.sendTo(connection));
+ 
+         if (MultiPaperConfiguration.get().syncSettings.syncScoreboards) {
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/MasterEpochPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/MasterEpochPacket.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..95ca35306afbaaf89ecad82d187cb495b3f863e8
+--- /dev/null
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/MasterEpochPacket.java
+@@ -0,0 +1,29 @@
++package puregero.multipaper.externalserverprotocol;
++
++import net.minecraft.network.FriendlyByteBuf;
++import puregero.multipaper.ExternalServerConnection;
++import puregero.multipaper.MultiPaper;
++
++/** Another master has taken over: nobody may stay with the old one, even if it can still be reached from here. */
++public class MasterEpochPacket extends ExternalServerPacket {
++
++    private final long epoch;
++
++    public MasterEpochPacket(long epoch) {
++        this.epoch = epoch;
++    }
++
++    public MasterEpochPacket(FriendlyByteBuf in) {
++        epoch = in.readLong();
++    }
++
++    @Override
++    public void write(FriendlyByteBuf out) {
++        out.writeLong(epoch);
++    }
++
++    @Override
++    public void handle(ExternalServerConnection connection) {
++        MultiPaper.getConnection().onNewerMaster(epoch);
++    }
++}
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/PacketConsolidationHandler.java b/src/main/java/puregero/multipaper/externalserverprotocol/PacketConsolidationHandler.java
+index d79dfe5d4f078bbd7a332c099d95813a1bff628d..eb17e19be296cb49b621b0aabf25b22d7025e58f 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/PacketConsolidationHandler.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/PacketConsolidationHandler.java
+@@ -36,6 +36,7 @@ public class PacketConsolidationHandler extends ChannelDuplexHandler {
+         }
+ 
+         buffer.writeBytes((ByteBuf) msg);
++        ((ByteBuf) msg).release();
+         bufferPromise.addListener(p -> {
+             if (p.isSuccess()) {
+                 promise.setSuccess();
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/PlayerHandoverPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerHandoverPacket.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..6fac7ceb819a57ca9d3b7a901b79b0b9f997a857
+--- /dev/null
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/PlayerHandoverPacket.java
+@@ -0,0 +1,42 @@
++package puregero.multipaper.externalserverprotocol;
++
++import net.minecraft.network.FriendlyByteBuf;
++import puregero.multipaper.ExternalServerConnection;
++import puregero.multipaper.MultiPaper;
++import puregero.multipaper.PlayerHandover;
++
++import java.util.UUID;
++
++/** Asks the server a player is on to hand him over, and says that this is done. */
++public class PlayerHandoverPacket extends ExternalServerPacket {
++
++    private final UUID uuid;
++    private final boolean done;
++
++    public PlayerHandoverPacket(UUID uuid, boolean done) {
++        this.uuid = uuid;
++        this.done = done;
++    }
++
++    public PlayerHandoverPacket(FriendlyByteBuf in) {
++        uuid = in.readUUID();
++        done = in.readBoolean();
++    }
++
++    @Override
++    public void write(FriendlyByteBuf out) {
++        out.writeUUID(uuid);
++        out.writeBoolean(done);
++    }
++
++    @Override
++    public void handle(ExternalServerConnection connection) {
++        MultiPaper.runSync(() -> {
++            if (done) {
++                PlayerHandover.done(uuid);
++            } else {
++                PlayerHandover.release(uuid, connection);
++            }
++        });
++    }
++}
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/PullItemFromContainerPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/PullItemFromContainerPacket.java
+index efec3b3b752e5db8c2c21bdf17e24eda4e78da59..c6359b95cc49db58fda6ddbaf5abb728f4d5083f 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/PullItemFromContainerPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/PullItemFromContainerPacket.java
+@@ -32,8 +32,8 @@ public class PullItemFromContainerPacket extends ExternalServerPacket {
+         this.world = ((ServerLevel) blockEntity.getLevel()).convertable.getLevelId();
+         this.source = blockEntity.getBlockPos();
+         this.slot = slot;
+-        this.itemStack = itemStack;
+-        this.destination = new BlockPos((int) destinationHopper.getLevelX(), (int) destinationHopper.getLevelY(), (int) destinationHopper.getLevelZ());
++        this.itemStack = itemStack.copy(); // written later on another thread
++        this.destination = BlockPos.containing(destinationHopper.getLevelX(), destinationHopper.getLevelY(), destinationHopper.getLevelZ());
+     }
+ 
+     public PullItemFromContainerPacket(FriendlyByteBuf in) {
+@@ -73,6 +73,8 @@ public class PullItemFromContainerPacket extends ExternalServerPacket {
+ 
+             if (container == null) {
+                 LOGGER.warn("Tried to take a " + this.itemStack + " in slot " + this.slot + " in a non-existent container at " + this.world + " " + this.source);
++            } else if (container.getItem(this.slot).isEmpty()) {
++                // Another hopper or a player was faster
+             } else if (!ItemStack.isSameItemSameComponents(this.itemStack, container.getItem(this.slot))) {
+                 LOGGER.warn("Tried to take a " + this.itemStack + " in slot " + this.slot + " from container at " + this.world + " " + this.source + ", but it is a " + container.getItem(this.slot));
+             } else {
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/RequestChunkPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/RequestChunkPacket.java
+index dd7a32a3470dc55f6d6edd2578bd40bfeeaa1174..0678003897cc76da3583006eb9db76cc75698800 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/RequestChunkPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/RequestChunkPacket.java
+@@ -52,6 +52,21 @@ public class RequestChunkPacket extends ExternalServerPacket {
+         out.writeInt(cz);
+     }
+ 
++    /**
++     * Two servers that load the same new ground at once can wait for each other's chunks. A chunk that is still being read
++     * here has nothing newer than the disk, so let the other server read it there instead of waiting for the time limit.
++     */
++    private static void answerIfBothWait(ExternalServerConnection connection, NewChunkHolder holder, CompletableFuture<ChunkAccess> answer, int checks) {
++        CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS).execute(() -> {
++            if (answer.isDone() || checks == 0) return;
++            if (holder.getCurrentChunk() == null && !connection.chunkCallbacks.isEmpty()) {
++                answer.complete(null);
++            } else {
++                answerIfBothWait(connection, holder, answer, checks - 1);
++            }
++        });
++    }
++
+     @Override
+     public void handle(ExternalServerConnection connection) {
+         World bukkitWorld = Bukkit.getWorld(world);
+@@ -84,6 +99,11 @@ public class RequestChunkPacket extends ExternalServerPacket {
+             }
+         }
+ 
++        if (!futureToWaitOn.isDone()) {
++            futureToWaitOn = futureToWaitOn.copy();
++            answerIfBothWait(connection, newChunkHolder, futureToWaitOn, 14);
++        }
++
+         futureToWaitOn.thenAccept(chunk -> {
+             if (future != newChunkHolder.onCurrentChunkLoaded()) {
+                 // The future has been updated, try again
+@@ -111,6 +131,11 @@ public class RequestChunkPacket extends ExternalServerPacket {
+                 ChunkAccess fullChunk = chunk instanceof ImposterProtoChunk imposterProtoChunk ? imposterProtoChunk.getWrapped() : chunk;
+ 
+                 if (fullChunk instanceof LevelChunk levelChunk) {
++                    if (!levelChunk.moonrise$isPostProcessingDone() && !Bukkit.isPrimaryThread()) {
++                        // Reading this chunk creates its block entities, which the main thread may be doing right now
++                        level.getChunkSource().mainThreadProcessor.scheduleOnMain(() -> handle(connection));
++                        return;
++                    }
+                     // Cache these tags in case they get deleted while we serialize the chunk (multi-threaded fun!)
+                     entitiesToLoad = levelChunk.entitiesToLoad;
+                     blockEntitiesToLoad = levelChunk.blockEntitiesToLoad;
+@@ -126,9 +151,11 @@ public class RequestChunkPacket extends ExternalServerPacket {
+                 }
+ 
+                 connection.send(new SendChunkPacket(world, cx, cz, tag));
+-            } catch (ConcurrentModificationException e) {
+-                LOGGER.warn("Got ConcurrentModificationException while sending chunk, sending it in main thread instead");
+-                MultiPaper.runSync(() -> handle(connection));
++            } catch (RuntimeException e) {
++                // the main thread may change the chunk while we read it, that can end in any exception
++                if (!(e instanceof ConcurrentModificationException) && Bukkit.isPrimaryThread()) throw e;
++                LOGGER.warn("Got " + e.getClass().getSimpleName() + " while sending chunk, sending it in main thread instead");
++                level.getChunkSource().mainThreadProcessor.scheduleOnMain(() -> handle(connection));
+             }
+         })
+         // Timeout instantly if this server is blocking our chunk loading, as this is probably also blocking their chunk loading
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntitiesPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntitiesPacket.java
+index b673e5b8f56835fa7faffc745a5c0cefbeb4470b..f73a601136790cb99782ead7d39b66d9f4af27bf 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntitiesPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/RequestEntitiesPacket.java
+@@ -59,9 +59,9 @@ public class RequestEntitiesPacket extends ExternalServerPacket {
+                 connection.send(new SendEntitiesPacket(world, cx, cz, null));
+                 return;
+             }
+-            ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
+-                sendChunkLater(connection, world, cx, cz, depth + 1);
+-            }, 1, "ExternalServerConnection-sendEntitiesLater");
++            // retry in about a tick on the chunk executor: it also runs while the main thread waits in syncLoad (the Bukkit scheduler does not)
++            java.util.concurrent.CompletableFuture.delayedExecutor(50, java.util.concurrent.TimeUnit.MILLISECONDS).execute(() ->
++                level.getChunkSource().mainThreadProcessor.scheduleOnMain(() -> sendChunkLater(connection, world, cx, cz, depth + 1)));
+         } else {
+             try {
+                 connection.send(new SendEntitiesPacket(level.getWorld().getName(), cx, cz, SendEntitiesPacket.getEntities(level, new ChunkPos(cx, cz), player -> {
+@@ -70,9 +70,11 @@ public class RequestEntitiesPacket extends ExternalServerPacket {
+                         connection.send(new EntityUpdatePacket(player, new ClientboundTeleportEntityPacket(player)));
+                     }
+                 })));
+-            } catch (ConcurrentModificationException e) {
+-                LOGGER.warn("Got ConcurrentModificationException while sending entities, sending it in main thread instead");
+-                MultiPaper.runSync(() -> sendChunkLater(connection, world, cx, cz, depth));
++            } catch (RuntimeException e) {
++                // the main thread may change the entities while we read them, that can end in any exception
++                if (!(e instanceof ConcurrentModificationException) && Bukkit.isPrimaryThread()) throw e;
++                LOGGER.warn("Got " + e.getClass().getSimpleName() + " while sending entities, sending it in main thread instead");
++                level.getChunkSource().mainThreadProcessor.scheduleOnMain(() -> sendChunkLater(connection, world, cx, cz, depth));
+             }
+         }
+     }
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
+index 7cd8491b9132b780781a5c3c633bd315af20285b..06e87b514246a552359cda3541a38d352c631b79 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/SendChunkPacket.java
+@@ -127,12 +127,11 @@ public class SendChunkPacket extends ExternalServerPacket {
+             if (holder != null) {
+                 // MultiPaper start - since 1.21 world generation reads neighbour chunks from their holders while it runs,
+                 // unloading a neighbour of a generating chunk crashes the chunk system: wait until generation nearby is done
+-                if (holder.isUsedForGeneration() || isNeighbourOfGeneration(level, cx, cz)) {
++                if (holder.isUsedForGeneration() || isNeighbourOfGeneration(level, cx, cz) || !level.moonrise$getChunkTaskScheduler().chunkHolderManager.unloadChunkNowNoSave(holder)) {
+                     io.papermc.paper.util.MCUtil.scheduleTask(1, () -> forceChunkUnsafeUnloadNow(world, cx, cz), "MultiPaper - unload a chunk after nearby generation");
+                     return;
+                 }
+                 // MultiPaper end
+-                level.moonrise$getChunkTaskScheduler().chunkHolderManager.unloadChunkNowNoSave(holder);
+             }
+         }
+     }
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/SendUpdatePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/SendUpdatePacket.java
+index 8a1434915d6c714191219fc886fb8002a91c7c16..89c830f686bbdf9def592aedb68b72416c1796a1 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/SendUpdatePacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/SendUpdatePacket.java
+@@ -23,18 +23,28 @@ public class SendUpdatePacket extends ExternalServerPacket {
+ 
+     private final UUID world;
+     private final Packet<?> packet;
++    private final long number; // see BlockChangeOrder, 0 if the order does not matter
++    private final long applied;
+ 
+     public SendUpdatePacket(ServerLevel level, Packet<?> packet) {
+         this(level.uuid, packet);
+     }
+ 
+     public SendUpdatePacket(UUID world, Packet<?> packet) {
++        this(world, packet, 0, 0);
++    }
++
++    public SendUpdatePacket(UUID world, Packet<?> packet, long number, long applied) {
+         this.world = world;
+         this.packet = packet;
++        this.number = number;
++        this.applied = applied;
+     }
+ 
+     public SendUpdatePacket(FriendlyByteBuf in) {
+         world = in.readUUID();
++        number = in.readVarLong();
++        applied = in.readVarLong();
+ 
+         byte[] bytes = in.readByteArray();
+         ByteBuf buf = Unpooled.wrappedBuffer(bytes);
+@@ -46,6 +56,8 @@ public class SendUpdatePacket extends ExternalServerPacket {
+     @Override
+     public void write(FriendlyByteBuf out) {
+         out.writeUUID(world);
++        out.writeVarLong(number);
++        out.writeVarLong(applied);
+ 
+         ByteBuf buf = Unpooled.buffer();
+         FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
+@@ -56,7 +68,11 @@ public class SendUpdatePacket extends ExternalServerPacket {
+     @Override
+     public void handle(ExternalServerConnection connection) {
+         if (packet instanceof ClientboundBlockUpdatePacket || packet instanceof ClientboundSectionBlocksUpdatePacket || packet instanceof ClientboundLightUpdatePacket || packet instanceof ClientboundBlockEntityDataPacket) {
+-            MultiPaper.runSync(() -> MultiPaperChunkHandler.handleBlockUpdate(world, packet, 0));
++            MultiPaper.runSync(() -> {
++                connection.blockChangeOrder.onConfirmed(applied);
++                MultiPaperChunkHandler.handleBlockUpdate(world, packet, 0, connection);
++                connection.blockChangeOrder.onApplied(number);
++            });
+         } else if (packet instanceof ClientboundSetBorderSizePacket || packet instanceof ClientboundSetBorderLerpSizePacket || packet instanceof ClientboundSetBorderCenterPacket || packet instanceof ClientboundSetBorderWarningDelayPacket || packet instanceof ClientboundSetBorderWarningDistancePacket) {
+             MultiPaper.runSync(() -> MultiPaperWorldBorderHandler.handle(world, packet));
+         } else {
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/SetCompressionPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/SetCompressionPacket.java
+index 3adaa389815ae4a172cdea4e477316801f954391..d5907bebbf45eb05e20ee8c2993a5b4163a00927 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/SetCompressionPacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/SetCompressionPacket.java
+@@ -26,12 +26,19 @@ public class SetCompressionPacket extends ExternalServerPacket {
+ 
+     @Override
+     public void handle(ExternalServerConnection connection) {
+-        connection.getChannel().pipeline()
+-                .addFirst("decompresser", switch (compressionType) {
+-                    case ZLIB_COMPRESSION -> createZlibCompressionDecoder();
+-                    case ZSTD_COMPRESSION -> createZstdCompressionDecoder();
+-                    default -> throw new IllegalArgumentException("Unknown compression type of " + compressionType);
+-                })
++        io.netty.channel.ChannelHandler decompresser = switch (compressionType) {
++            case ZLIB_COMPRESSION -> createZlibCompressionDecoder();
++            case ZSTD_COMPRESSION -> createZstdCompressionDecoder();
++            default -> throw new IllegalArgumentException("Unknown compression type of " + compressionType);
++        };
++        io.netty.channel.ChannelPipeline pipeline = connection.getChannel().pipeline();
++        if (pipeline.get("security") != null) {
++            // Encrypted bytes do not compress, so this goes between the encryption and the packets
++            pipeline.addAfter("security", "decompresser", decompresser)
++                    .addAfter("decompresser", "splitter", new MessageLengthDecoder());
++            return;
++        }
++        pipeline.addFirst("decompresser", decompresser)
+                 .addFirst("splitter", new MessageLengthDecoder());
+     }
+ 
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/TickSprintPacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/TickSprintPacket.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4391d3065c820dbda91c837618e8de365ed41563
+--- /dev/null
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/TickSprintPacket.java
+@@ -0,0 +1,45 @@
++package puregero.multipaper.externalserverprotocol;
++
++import net.minecraft.network.FriendlyByteBuf;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.ServerTickRateManager;
++import puregero.multipaper.ExternalServerConnection;
++import puregero.multipaper.MultiPaper;
++
++/** {@code /tick sprint}: every server runs the same number of ticks as fast as it can. 0 stops the sprint. */
++public class TickSprintPacket extends ExternalServerPacket {
++
++    private final int ticks;
++
++    public TickSprintPacket(int ticks) {
++        this.ticks = ticks;
++    }
++
++    public TickSprintPacket(FriendlyByteBuf in) {
++        ticks = in.readInt();
++    }
++
++    @Override
++    public void write(FriendlyByteBuf out) {
++        out.writeInt(ticks);
++    }
++
++    @Override
++    public void handle(ExternalServerConnection connection) {
++        MultiPaper.runSync(() -> TickStatePacket.withoutSending(() -> {
++            ServerTickRateManager manager = MinecraftServer.getServer().tickRateManager();
++            if (ticks > 0) {
++                manager.requestGameToSprint(ticks);
++            } else {
++                manager.stopSprinting();
++            }
++        }));
++    }
++
++    /** Called by ServerTickRateManager when a sprint starts here, or is stopped before its end (0). */
++    public static void onSprint(long ticks) {
++        if (!TickStatePacket.isApplying()) {
++            MultiPaper.broadcastPacketToExternalServers(new TickSprintPacket((int) ticks));
++        }
++    }
++}
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/TickStatePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/TickStatePacket.java
+index 35b3aa96e6d951bb978db3ae5093279833418fbe..3760c8b1c54284cc613a3b7deeeb853611e01d97 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/TickStatePacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/TickStatePacket.java
+@@ -8,7 +8,7 @@ import puregero.multipaper.MultiPaper;
+ 
+ /**
+  * Tick rate, freeze and steps of the {@code /tick} command, sent whenever a server changes them. The receiving servers
+- * take them over without sending them on. A sprint stays on the server it was started on.
++ * take them over without sending them on. Sprints: {@link TickSprintPacket}.
+  */
+ public class TickStatePacket extends ExternalServerPacket {
+ 
+@@ -39,25 +39,34 @@ public class TickStatePacket extends ExternalServerPacket {
+ 
+     @Override
+     public void handle(ExternalServerConnection connection) {
+-        MultiPaper.runSync(() -> {
++        MultiPaper.runSync(() -> withoutSending(() -> {
+             ServerTickRateManager manager = MinecraftServer.getServer().tickRateManager();
+-            applying = true;
+-            try {
+-                if (manager.tickrate() != rate) {
+-                    manager.setTickRate(rate);
+-                }
+-                if (manager.isFrozen() != frozen) {
+-                    manager.setFrozen(frozen);
+-                }
+-                if (steps > 0) {
+-                    manager.stepGameIfPaused(steps);
+-                } else {
+-                    manager.stopStepping();
+-                }
+-            } finally {
+-                applying = false;
++            if (manager.tickrate() != rate) {
++                manager.setTickRate(rate);
+             }
+-        });
++            // Another server may finish a sprint earlier; this one freezes again at the end of its own
++            if (manager.isFrozen() != frozen && !manager.isSprinting()) {
++                manager.setFrozen(frozen);
++            }
++            if (steps > 0) {
++                manager.stepGameIfPaused(steps);
++            } else {
++                manager.stopStepping();
++            }
++        }));
++    }
++
++    static void withoutSending(Runnable change) {
++        applying = true;
++        try {
++            change.run();
++        } finally {
++            applying = false;
++        }
++    }
++
++    static boolean isApplying() {
++        return applying;
+     }
+ 
+     /** Called by ServerTickRateManager after a change on this server. */
+diff --git a/src/main/java/puregero/multipaper/externalserverprotocol/TimeUpdatePacket.java b/src/main/java/puregero/multipaper/externalserverprotocol/TimeUpdatePacket.java
+index 68e8c1cb4a60aca5173a28cdfb858bd1eef4ee3f..b067a9f5cb357f47330be1b2f27a3d552a844076 100644
+--- a/src/main/java/puregero/multipaper/externalserverprotocol/TimeUpdatePacket.java
++++ b/src/main/java/puregero/multipaper/externalserverprotocol/TimeUpdatePacket.java
+@@ -47,7 +47,7 @@ public class TimeUpdatePacket extends ExternalServerPacket {
+         World bukkitWorld = Bukkit.getWorld(world);
+         if (bukkitWorld != null) {
+             ServerLevel level = ((CraftWorld) bukkitWorld).getHandle();
+-            if (force || level.getGameTime() < gameTime - 20) {
++            if (force || (!level.getServer().tickRateManager().isSprinting() && level.getGameTime() < gameTime - 20)) { // each server runs the ticks of a sprint itself
+                 // We're more than a second behind, update us
+                 ((PrimaryLevelData) level.levelData).setGameTime(gameTime);
+                 ((PrimaryLevelData) level.levelData).setDayTime(dayTime);
+diff --git a/src/main/java/puregero/multipaper/util/DamageSourceSerializer.java b/src/main/java/puregero/multipaper/util/DamageSourceSerializer.java
+index 1bee72ccb7a08388b538807972da94cfe857991d..ddacb8c14bde832d999327097f7b5dcee2fffbd2 100644
+--- a/src/main/java/puregero/multipaper/util/DamageSourceSerializer.java
++++ b/src/main/java/puregero/multipaper/util/DamageSourceSerializer.java
+@@ -75,7 +75,7 @@ public class DamageSourceSerializer {
+ 
+         ResourceKey<DamageType> resourceKey = ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.parse(msgId));
+ 
+-        return createDamageSource(entity.damageSources().getDamageType(resourceKey), causingEntity, directEntity, sourcePosition, sweep, melting, poison, critical);
++        return createDamageSource(level.damageSources().getDamageType(resourceKey), causingEntity, directEntity, sourcePosition, sweep, melting, poison, critical);
+     }
+ 
+     private static DamageSource createDamageSource(Holder<DamageType> damageType, Entity causingEntity, Entity directEntity, Vec3 sourcePosition, boolean sweep, boolean melting, boolean poison, boolean critical) {
