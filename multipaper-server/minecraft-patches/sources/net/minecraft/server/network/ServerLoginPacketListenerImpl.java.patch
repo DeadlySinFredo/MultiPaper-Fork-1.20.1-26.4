@@ -1,0 +1,11 @@
+--- a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
+@@ -110,6 +_,8 @@
+         }
+         // Paper end - Do not allow logins while the server is shutting down
+ 
++        // MultiPaper - the server that still has this player hands him over first
++        if (this.state == ServerLoginPacketListenerImpl.State.VERIFYING && puregero.multipaper.PlayerHandover.isWaiting(this.authenticatedProfile.getId())) return;
+         if (this.state == ServerLoginPacketListenerImpl.State.VERIFYING) {
+             if (this.connection.isConnected()) { // Paper - prevent logins to be processed even though disconnect was called
+             this.verifyLoginAndFinishConnectionSetup(Objects.requireNonNull(this.authenticatedProfile));

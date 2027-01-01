@@ -36,6 +36,7 @@ public class PacketConsolidationHandler extends ChannelDuplexHandler {
         }
 
         buffer.writeBytes((ByteBuf) msg);
+        ((ByteBuf) msg).release();
         bufferPromise.addListener(p -> {
             if (p.isSuccess()) {
                 promise.setSuccess();

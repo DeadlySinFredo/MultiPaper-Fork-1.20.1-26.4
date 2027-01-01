@@ -23,18 +23,28 @@ public class SendUpdatePacket extends ExternalServerPacket {
 
     private final UUID world;
     private final Packet<?> packet;
+    private final long number; // see BlockChangeOrder, 0 if the order does not matter
+    private final long applied;
 
     public SendUpdatePacket(ServerLevel level, Packet<?> packet) {
         this(level.uuid, packet);
     }
 
     public SendUpdatePacket(UUID world, Packet<?> packet) {
+        this(world, packet, 0, 0);
+    }
+
+    public SendUpdatePacket(UUID world, Packet<?> packet, long number, long applied) {
         this.world = world;
         this.packet = packet;
+        this.number = number;
+        this.applied = applied;
     }
 
     public SendUpdatePacket(FriendlyByteBuf in) {
         world = in.readUUID();
+        number = in.readVarLong();
+        applied = in.readVarLong();
 
         byte[] bytes = in.readByteArray();
         ByteBuf buf = Unpooled.wrappedBuffer(bytes);
@@ -46,6 +56,8 @@ public class SendUpdatePacket extends ExternalServerPacket {
     @Override
     public void write(FriendlyByteBuf out) {
         out.writeUUID(world);
+        out.writeVarLong(number);
+        out.writeVarLong(applied);
 
         ByteBuf buf = Unpooled.buffer();
         FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
@@ -56,7 +68,11 @@ public class SendUpdatePacket extends ExternalServerPacket {
     @Override
     public void handle(ExternalServerConnection connection) {
         if (packet instanceof ClientboundBlockUpdatePacket || packet instanceof ClientboundSectionBlocksUpdatePacket || packet instanceof ClientboundLightUpdatePacket || packet instanceof ClientboundBlockEntityDataPacket) {
-            MultiPaper.runSync(() -> MultiPaperChunkHandler.handleBlockUpdate(world, packet, 0));
+            MultiPaper.runSync(() -> {
+                connection.blockChangeOrder.onConfirmed(applied);
+                MultiPaperChunkHandler.handleBlockUpdate(world, packet, 0, connection);
+                connection.blockChangeOrder.onApplied(number);
+            });
         } else if (packet instanceof ClientboundSetBorderSizePacket || packet instanceof ClientboundSetBorderLerpSizePacket || packet instanceof ClientboundSetBorderCenterPacket || packet instanceof ClientboundSetBorderWarningDelayPacket || packet instanceof ClientboundSetBorderWarningDistancePacket) {
             MultiPaper.runSync(() -> MultiPaperWorldBorderHandler.handle(world, packet));
         } else {

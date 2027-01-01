@@ -35,7 +35,11 @@ public class MultiPaperConfiguration extends ConfigurationPart {
         //
         // Set the address used to connect to the master database here.
         // """)
+        // Several masters: all of their addresses, separated by commas
         public String masterAddress = "localhost:35353";
+
+        // The password from the master's master.properties
+        public String password = "";
 
         // One day we'll get comments in yaml files
         // @Comment("""

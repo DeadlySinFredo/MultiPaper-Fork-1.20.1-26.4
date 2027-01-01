@@ -126,12 +126,11 @@ public class SendChunkPacket extends ExternalServerPacket {
             if (holder != null) {
                 // MultiPaper start - since 1.21 world generation reads neighbour chunks from their holders while it runs,
                 // unloading a neighbour of a generating chunk crashes the chunk system: wait until generation nearby is done
-                if (holder.isUsedForGeneration() || isNeighbourOfGeneration(level, cx, cz)) {
+                if (holder.isUsedForGeneration() || isNeighbourOfGeneration(level, cx, cz) || !level.moonrise$getChunkTaskScheduler().chunkHolderManager.unloadChunkNowNoSave(holder)) {
                     io.papermc.paper.util.MCUtil.scheduleTask(1, () -> forceChunkUnsafeUnloadNow(world, cx, cz), "MultiPaper - unload a chunk after nearby generation");
                     return;
                 }
                 // MultiPaper end
-                level.moonrise$getChunkTaskScheduler().chunkHolderManager.unloadChunkNowNoSave(holder);
             }
         }
     }

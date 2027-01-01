@@ -75,7 +75,7 @@ public class DamageSourceSerializer {
 
         ResourceKey<DamageType> resourceKey = ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.parse(msgId));
 
-        return createDamageSource(entity.damageSources().getDamageType(resourceKey), causingEntity, directEntity, sourcePosition, sweep, melting, poison, critical);
+        return createDamageSource(level.damageSources().getDamageType(resourceKey), causingEntity, directEntity, sourcePosition, sweep, melting, poison, critical);
     }
 
     private static DamageSource createDamageSource(Holder<DamageType> damageType, Entity causingEntity, Entity directEntity, Vec3 sourcePosition, boolean sweep, boolean melting, boolean poison, boolean critical) {

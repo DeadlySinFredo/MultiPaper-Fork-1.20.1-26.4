@@ -28,11 +28,13 @@ import org.bukkit.World;
 import org.bukkit.craftbukkit.CraftWorld;
 import puregero.multipaper.config.MultiPaperConfiguration;
 import puregero.multipaper.externalserverprotocol.EntityRemovePacket;
+import puregero.multipaper.externalserverprotocol.ExternalServerPacket;
 import puregero.multipaper.externalserverprotocol.SendChunkPacket;
 import puregero.multipaper.externalserverprotocol.EntityUpdateNBTPacket;
 import puregero.multipaper.externalserverprotocol.EntityUpdateWithDependenciesPacket;
 import puregero.multipaper.externalserverprotocol.SendEntitiesPacket;
 import puregero.multipaper.externalserverprotocol.SendTickListPacket;
+import puregero.multipaper.mastermessagingprotocol.ClusterProtocol;
 import puregero.multipaper.mastermessagingprotocol.MessageBootstrap;
 import puregero.multipaper.mastermessagingprotocol.datastream.InboundDataStream;
 import puregero.multipaper.mastermessagingprotocol.messages.masterbound.*;
@@ -50,20 +52,32 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 @ChannelHandler.Sharable
 public class MultiPaperConnection extends ServerBoundMessageHandler {
 
     private static final Logger LOGGER = LogManager.getLogger(MultiPaperConnection.class.getSimpleName());
     private static final UUID thisServersUuid = UUID.randomUUID();
-    private static final long PING_TIMEOUT = Long.getLong("multipaper.master.pingtimeout", 60 * 1000L);
+    // With another master to go to there is no reason to wait for a minute
+    private static final long PING_TIMEOUT = Long.getLong("multipaper.master.pingtimeout", MultiPaperConfiguration.get().masterConnection.masterAddress.contains(",") ? 10 * 1000L : 60 * 1000L);
 
     private final String myName;
     private final MessageBootstrap<ServerBoundMessage, MasterBoundMessage> bootstrap;
-    private SocketChannel channel;
-    private boolean channelActive = false;
+    private volatile SocketChannel channel;
+    private volatile SocketChannel pending;
+    private volatile boolean channelActive = false;
+    private final String[] masterAddresses;
+    private volatile int masterIndex = 0;
+    private volatile long masterEpoch = 0;
+    private volatile long newestEpoch = 0;
+    private byte[] nonce;
+    private String lastProblem = "";
     private long lastPingReceived;
     private final Set<MasterBoundMessage> unhandledRequests = ConcurrentHashMap.newKeySet();
+    // Held while a message goes to the master or the connection changes, so that each message is sent exactly once per master
+    private final Object sessionLock = new Object();
+    private final java.util.Queue<Runnable> later = new java.util.ArrayDeque<>();
     private final Map<String, ExternalServer> serversMap = new ConcurrentHashMap<>();
     public String secret;
     public Map<String, byte[]> dataCache = Maps.newHashMap();
@@ -72,20 +86,126 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
     public MultiPaperConnection() {
         System.setProperty("multipaper.netty.threads", System.getProperty("multipaper.netty.threads", Integer.toString(Math.min(Runtime.getRuntime().availableProcessors(), 3))));
         myName = MultiPaperConfiguration.get().masterConnection.myName;
+        masterAddresses = MultiPaperConfiguration.get().masterConnection.masterAddress.strip().split("[,\\s]+");
+        String password = MultiPaperConfiguration.get().masterConnection.password;
+        MessageBootstrap.key = password.isEmpty() ? null : puregero.multipaper.mastermessagingprotocol.secure.NoiseHandshake.key(password);
         bootstrap = new MessageBootstrap<>(new ServerBoundProtocol(), new MasterBoundProtocol(), channel -> channel.pipeline().addLast(this));
         MessageBootstrap.getEventLoopGroup().scheduleAtFixedRate(this::ping, 0, PING_TIMEOUT / 4, TimeUnit.MILLISECONDS);
         connect();
     }
 
     public void connect() {
-        String server = MultiPaperConfiguration.get().masterConnection.masterAddress;
-        LOGGER.info("Connecting to " + server + "...");
+        String server = masterAddresses[Math.floorMod(masterIndex, masterAddresses.length)].strip();
+        if (lastProblem.isEmpty()) {
+            LOGGER.info("Connecting to " + server + "...");
+        }
         String[] serverParts = server.split(":");
         bootstrap.connectTo(serverParts[0], Integer.parseInt(serverParts[1])).addListener(future -> {
             if (future.cause() != null) {
-                CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS).execute(this::connect);
+                masterIndex++; // try the next one
+                reconnect();
             }
         });
+    }
+
+    private void reconnect() {
+        CompletableFuture.delayedExecutor(1000 / Math.min(masterAddresses.length, 4), TimeUnit.MILLISECONDS).execute(this::connect);
+    }
+
+    private void leave(SocketChannel channel, String problem) {
+        if (!problem.equals(lastProblem)) {
+            lastProblem = problem;
+            LOGGER.warn("Master " + channel.remoteAddress() + ": " + problem);
+        }
+        channel.close();
+    }
+
+    @Override
+    public boolean onMessage(ServerBoundMessage message) {
+        if (message instanceof ServerBoundClusterMessage cluster && pending != null) {
+            SocketChannel candidate = pending;
+            pending = null;
+            try {
+                login(candidate, ClusterProtocol.read(cluster.payload));
+            } catch (IOException e) {
+                leave(candidate, "invalid answer: " + e);
+            }
+            return true;
+        }
+        if (message instanceof ServerBoundClusterMessage cluster) {
+            try {
+                java.io.DataInputStream in = ClusterProtocol.read(cluster.payload);
+                if (in.readByte() == ClusterProtocol.EPOCH) {
+                    // The active master goes on without one of its copies. That one must not be accepted later
+                    masterEpoch = in.readLong();
+                    learnEpoch(masterEpoch);
+                }
+            } catch (IOException e) {
+                LOGGER.warn("Invalid message from the master", e);
+            }
+            return true;
+        }
+        return !channelActive;
+    }
+
+    @Override
+    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+        leave((SocketChannel) ctx.channel(), cause instanceof SecurityException ? cause.getMessage() + " (multipaper.yml: master-connection.password)" : cause.toString());
+    }
+
+    private void login(SocketChannel candidate, java.io.DataInputStream in) throws IOException {
+        String password = MultiPaperConfiguration.get().masterConnection.password;
+        in.readByte();
+        byte[] masterNonce = ClusterProtocol.readBytes(in);
+        if (!ClusterProtocol.matches(ClusterProtocol.masterProof(password, nonce, masterNonce), ClusterProtocol.readBytes(in))) {
+            leave(candidate, "it does not know the password of multipaper.yml (master-connection.password)");
+            return;
+        }
+        ClusterProtocol.State state = ClusterProtocol.State.read(in);
+        candidate.writeAndFlush(new MasterBoundClusterMessage(ClusterProtocol.message(ClusterProtocol.LOGIN, out ->
+                ClusterProtocol.writeBytes(out, ClusterProtocol.clientProof(password, nonce, masterNonce, myName))))).addListener(sent -> {
+            if (!sent.isSuccess()) {
+                return; // the connection is gone already, the next attempt follows
+            }
+            if (!state.active()) {
+                leave(candidate, "it is a standby, waiting for the active one");
+            } else if (state.epoch() < newestEpoch) {
+                leave(candidate, "it misses changes that another master has (epoch " + ClusterProtocol.describe(state.epoch()) + ", newest " + ClusterProtocol.describe(newestEpoch) + ")");
+            } else {
+                masterEpoch = state.epoch();
+                lastProblem = "";
+                startSession(candidate);
+                if (ClusterProtocol.term(newestEpoch) > ClusterProtocol.term(masterEpoch)) {
+                    leave(candidate, "another master has taken over in the meantime");
+                    return;
+                }
+                learnEpoch(masterEpoch);
+            }
+        });
+    }
+
+    private void learnEpoch(long epoch) {
+        if (epoch > newestEpoch) {
+            newestEpoch = epoch;
+            if (MinecraftServer.getServer() != null) {
+                MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.MasterEpochPacket(epoch));
+            }
+        }
+    }
+
+    public long getNewestEpoch() {
+        return newestEpoch;
+    }
+
+    /** Another server has heard of a newer epoch. */
+    public void onNewerMaster(long epoch) {
+        if (epoch > newestEpoch) {
+            newestEpoch = epoch;
+            if (channelActive && ClusterProtocol.term(masterEpoch) < ClusterProtocol.term(epoch)) {
+                LOGGER.info("Another master has taken over, leaving " + channel.remoteAddress());
+                channel.close();
+            }
+        }
     }
 
     public Channel getChannel() {
@@ -102,7 +222,24 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
 
     @Override
     public void channelActive(ChannelHandlerContext ctx) {
-        channel = (SocketChannel) ctx.channel();
+        SocketChannel candidate = (SocketChannel) ctx.channel();
+        pending = candidate;
+        nonce = ClusterProtocol.nonce();
+        candidate.writeAndFlush(new MasterBoundClusterMessage(ClusterProtocol.message(ClusterProtocol.HANDSHAKE, out -> {
+            ClusterProtocol.writeBytes(out, nonce);
+            out.writeByte(ClusterProtocol.KIND_SERVER);
+            out.writeUTF(myName);
+            out.writeLong(newestEpoch); // tells a standby that this server had an active master and has lost it
+        })));
+        candidate.eventLoop().schedule(() -> {
+            if (pending == candidate) {
+                leave(candidate, "no answer, is it older than this server?");
+            }
+        }, 5, TimeUnit.SECONDS);
+    }
+
+    private void startSession(SocketChannel candidate) {
+        channel = candidate;
         LOGGER.info("Connected to " + channel.remoteAddress());
         channel.write(new HelloMessage(myName, thisServersUuid));
 
@@ -110,19 +247,25 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
             channel.write(new SetPortMessage(port));
         }
 
-        for (MasterBoundMessage unhandledRequest : unhandledRequests) {
-            channel.write(unhandledRequest);
-        }
+        // In the order they were made: a newer version of a file must not be overwritten by an older one
+        unhandledRequests.stream().sorted(java.util.Comparator.comparingLong(MasterBoundMessage::getTransactionId)).forEach(channel::write);
 
         lastPingReceived = System.currentTimeMillis();
+
+        if (MinecraftServer.getServer() != null && MinecraftServer.getServer().getPlayerList() != null) {
+            for (ServerPlayer player : MinecraftServer.getServer().getPlayerList().players) {
+                if (MultiPaper.isRealPlayer(player)) {
+                    channel.write(setCallback(new PlayerConnectMessage(player.getUUID()), reply -> { })); // a new master does not know who is online
+                }
+            }
+        }
 
         if (MinecraftServer.getServer() != null) {
             for (ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
                 level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolders().forEach(chunkHolder -> {
-                    chunkHolder.externalSubscribers.clear();
+                    // keep the subscribers: what changes until all of them are back with the new master has to reach them, too many do no harm
                     channel.write(new SubscribeChunkMessage(level.getWorld().getName(), chunkHolder.chunkX, chunkHolder.chunkZ));
                     if (chunkHolder.getEntityChunk() != null) {
-                        chunkHolder.externalEntitiesSubscribers.clear();
                         channel.write(new SubscribeEntitiesMessage(level.getWorld().getName(), chunkHolder.chunkX, chunkHolder.chunkZ));
                     }
                     if (chunkHolder.hasExternalLockRequest) {
@@ -132,20 +275,43 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
             }
         }
 
-        channelActive = true;
+        synchronized (sessionLock) {
+            channelActive = true;
+            java.util.List<Runnable> waiting = java.util.List.copyOf(later);
+            later.clear();
+            waiting.forEach(Runnable::run); // they queue up again if this connection is gone as well
+        }
         channel.flush();
     }
 
     @Override
     public void channelInactive(ChannelHandlerContext ctx) {
-        channelActive = false;
+        synchronized (sessionLock) {
+            channelActive = false;
+        }
+        pending = null;
         LOGGER.info("Lost connection to " + ((SocketChannel) ctx.channel()).remoteAddress());
-        connect();
+        masterIndex++;
+        reconnect();
     }
 
-    private void waitForActiveChannel() {
-        while (channel == null || !channel.isActive() || !channelActive) {
-            // Wait for channel to become active
+    /** @param repeat whether an answer is expected: without one from this master the next one gets the message as well */
+    private void transmit(MasterBoundMessage message, boolean repeat) {
+        while (true) {
+            synchronized (sessionLock) {
+                if (channelActive && channel.isActive()) {
+                    if (repeat) {
+                        unhandledRequests.add(message);
+                    }
+                    channel.writeAndFlush(message);
+                    return;
+                }
+                if (io.netty.util.internal.ThreadExecutorMap.currentExecutor() != null) {
+                    // A network thread must not wait, it may be the one that brings the connection back
+                    later.add(() -> transmit(message, repeat));
+                    return;
+                }
+            }
             try {
                 Thread.sleep(50);
             } catch (InterruptedException e) {
@@ -170,17 +336,14 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
     }
 
     public void send(MasterBoundMessage message) {
-        waitForActiveChannel();
-        channel.writeAndFlush(message);
+        transmit(message, false);
     }
 
     public void send(MasterBoundMessage message, Consumer<ServerBoundMessage> callback) {
-        waitForActiveChannel();
-        unhandledRequests.add(message);
-        send(setCallback(message, reply -> {
+        transmit(setCallback(message, reply -> {
             unhandledRequests.remove(message);
             callback.accept(reply);
-        }));
+        }), true);
     }
 
     public <T extends ServerBoundMessage> CompletableFuture<T> sendAndAwaitReply(MasterBoundMessage message, Class<T> expectedClass) {
@@ -252,6 +415,18 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
         });
     }
 
+    private static void sendChunkData(ExternalServer server, Supplier<ExternalServerPacket> data) {
+        ExternalServerPacket packet;
+        try {
+            packet = data.get();
+        } catch (RuntimeException e) {
+            // The main thread may change the chunk while we read it. Read it there again, the change of the owner must not get lost
+            MultiPaper.runSync(() -> server.getConnection().send(data.get()));
+            return;
+        }
+        server.getConnection().send(packet);
+    }
+
     @Override
     public void handle(SetChunkOwnerMessage message) {
         ExternalServer server = message.owner.isEmpty() ? null : getOrCreateServer(message.owner);
@@ -260,8 +435,8 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
         if (newChunkHolder != null) {
             if (newChunkHolder.externalOwner != null && newChunkHolder.externalOwner.isMe() && server != null && !server.isMe()) {
                 if (newChunkHolder.getCurrentChunk() instanceof LevelChunk levelChunk) {
-                    server.getConnection().send(new SendEntitiesPacket(levelChunk));
-                    server.getConnection().send(new SendTickListPacket(levelChunk));
+                    sendChunkData(server, () -> new SendEntitiesPacket(levelChunk));
+                    sendChunkData(server, () -> new SendTickListPacket(levelChunk));
                 } else {
                     LOGGER.warn("Chunk " + message.cx + ", " + message.cz + " in world " + message.world + " is not a level chunk, but we own it and want to send tick list to " + server.getName());
                 }

@@ -103,7 +103,12 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
         } else if (entity instanceof ServerPlayer player) {
             new Exception("Tried to update the nbt of player " + player.getScoreboardName() + " to " + tag).printStackTrace();
         } else {
-            entity.load(tag);
+            puregero.multipaper.MultiPaperEntitiesHandler.loadingEntity = true;
+            try {
+                entity.load(tag);
+            } finally {
+                puregero.multipaper.MultiPaperEntitiesHandler.loadingEntity = false;
+            }
             if (entity.moonrise$getTrackedEntity() != null) {
                 entity.moonrise$getTrackedEntity().serverEntity.teleportDelay = 10000;
             }

@@ -338,6 +338,15 @@
      }
  
      // CraftBukkit start - allow excluding certain data when saving
+@@ -3070,7 +_,7 @@
+     public boolean startRiding(Entity vehicle, boolean force) {
+         if (vehicle == this.vehicle || vehicle.level != this.level) { // Paper - Ensure entity passenger world matches ridden entity (bad plugins)
+             return false;
+-        } else if (!vehicle.couldAcceptPassenger()) {
++        } else if (!vehicle.couldAcceptPassenger() || this.getSelfAndPassengers().anyMatch(e -> e == vehicle)) { // MultiPaper - never ride itself or its own riders
+             return false;
+         } else if (!force && !this.level().isClientSide() && !vehicle.type.canSerialize()) { // SPIGOT-7947: Allow force riding all entities
+             return false;
 @@ -3086,7 +_,7 @@
                  if (vehicle.getBukkitEntity() instanceof org.bukkit.entity.Vehicle && this.getBukkitEntity() instanceof org.bukkit.entity.LivingEntity) {
                      org.bukkit.event.vehicle.VehicleEnterEvent event = new org.bukkit.event.vehicle.VehicleEnterEvent((org.bukkit.entity.Vehicle) vehicle.getBukkitEntity(), this.getBukkitEntity());

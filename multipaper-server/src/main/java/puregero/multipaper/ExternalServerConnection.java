@@ -45,6 +45,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
     public final ConcurrentHashMap<ChunkKey, Consumer<DataInputStream>> chunkCallbacks = new ConcurrentHashMap<>();
     public long lastPacketSent = 0;
     public long lastPacketReceived = 0;
+    public final BlockChangeOrder blockChangeOrder = new BlockChangeOrder();
     public final ConcurrentHashMap<ChunkKey, Consumer<DataInputStream>> entitiesCallbacks = new ConcurrentHashMap<>();
 
     public ExternalServerConnection() {
@@ -71,7 +72,10 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
         this.channel = channel;
     }
 
+    private boolean openedHere = false;
+
     public void sendMinecraftHandshake(String address, String secret, int port) {
+        openedHere = true;
         // MultiPaper start - Add support for Proxy Protocol
         if (io.papermc.paper.configuration.GlobalConfiguration.get() == null) {
             // Paper config hasn't been loaded yet, try again 100ms later
@@ -122,8 +126,12 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
         com.velocitypowered.natives.compression.VelocityCompressor compressor = com.velocitypowered.natives.util.Natives.compress.get().create(-1);
         channel.pipeline()
                 .addLast("packetsplitter", new MessageLengthDecoder())
+                .addLast("packetprepender", new MessageLengthEncoder());
+        if (MessageBootstrap.key != null) {
+            channel.pipeline().addLast("security", new puregero.multipaper.mastermessagingprotocol.secure.SecureChannelHandler(openedHere, MessageBootstrap.key));
+        }
+        channel.pipeline()
                 .addLast("decoder", new ExternalServerPacketDecoder())
-                .addLast("packetprepender", new MessageLengthEncoder())
                 .addLast("encoder", new ExternalServerPacketEncoder())
                 .addLast("packet_handler", new ExternalServerPacketHandler(this));
         if (splitter != null) channel.pipeline().remove(splitter); // MultiPaper - hands its buffered bytes to our decoder

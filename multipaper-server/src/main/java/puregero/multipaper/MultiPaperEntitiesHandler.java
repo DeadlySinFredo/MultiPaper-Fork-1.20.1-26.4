@@ -40,6 +40,7 @@ public class MultiPaperEntitiesHandler {
     public static boolean removingEntity = false;
     public static boolean takingItem = false;
     public static boolean modifyingPassengers = false;
+    public static boolean loadingEntity = false;
 
     public static Entity getControllingPassenger(Entity entity) {
         Entity controller = entity.getRootVehicle();
@@ -140,7 +141,9 @@ public class MultiPaperEntitiesHandler {
                 // Leaving our jurisdiction, do a full entity update to ensure the new external server has all the required info
                 if (!(entity instanceof ServerPlayer)) { // Ignore players as they aren't ticked by the new external server
                     onEntityUnlock(entity);
-                    MultiPaper.runSync(() -> MultiPaper.broadcastPacketToExternalServers(chunkTo.getChunkHolder().externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(entity)));
+                    MultiPaper.runSync(() -> {
+                        if (!isGone(entity)) MultiPaper.broadcastPacketToExternalServers(chunkTo.getChunkHolder().externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(entity));
+                    });
                     if (entity instanceof Mob mob) {
                         MultiPaper.runSync(() -> {
                             BlockPos goal = mob.getNavigation().getTargetPos();
@@ -166,13 +169,18 @@ public class MultiPaperEntitiesHandler {
                             MultiPaper.runSync(() -> toServer.getConnection().send(new EntityUpdatePacket(entity, net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket.of(entity))));
                         } else {
                             MultiPaper.runSync(() -> {
-                                EntityUpdateWithDependenciesPacket.sendVehicleAndPassengersPacketsRecursivelyToServers(entity, List.of(toServer));
+                                if (!isGone(entity)) EntityUpdateWithDependenciesPacket.sendVehicleAndPassengersPacketsRecursivelyToServers(entity, List.of(toServer));
                             });
                         }
                     });
                 }
             }
         }
+    }
+
+    /** Picked up, merged or killed in the meantime: there is nothing left to send. */
+    private static boolean isGone(Entity entity) {
+        return entity.getRemovalReason() != null && !entity.getRemovalReason().shouldSave();
     }
 
     public static void onEntityUnlock(Entity entity) {
@@ -230,12 +238,14 @@ public class MultiPaperEntitiesHandler {
                 ((ExternalPlayer) entity).updatingData = true;
             }
 
+            // Killed here while nobody owns the chunk: an older health that is still on its way must not bring it back to life
+            boolean staysDead = entity instanceof LivingEntity dead && !(entity instanceof Player) && dead.getHealth() <= 0 && !MultiPaper.isChunkExternal(MultiPaper.getChunkHolder(entity));
             entity.getEntityData().assignValues(setEntityDataPacket.packedItems());
             if (entity instanceof LivingEntity livingEntity) {
                 for (SynchedEntityData.DataValue<?> item : setEntityDataPacket.packedItems()) {
                     if (item.id() == LivingEntity.DATA_HEALTH_ID.id()) {
                         // Dumb CraftBukkit needs us to set the health using setHealth instead of simply updating the entity data
-                        livingEntity.setHealth((Float) item.value());
+                        livingEntity.setHealth(staysDead ? 0 : (Float) item.value());
                     }
                 }
             }
@@ -325,6 +335,18 @@ public class MultiPaperEntitiesHandler {
         } else {
             LOGGER.warn("Unhandled dependencies packet " + packet);
         }
+    }
+
+    /**
+     * Only the owner of a chunk tells the others about its entities. While nobody owns the chunk, every server applies damage
+     * itself, so it has to tell the others, or an entity killed here stays alive there.
+     */
+    public static void onHealthChange(LivingEntity entity) {
+        if (loadingEntity || entity instanceof Player || !shouldSyncEntity(entity)) return;
+        NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(entity);
+        if (newChunkHolder == null || newChunkHolder.externalOwner != null) return;
+        List<SynchedEntityData.DataValue<?>> health = List.of(SynchedEntityData.DataValue.create(LivingEntity.DATA_HEALTH_ID, entity.getHealth()));
+        MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new EntityUpdatePacket(entity, new ClientboundSetEntityDataPacket(entity.getId(), health)));
     }
 
     public static void onEntitySpawn(Entity entity) {

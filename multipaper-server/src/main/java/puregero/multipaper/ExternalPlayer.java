@@ -90,6 +90,11 @@ public class ExternalPlayer extends ServerPlayer {
     }
 
     @Override
+    public void dismountTo(double x, double y, double z) {
+        // The player's own server decides where the player gets out and sends the position
+    }
+
+    @Override
     public void tick() {
         // Don't tick
     }
