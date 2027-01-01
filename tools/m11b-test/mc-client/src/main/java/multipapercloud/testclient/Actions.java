@@ -13,7 +13,7 @@ import java.util.jar.JarFile;
  *
  * <p>Input lines: {@code !use x y z}, {@code !click slot [shift]}, {@code !close}, {@code !slot n on|off} (crafter), {@code !button n} (lectern), {@code !say text} (chat), {@code !dig x y z},
  * {@code !hotbar n}, {@code !drop} (the whole held stack), {@code !move x y z}, {@code !attack entityId},
- * {@code !respawn}. Output: {@code OPEN id}, {@code CONTENT id slot=item*count ...}, {@code POS x y z},
+ * {@code !interact entityId}, {@code !vehicle x y z} (the boat it steers), {@code !sneak}, {@code !respawn}. Output: {@code OPEN id}, {@code CONTENT id slot=item*count ...}, {@code POS x y z},
  * {@code RESPAWN}, {@code HEALTH n}.
  */
 final class Actions {
@@ -80,6 +80,11 @@ final class Actions {
                         ? types[i] == args[i].getClass().getField("TYPE").get(null) : types[i].isInstance(args[i]);
             }
             if (fits) {
+                Object protocol = get(session, "getPacketProtocol");
+                if (!"GAME".equals(get(protocol, "getOutboundState", "getState").toString())) {
+                    System.out.println("SKIPPED " + packet); // changing servers: the vanilla client sends nothing either
+                    return;
+                }
                 send.invoke(session, constructor.newInstance(args));
                 return;
             }
@@ -115,6 +120,10 @@ final class Actions {
             }
         }
         throw new IllegalStateException("no block position type");
+    }
+
+    private static Object vector(double x, double y, double z) throws Exception {
+        return Class.forName("org.cloudburstmc.math.vector.Vector3d").getMethod("from", double.class, double.class, double.class).invoke(null, x, y, z);
     }
 
     void command(String line) throws Exception {
@@ -160,6 +169,7 @@ final class Actions {
                 } else {
                     send("ServerboundMovePlayerPosPacket", true, x, y, z);
                 }
+                endTick();
             }
             case "attack" -> {
                 int id = Integer.parseInt(words[1]);
@@ -169,8 +179,50 @@ final class Actions {
                     send("ServerboundInteractPacket", id, constant("InteractAction", "ATTACK"), false);
                 }
             }
+            case "interact" -> {
+                int id = Integer.parseInt(words[1]);
+                if (type("InteractAction") != Void.class) {
+                    send("ServerboundInteractPacket", id, constant("InteractAction", "INTERACT"), constant("Hand", "MAIN_HAND"), false);
+                } else {
+                    send("ServerboundInteractPacket", id, constant("Hand", "MAIN_HAND"), vector(0, 0.3, 0), false);
+                }
+            }
+            case "vehicle" -> { // the client steers a boat or a horse itself and tells the server where it is
+                double x = Double.parseDouble(words[1]);
+                double y = Double.parseDouble(words[2]);
+                double z = Double.parseDouble(words[3]);
+                if (parameters("ServerboundMoveVehiclePacket") == 5) {
+                    send("ServerboundMoveVehiclePacket", x, y, z, 0F, 0F);
+                } else {
+                    send("ServerboundMoveVehiclePacket", vector(x, y, z), 0F, 0F, true);
+                }
+                endTick();
+            }
+            case "sneak" -> { // for a few ticks, the server only looks at it once per tick
+                for (boolean on : new boolean[] {true, false}) {
+                    if (parameters("ServerboundPlayerInputPacket") == 4) {
+                        send("ServerboundPlayerInputPacket", 0F, 0F, false, on);
+                    } else {
+                        send("ServerboundPlayerInputPacket", false, false, false, false, false, on, false);
+                        // 1.21.4 still goes by the older packet, which the vanilla client sends as well (gone in 1.21.6); the server ignores the entity id
+                        for (Object state : type("PlayerState").getEnumConstants()) {
+                            if (state.toString().equals(on ? "START_SNEAKING" : "STOP_SNEAKING")) send("ServerboundPlayerCommandPacket", 0, state);
+                        }
+                    }
+                    endTick();
+                    Thread.sleep(200);
+                }
+            }
             case "respawn" -> send("ServerboundClientCommandPacket", constant("ClientCommand", "RESPAWN", "PERFORM_RESPAWN"));
             default -> throw new IllegalArgumentException(line);
+        }
+    }
+
+    /** The vanilla client says so 20 times a second; since 26.4 a server takes only one position in between. */
+    private void endTick() throws Exception {
+        Class<?> packet = type("ServerboundClientTickEndPacket");
+        if (packet != Void.class) {
+            send.invoke(session, packet.getField("INSTANCE").get(null));
         }
     }
 
@@ -261,6 +313,7 @@ final class Actions {
             send("ServerboundAcceptTeleportationPacket", id);
         }
         loaded();
+        endTick();
         return String.format(java.util.Locale.ROOT, "POS %.1f %.1f %.1f", to[0], to[1], to[2]);
     }
 

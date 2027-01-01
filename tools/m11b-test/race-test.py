@@ -28,6 +28,7 @@ time.sleep(3)
 spots = [(1 + 3 * (i % 10), 110 + 3 * (i // 10)) for i in range(rounds)]
 failed = 0; random.seed(1)
 def pause(): time.sleep(random.random() * 0.15)
+when = ''
 def clear():
     for y in range(109, 109 + 3 * (rounds // 10 + 1), 3): servers[0](f'fill 0 {y} 0 31 {y + 2} 15 minecraft:air')
     time.sleep(1.5)
@@ -36,9 +37,10 @@ def check(name, a, z, wanted):
     global failed
     time.sleep(2.5)
     for i, s in enumerate(servers):
-        lost = sum(1 for x, y in spots if not all('passed' in s(c) for c in wanted(x, y)))
-        failed += lost
+        missing = {n: m for n, (x, y) in enumerate(spots) if (m := [k for k, c in enumerate(wanted(x, y)) if 'passed' not in s(c)])}
+        lost = len(missing); failed += lost
         print(f"  {'ok  ' if not lost else 'FAIL'} {name}, done on {names[a]}, seen on {names[i]}: {lost} of {rounds} lost", flush=True)
+        if lost: print(f'         round: missing parts {missing}, changed {when}', flush=True)
 clear()
 for a, z in ((0, 3), (1, 10)):
     s = servers[a]
@@ -49,8 +51,10 @@ for a, z in ((0, 3), (1, 10)):
     for x, y in spots:
         s(f'setblock {x} {y} {z} minecraft:barrel'); pause(); s(f'item replace block {x} {y} {z} container.0 with minecraft:diamond 5')
     check('barrel placed, then filled', a, z, lambda x, y: [f'execute if data block {x} {y} {z} Items[{{Slot:0b}}]'])
+    when = time.strftime('%H:%M:%S')
     for x, y in spots:
         for slot in (1, 2, 3): s(f'item replace block {x} {y} {z} container.{slot} with minecraft:emerald {slot}'); pause()
+    when += time.strftime(' to %H:%M:%S')
     check('three slots filled in a row', a, z, lambda x, y: [f'execute if data block {x} {y} {z} Items[{{Slot:{k}b}}]' for k in (0, 1, 2, 3)])
     clear()
 print('RACE TEST PASSED' if not failed else f'RACE TEST FAILED ({failed} lost)')

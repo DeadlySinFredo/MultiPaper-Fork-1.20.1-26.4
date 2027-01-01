@@ -85,7 +85,7 @@ Test (2026-12-16, lokal, Container `mpc-test-*`, nicht privilegiert, JDKs vom Ho
 
 - Sync-Test (`sync-test.sh`, RCON): Master und zwei Server starten, beide verbinden sich direkt miteinander, `/servers` zeigt beide. Ein Block, den s1 setzt, ist auf s2 sichtbar und umgekehrt, die Gegenprobe schlägt wie erwartet fehl. `save-all` schreibt die Region-Dateien beim Master. Bestanden.
 - Spieler-Test (`player-test.sh`): Velocity 4.4.1 (offline, Modern Forwarding) vor beiden Servern, zwei headless Clients (`tools/m11b-test/mc-client`, MCProtocolLib `1.20.6-2-SNAPSHOT`). alice tritt über Velocity bei und landet auf s1, bob tritt über den Forced Host `s2.mpc-test` auf s2 bei. MultiPaper-`/servers` zeigt je einen Spieler pro Server. Beide sehen sich gegenseitig in der Tab-Liste und als Spieler-Entity. Ein Schwein, das per RCON auf s1 neben alice erscheint, sieht bob auf s2. Die Server-Logs enthalten keine Exceptions außer dem bekannten SSL-Rauschen. Bestanden.
-- Grenze wie in 1.20.1: Ein Wechsel mit Velocitys `/server` zwischen zwei Servern desselben MultiPaper-Clusters wird abgewiesen („You are already logged in“). Velocity meldet sich beim neuen Server an, bevor es den alten verlässt, und MultiPaper lässt keinen zweiten Login zu, solange der Spieler auf einem anderen Server des Clusters ist. Spieler werden deshalb beim Beitritt auf einen Server verteilt (Forced Host oder Lastverteilung), nicht per `/server` umgezogen.
+- Grenze wie in 1.20.1: Ein Wechsel mit Velocitys `/server` zwischen zwei Servern desselben MultiPaper-Clusters wird abgewiesen („You are already logged in“). Velocity meldet sich beim neuen Server an, bevor es den alten verlässt, und MultiPaper lässt keinen zweiten Login zu, solange der Spieler auf einem anderen Server des Clusters ist. Spieler werden deshalb beim Beitritt auf einen Server verteilt (Forced Host oder Lastverteilung), nicht per `/server` umgezogen. **Behoben am 2026-12-30:** Der neue Server lässt den Login warten, bis der alte Server den Spieler gespeichert und abgegeben hat (`PlayerHandover`, höchstens 5 Sekunden). `/server` funktioniert seitdem innerhalb des Clusters. Darauf baut auch das Verschieben der Spieler beim Stoppen eines Servers auf (`PlayerEvacuation`).
 
 Ablauf: `tools/m11b-test/proxy-setup.sh <testordner> <velocity-ordner>`, `cluster.sh <testordner>`, `sync-test.sh`, `player-test.sh <testordner> <client-installordner> <velocity-ordner>`. Der Testordner braucht `master/master.jar` und `s1`, `s2` mit `server.jar` (Bundler-Jar), `eula.txt`, `server.properties` (online-mode aus, RCON an, Passwort `mpctest`) und `multipaper.yml` (`master-connection.master-address: mpc-test-master:35353`, `my-name`). Den Client baut `gradle -p tools/m11b-test/mc-client -Pmcpl=<MCProtocolLib-Version> installDist`.
 
@@ -302,3 +302,21 @@ Jars (`dist/26.4`, SHA-256):
 - `multipaper-master-2.12.3-26.4.jar`: `4c4d2e4092c8fa97b1ec0f41778ec0da7b257aa5be7c6a2a40a2ba9e4579721e`
 
 Offen: `/pardon` mit dem neuen Argument im Spiel prüfen; Test-Client ist ein Snapshot (kein MCProtocolLib-Release für 26.4).
+
+## Stand `-4` (2026-12-30 bis 2027-01-01)
+
+Neu in allen neun Linien: mehrere Master mit Übernahme (`server/cluster`), Passwort und Verschlüsselung (Noise NNpsk2, `mastermessagingprotocol/secure`), Plugin-Ordner auf dem Master (`PluginFolder`), Wechsel mit `/server` (`PlayerHandover`), Verschieben der Spieler beim Stoppen (`PlayerEvacuation`), `/tick sprint` auf allen Servern (ab 1.20.6). Der Master ist in allen Linien dieselbe Datei. Server und Master müssen zusammen aktualisiert werden.
+
+Behobene Fehler, die erst in den Dauertests auftraten:
+
+- **Zwei Server warten aufeinander:** Während der Hauptthread in `syncLoad` wartet, laufen nur Aufgaben des `mainThreadProcessor`. Antworten an andere Server, die auf anderem Weg in den Hauptthread kamen, standen still. Sie laufen jetzt alle über den `mainThreadProcessor`; Entity-Anfragen belegen keinen der 16 Lese-Plätze mehr.
+- **Abgebrochene Chunk-Erzeugung:** `NewChunkHolder.onChunkGenComplete` beendete `onCurrentChunkLoaded` beim Abbruch nicht. Der andere Server wartete 15 Sekunden.
+- **Absturz „Exception ticking world“:** Ein Netzwerk-Thread hat einen Chunk gelesen, während der Hauptthread ihn fertigstellte. Solche Chunks werden jetzt im Hauptthread gelesen.
+- **Chunk ohne Besitzer:** Gehört ein Chunk gerade keinem Server, hat jeder Server Schaden nur bei sich angewendet. Ein dort getötetes Tier lebte auf dem anderen Server weiter. Die Gesundheit wird jetzt gesendet, und eine ältere Nachricht belebt ein totes Tier nicht wieder.
+- **Boote, Loren, Aussteigen an der Grenze, Kolben, Trichter, schnelle Änderungen am selben Block:** siehe README, Abschnitt "New in the `-4` releases".
+
+Ergebnis der Tests mit den Dateien des Releases (Zwischenstand `m21`): 135 von 135 Spielertests (15 Arten, 9 Linien), 33 von 33 Master-Fälle, 9 von 9 Abgleiche des Plugin-Ordners, keine Absturzberichte. Ein Master-Fall (26.3, Passwort) lief beim ersten Mal nicht gültig, weil alte Container denselben Namen hatten, und bestand in der Wiederholung. Der Passwort-Fall für 1.20.1 wurde zuletzt mit `m17` geprüft.
+
+Lasttest mit SoulFire (60 Java- und 2 Bedrock-Spieler, drei Server): 1.21.1 und 26.2 im Mittel bei 20 TPS, alle Blockprüfungen richtig. Kurz nach dem gleichzeitigen Beitritt wurden 4 (1.21.1) und 13 (26.2) Test-Spieler mit "Flying is not enabled" getrennt. Dasselbe geschieht mit normalem Purpur 26.2 (3 Spieler) und nicht mit 20 Spielern: Die Test-Clients bleiben unter Last mitten im Sprung stehen. Auf Servern mit vielen gleichzeitigen Beitritten hilft `allow-flight=true`.
+
+Bekannt und beabsichtigt: Ein Server, der stoppt, während kein Master erreichbar ist, wartet auf einen Master. Deshalb zuerst die Server stoppen, dann die Master.

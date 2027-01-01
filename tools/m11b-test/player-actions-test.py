@@ -2,7 +2,7 @@
 What two players do by hand on two servers of one world: alice on s1, bob on s2 (through Velocity). Items are counted
 after every step: none may get lost or appear twice. checks: comma separated, default all. Needs a running cluster
 and Velocity as gameplay-test.sh sets them up. Prints PLAYER ACTIONS TEST PASSED/FAILED."""
-import os, re, socket, struct, subprocess, sys, threading, time
+import json, os, re, socket, struct, subprocess, sys, threading, time
 
 class Rcon:
     def __init__(self, host):
@@ -212,6 +212,42 @@ def worlds():
         p.server(f'execute in minecraft:overworld run tp {p.name} 8.5 100 8.5'); time.sleep(2)
         check(f'{p.name} is back in the overworld on both', all('overworld' in s(f'data get entity {p.name} Dimension') for s in (s1, s2)))
 
+def jockeys():
+    """Animals that ride each other, near the border of both servers, while players keep changing worlds: a server must never build a circle of riders."""
+    print('riding animals and world changes:')
+    J = {'the_nether': ('hoglin', 'piglin'), 'the_end': ('chicken', 'zombie'), 'overworld': ('spider', 'skeleton')}
+    for d in ('the_nether', 'the_end'):
+        for s in (s1, s2): s(f'execute in minecraft:{d} run forceload add 0 0 31 31')
+    time.sleep(4)
+    for d in ('the_nether', 'the_end'): s1(f'execute in minecraft:{d} run fill 0 99 0 31 99 31 minecraft:stone'); s1(f'execute in minecraft:{d} run fill 0 100 0 31 103 31 minecraft:air')
+    for rep in range(int(os.environ.get('REP', '3'))):
+        for d, (a, b) in J.items():
+            e = f'execute in minecraft:{d} run '
+            alice.server(e + 'tp alice 4.5 100 8.5'); bob.server(e + 'tp bob 27.5 100 8.5'); time.sleep(1.5)
+            for i in range(6):
+                (s1, s2)[i % 2](e + f'summon minecraft:{a} {10 + 2 * i}.5 100 {4 + 4 * i % 24}.5 {{Tags:["mpjock"],PersistenceRequired:1b,Passengers:[{{id:"minecraft:{b}",PersistenceRequired:1b,Tags:["mpjock"],Passengers:[{{id:"minecraft:silverfish",PersistenceRequired:1b,Tags:["mpjock"]}}]}}]}}')
+            for x in (6, 26, 15, 40, 2):
+                (s1, s2)[x % 2](e + f'execute as @e[tag=mpjock,type=minecraft:{a}] at @s run tp @s {x}.5 100 ~'); time.sleep(0.4)
+            alice.server(e + 'tp alice 27.5 100 24.5'); bob.server(e + 'tp bob 4.5 100 24.5'); time.sleep(1)
+        # the same in ground that nobody keeps loaded: it is unloaded with the riders on it when the players leave, and loaded again in the next round
+        for d, (a, b) in J.items():
+            e = f'execute in minecraft:{d} run '
+            alice.server(e + 'tp alice -60.5 120 40.5'); bob.server(e + 'tp bob -28.5 120 40.5'); time.sleep(2.5)
+            for s in (s1, s2): s(e + 'fill -72 119 30 -16 119 50 minecraft:stone')
+            for i in range(6):
+                (s1, s2)[i % 2](e + f'summon minecraft:{a} {-66 + 8 * i}.5 120 {34 + 2 * i}.5 {{Tags:["mpjock"],PersistenceRequired:1b,Passengers:[{{id:"minecraft:{b}",PersistenceRequired:1b,Tags:["mpjock"]}}]}}')
+            alice.server(e + 'tp alice -28.5 120 46.5'); bob.server(e + 'tp bob -60.5 120 46.5'); time.sleep(1 + rep % 3)
+            if rep % 2: alice.server(e + 'tp alice 400.5 120 40.5'); time.sleep(1.5)
+        ok = True
+        for s in (s1, s2):
+            try: ok = ok and 'players online' in s('list')
+            except Exception as x: ok = False
+        if not check(f'round {rep + 1}: both servers still run', ok): break
+        for s in (s1, s2):
+            for d in J: s(f'execute in minecraft:{d} run kill @e[tag=mpjock,limit=40]')
+    for p in (alice, bob): p.server(f'execute in minecraft:overworld run tp {p.name} 8.5 100 8.5')
+    time.sleep(2)
+
 def bans():
     print('ban, pardon, whitelist, op:')
     s1('ban mallory test'); check('ban on s1 is known on s2', until(lambda: 'mallory' in s2('banlist players').lower()), s2('banlist players')[:120])
@@ -314,13 +350,228 @@ def tps():
         pages = [l for l in p.lines[n:] if l.startswith('SLOT')]
         check('turning the page brings fresh values of both servers', bool(pages) and all(t in pages[-1] for t in ('s1', 's2', 'MSPT', 'RAM')) and 'not responding' not in pages[-1], (pages or ['no update'])[-1][:200])
         if pages: print('       ' + ''.join(re.findall(r"content='([^']*)'", pages[-1])).replace('~', ' ')[:420])
-        time.sleep(2.5); n = len(p.lines); p.do('!button 1'); time.sleep(1); check(f'{p.name} turns back, refreshed again', any(l == 'DATA 0' for l in p.lines[n:]) and any(l.startswith('SLOT') for l in p.lines[n:]), p.lines[n:][-2:])
+        # a refresh with the very same values (idle server, one decimal) sends no new book: then turn once more
+        for _ in range(4):
+            time.sleep(2.5); n = len(p.lines); p.do('!button 1'); back = until(lambda: any(l == 'DATA 0' for l in p.lines[n:]), 6); fresh = until(lambda: any(l.startswith('SLOT') for l in p.lines[n:]), 2)
+            if fresh or not back: break
+            p.do('!button 2')
+        check(f'{p.name} turns back, refreshed again', back and fresh, p.lines[n:][-2:])
         n = len(p.lines); p.do('!button 3'); time.sleep(0.7); p.do('!close'); check('the book cannot be taken', held(p, 'written_book') == 0)
         n = len(p.lines); p.do('tps'); p.wait('OPEN', 5, n); time.sleep(0.5); p.do('!click 0'); time.sleep(0.5); p.do('!close'); time.sleep(1); check('nor clicked out by a modified client', held(p, 'written_book') == 0 and ground(p.server, 'written_book') == 0)
         n = len(p.lines); p.do('tps mem'); check('/tps mem still answers as text', p.wait('CHAT', 5, n))
     check('the console gets text', 'TPS' in s1('tps'), s1('tps')[:80]); s2('deop bob'); s1('deop alice')
 
-ALL = [chat, tps, chests, rush, cursor, quickquit, hop, drops, blocks, hands, crafter, death, worlds, ticks, fireball, bans]
+def owners(p):
+    """the chunk owners west to east of the player as its server sees them: aqua its own, red another server's; the player itself is \u25a0, or ? where the container has no such character"""
+    n = len(p.lines); p.do('mpmap'); p.wait('CHAT', 5, n); time.sleep(1)
+    def runs(c):
+        if isinstance(c, str): c = {'text': c}
+        for token in c.get('text', '').split():
+            if token in '+?\u25a0': yield token, c.get('color')
+        for e in c.get('extra', []): yield from runs(e)
+    for line in p.lines[n:]:
+        if line.startswith('CHAT') and ('\u25a0' in line or '? ' in line): return [color for _, color in runs(json.loads(line[5:]))]
+    return []
+
+def passed(s, condition): return 'passed' in s('execute if ' + condition)
+def everywhere(condition, seconds=10): return until(lambda: passed(s1, condition) and passed(s2, condition), seconds)
+def flat(x):
+    s1(f'fill {x - 16} 99 -5 {x - 1} 99 20 minecraft:stone'); s2(f'fill {x} 99 -5 {x + 15} 99 20 minecraft:stone')
+    s1(f'fill {x - 16} 100 -5 {x - 1} 106 20 minecraft:air'); s2(f'fill {x} 100 -5 {x + 15} 106 20 minecraft:air'); time.sleep(1); both('kill @e[type=minecraft:item]')
+
+def border():
+    """alice and bob each own the chunks around them, side by side; returns the x where bob's begin. None if there is no border"""
+    s1('op alice'); s2('op bob'); s1('gamemode creative alice'); s2('gamemode creative bob')
+    for base in (1000, 3000, 5000): # the chunks between the two may be shared out like a patchwork: look for a straight border somewhere else then
+        s1(f'tp alice {base}.5 100 8.5'); s2(f'tp bob {base + 160}.5 100 8.5'); time.sleep(12) # chunks 58 to 66 and 68 to 76 tick
+        s1(f'tp alice {base + 48}.5 100 8.5'); time.sleep(4); s2(f'tp bob {base + 96}.5 100 8.5'); time.sleep(6)
+        row = owners(alice); at = [i for i in range(1, len(row)) if row[i - 1:i + 1] == ['aqua', 'red']]
+        if len(at) == 1: break
+        print('       no straight border at', base, row)
+    if not check('the two servers own chunks side by side', len(at) == 1, row): return None
+    x = ((base + 48) // 16 - 8 + at[0]) * 16; row = owners(bob); first = (base + 96) // 16 - 8
+    check('both agree on the border', len(row) == 17 and [row[x // 16 - 1 - first], row[x // 16 - first]] == ['red', 'aqua'], row); print(f'       border at x={x}')
+    flat(x); s1(f'tp alice {x - 12}.5 100 14.5'); s2(f'tp bob {x + 12}.5 100 14.5'); time.sleep(2)
+    return x
+
+def machines():
+    print('machines across the border of two servers:')
+    x = border()
+    if x is None: return
+    # d = 1: from s1 to s2, d = -1: back. at(n): n blocks behind the border, seen from the side the machine starts on
+    for d, s, o, z in ((1, s1, s2, 1), (-1, s2, s1, 8)):
+        at = lambda n: x + n if d == 1 else x - 1 - n
+        east, way = ('east', 's1 -> s2') if d == 1 else ('west', 's2 -> s1')
+        o(f'setblock {at(2)} 100 {z} minecraft:redstone_lamp')
+        for n in (-2, -1): s(f'setblock {at(n)} 100 {z} minecraft:redstone_wire')
+        for n in (0, 1): o(f'setblock {at(n)} 100 {z} minecraft:redstone_wire')
+        time.sleep(0.5); s(f'setblock {at(-3)} 100 {z} minecraft:redstone_block')
+        check(f'{way}: a redstone line lights the lamp behind the border', everywhere(f'block {at(2)} 100 {z} minecraft:redstone_lamp[lit=true]'))
+        s(f'setblock {at(-3)} 100 {z} minecraft:air'); check(f'{way}: and turns it off', everywhere(f'block {at(2)} 100 {z} minecraft:redstone_lamp[lit=false]'))
+        # a repeater faces the side its signal comes from
+        s(f'setblock {at(-1)} 100 {z + 1} minecraft:repeater[facing={"west" if d == 1 else "east"}]'); o(f'setblock {at(0)} 100 {z + 1} minecraft:redstone_lamp'); time.sleep(0.5)
+        s(f'setblock {at(-2)} 100 {z + 1} minecraft:redstone_block'); check(f'{way}: a repeater at the border', everywhere(f'block {at(0)} 100 {z + 1} minecraft:redstone_lamp[lit=true]'))
+        s(f'setblock {at(-2)} 100 {z + 1} minecraft:air'); time.sleep(0.5)
+        s(f'setblock {at(-3)} 100 {z + 3} minecraft:sticky_piston[facing={east}]'); s(f'setblock {at(-2)} 100 {z + 3} minecraft:gold_block'); s(f'setblock {at(-1)} 100 {z + 3} minecraft:diamond_block'); time.sleep(0.5)
+        s(f'setblock {at(-3)} 101 {z + 3} minecraft:redstone_block')
+        check(f'{way}: a piston pushes a block over the border', everywhere(f'block {at(0)} 100 {z + 3} minecraft:diamond_block') and everywhere(f'block {at(-1)} 100 {z + 3} minecraft:gold_block'))
+        s(f'setblock {at(-3)} 101 {z + 3} minecraft:air'); check(f'{way}: the sticky piston takes back the one block it holds', everywhere(f'block {at(-2)} 100 {z + 3} minecraft:gold_block') and everywhere(f'block {at(0)} 100 {z + 3} minecraft:diamond_block'), [[b for n in range(-3, 2) for b in ('sticky_piston', 'piston_head', 'moving_piston', 'gold_block', 'diamond_block', 'air') if passed(t, f'block {at(n)} 100 {z + 3} minecraft:{b}')] for t in (s1, s2)])
+        s(f'setblock {at(-2)} 100 {z + 5} minecraft:water'); check(f'{way}: water flows over the border', everywhere(f'block {at(2)} 100 {z + 5} minecraft:water', 20)); s(f'setblock {at(-2)} 100 {z + 5} minecraft:air')
+        check(f'{way}: and dries up again', everywhere(f'block {at(2)} 100 {z + 5} minecraft:air', 20))
+    flat(x); print('hoppers across the border:')
+    for d, s, o, z in ((1, s1, s2, 2), (-1, s2, s1, 6)):
+        at = lambda n: x + n if d == 1 else x - 1 - n
+        east, way = ('east', 's1 -> s2') if d == 1 else ('west', 's2 -> s1')
+        o(f'setblock {at(0)} 100 {z} minecraft:chest'); s(f'setblock {at(-1)} 101 {z} minecraft:chest'); s(f'item replace block {at(-1)} 101 {z} container.0 with minecraft:diamond 20'); time.sleep(0.5)
+        s(f'setblock {at(-1)} 100 {z} minecraft:hopper[facing={east}]')
+        until(lambda: chest(s1, at(0), 100, z) == 20 == chest(s2, at(0), 100, z), 25); time.sleep(1)
+        got = [chest(s1, at(0), 100, z), chest(s2, at(0), 100, z), chest(s1, at(-1), 101, z), chest(s1, at(-1), 100, z, slots=5), ground(s1)]
+        check(f'{way}: a hopper pushes 20 diamonds into the chest behind the border', got == [20, 20, 0, 0, 0], f'target s1/s2, source, hopper, ground: {got}')
+    # a double chest with one half on each server, a hopper under one half
+    for z, half in ((10, 's1'), (13, 's2')):
+        s1(f'setblock {x - 1} 101 {z} minecraft:chest[facing=north,type=left]')
+        everywhere(f'block {x - 1} 101 {z} minecraft:chest')  # a half that does not see the other one stays a single chest
+        s2(f'setblock {x} 101 {z} minecraft:chest[facing=north,type=right]'); time.sleep(1)
+        shape = [passed(s, f'block {x - 1} 101 {z} minecraft:chest[type=left]') and passed(s, f'block {x} 101 {z} minecraft:chest[type=right]') for s in (s1, s2)]
+        if not check('a double chest stands on the border', all(shape), shape): continue
+        s1(f'item replace block {x - 1} 101 {z} container.0 with minecraft:diamond 9'); s2(f'item replace block {x} 101 {z} container.0 with minecraft:diamond 11'); time.sleep(1)
+        s, hx = (s1, x - 1) if half == 's1' else (s2, x); s(f'setblock {hx} 99 {z} minecraft:chest'); s(f'setblock {hx} 100 {z} minecraft:hopper[facing=down]')
+        until(lambda: chest(s1, hx, 99, z) == 20 == chest(s2, hx, 99, z), 40); time.sleep(1)
+        got = [chest(s1, hx, 99, z), chest(s2, hx, 99, z), chest(s1, x - 1, 101, z), chest(s1, x, 101, z), chest(s1, hx, 100, z, slots=5), ground(s1)]
+        check(f'a hopper under the half of {half} empties the whole double chest', got == [20, 20, 0, 0, 0, 0], f'target s1/s2, halves, hopper, ground: {got}')
+    flat(x)
+
+def place(s, who):
+    m = re.search(r'\[(-?[\d.]+)d, ', s(f'data get entity {who if who in ("alice", "bob") else f"@e[tag={who},limit=1]"} Pos')); return float(m[1]) if m else None
+def count(s, tag):
+    s('scoreboard objectives add mpcount dummy'); s(f'execute store result score {tag} mpcount if entity @e[tag={tag}]')
+    m = re.search(r'has (\d+)', s(f'scoreboard players get {tag} mpcount')); return int(m[1]) if m else 0
+
+def vehicles():
+    print('riding across the border of two servers:')
+    x = border()
+    if x is None: return
+    s1(f'summon minecraft:oak_boat {x - 14} 103 14 {{Tags:["mpprobe"]}}'); time.sleep(0.5); boat = 'oak_boat' if passed(s1, 'entity @e[tag=mpprobe]') else 'boat'; both('kill @e[tag=mpprobe]')
+    for z in (2, 5, 8):
+        for s, a, b in ((s1, x - 14, x - 1), (s2, x, x + 13)):
+            s(f'fill {a} 99 {z} {b} 99 {z} minecraft:redstone_block'); s(f'fill {a} 100 {z} {b} 100 {z} minecraft:powered_rail[shape=east_west,powered=true]')
+        for s, a in ((s1, x - 15), (s2, x + 14)): s(f'setblock {a} 100 {z} minecraft:stone')
+    time.sleep(1); i = 0
+    for d, s, o, p in ((1, s1, s2, alice), (-1, s2, s1, bob)):
+        way = 's1 -> s2' if d == 1 else 's2 -> s1'; start = x - 8 if d == 1 else x + 7; over = lambda v: v is not None and (v > x + 3 if d == 1 else v < x - 3)
+        for z, kind, what in ((2, 'minecart', 'an empty minecart'), (5, 'chest_minecart', 'a chest minecart'), (8, 'minecart', 'a minecart with a pig')):
+            i += 1; tag = f'mpcart{i}'; extra = ',Passengers:[{id:"minecraft:pig",Tags:["mppig%d"]}]' % i if 'pig' in what else ''
+            s(f'summon minecraft:{kind} {start}.5 100.1 {z}.5 {{Tags:["{tag}"],Motion:[{0.4 * d},0.0,0.0]{extra}}}')
+            if 'chest' in what: s(f'item replace entity @e[tag={tag}] container.3 with minecraft:diamond 6')
+            seen = [False, False]; end = time.time() + 12
+            while time.time() < end and not all(seen):
+                for k, t in enumerate((s1, s2)): seen[k] = seen[k] or over(place(t, tag))
+            time.sleep(1); n = [count(s1, tag), count(s2, tag)]
+            check(f'{way}: {what} rolls over the border', all(seen) and n == [1, 1], f'over the border on s1/s2: {seen}, there {n} times, at {place(s1, tag)} / {place(s2, tag)}')
+            if extra: got = [t(f'data get entity @e[tag={tag},limit=1] Passengers[0].Tags') for t in (s1, s2)]; check(f'{way}: the pig still sits in it', all('mppig' in g for g in got) and [count(s1, f'mppig{i}'), count(s2, f'mppig{i}')] == [1, 1], got)
+            if 'chest' in what: got = [t(f'data get entity @e[tag={tag},limit=1] Items') for t in (s1, s2)]; check(f'{way}: with its 6 diamonds', all('diamond' in g and re.search(r'ount: 6', g) for g in got), got)
+            both(f'kill @e[tag=mppig{i}]'); both(f'kill @e[tag={tag}]'); time.sleep(0.5); both('kill @e[type=minecraft:item]')
+        # a player in a minecart: the server moves it, the owner of the cart changes on the way
+        tag = f'mpride{i}'; riding = lambda t, w: w in t(f'data get entity {p.name} RootVehicle.Entity.Tags'); state = lambda: [t(f'data get entity {p.name} RootVehicle')[:140] for t in (s1, s2)]
+        p.server(f'gamemode survival {p.name}'); p.server(f'tp {p.name} {start}.5 100 3.5'); time.sleep(1); n = len(p.lines); s(f'summon minecraft:minecart {start}.5 100.1 2.5 {{Tags:["{tag}"]}}')
+        if check(f'{p.name} sees the minecart', p.wait('ENTITY MINECART', 8, n)):
+            entity = [l for l in p.lines[n:] if l.startswith('ENTITY MINECART')][-1].split()[-1]; time.sleep(0.7); p.do('!interact ' + entity)
+            check(f'{p.name} gets in by hand', until(lambda: riding(p.server, tag), 5), state())
+            s(f'data modify entity @e[tag={tag},limit=1] Motion set value [{0.4 * d}d,0.0d,0.0d]')
+            ok = until(lambda: over(place(s1, p.name)) and over(place(s2, p.name)), 12); check(f'{way}: {p.name} rides over the border', ok, f'{place(s1, p.name)} / {place(s2, p.name)}, cart {place(s1, tag)} / {place(s2, tag)}')
+            check(f'{p.name} still sits in it, one cart on each server', riding(p.server, tag) and [count(s1, tag), count(s2, tag)] == [1, 1], state())
+            p.do('!sneak'); check(f'{p.name} gets out', until(lambda: not riding(p.server, tag), 5))
+        both(f'kill @e[tag={tag}]'); time.sleep(3.5) # nobody gets in again within 3 seconds after getting out
+        # a boat: the client steers it
+        tag = f'mpboat{i}'; side = 11 if d == 1 else 13; p.server(f'tp {p.name} {start}.5 100 {side + 1}.5'); time.sleep(1); n = len(p.lines); s(f'summon minecraft:{boat} {start}.5 100 {side}.5 {{Tags:["{tag}"]}}')
+        if check(f'{p.name} sees the boat', until(lambda: any(l.startswith('ENTITY') and 'BOAT' in l for l in p.lines[n:]), 8)):
+            entity = [l for l in p.lines[n:] if l.startswith('ENTITY') and 'BOAT' in l][-1].split()[-1]; time.sleep(0.7); p.do('!interact ' + entity)
+            check(f'{p.name} gets into the boat', until(lambda: riding(p.server, tag), 5), state())
+            for step in range(1, 57): p.do(f'!vehicle {start + 0.5 + d * step * 0.25:.2f} 100 {side}.5'); time.sleep(0.05)
+            goal = start + 0.5 + d * 14; near = lambda v: v is not None and abs(v - goal) < 1
+            ok = until(lambda: all(near(place(t, w)) for t in (s1, s2) for w in (tag, p.name)), 5)
+            check(f'{way}: {p.name} rows over the border, boat and player on both servers', ok, f'goal {goal}, boat {place(s1, tag)} / {place(s2, tag)}, player {place(s1, p.name)} / {place(s2, p.name)}')
+            check(f'{p.name} still sits in the boat, one boat on each server', riding(p.server, tag) and [count(s1, tag), count(s2, tag)] == [1, 1], [count(s1, tag), count(s2, tag), state()])
+            p.do('!sneak'); check(f'{p.name} gets out of the boat', until(lambda: not riding(p.server, tag), 5))
+        both(f'kill @e[tag={tag}]'); p.server(f'gamemode creative {p.name}'); p.server(f'tp {p.name} {x - 12 if d == 1 else x + 12}.5 100 14.5'); time.sleep(1)
+
+def portals():
+    print('portals:')
+    over, nether = 'execute in minecraft:overworld run ', 'execute in minecraft:the_nether run '
+    dims = lambda p: [t(f'data get entity {p.name} Dimension') for t in (s1, s2)]; both_in = lambda p, dim: all(dim in g for g in dims(p))
+    for i, (p, q, o) in enumerate(((alice, bob, s2), (bob, alice, s1))):
+        # the portal stands in a chunk of the other server: q is there first
+        s = p.server; x = 3000 + 800 * i; o(f'gamemode creative {q.name}'); s(f'gamemode creative {p.name}'); o(over + f'tp {q.name} {x}.5 100 12.5'); time.sleep(8)
+        o(f'fill {x - 8} 99 0 {x + 8} 99 15 minecraft:stone'); o(f'fill {x - 8} 100 0 {x + 8} 106 15 minecraft:air')
+        o(f'fill {x - 1} 100 5 {x + 2} 104 5 minecraft:obsidian'); o(f'fill {x} 101 5 {x + 1} 103 5 minecraft:nether_portal[axis=x]'); time.sleep(1)
+        s(over + f'tp {p.name} {x}.5 100 8.5'); time.sleep(5); s(f'tp {p.name} {x}.5 101 5.5'); time.sleep(0.3); p.do(f'!move {x}.6 101 5.5')
+        if check(f'{p.name} goes through a portal in a chunk of the other server', until(lambda: both_in(p, 'the_nether'), 25), dims(p)):
+            time.sleep(3); m = re.findall(r'(-?[\d.]+)d', s(f'data get entity {p.name} Pos')); bx, by, bz = (int(float(v) // 1) for v in m)
+            gates = lambda t: [(bx + a, bz + b) for a in (-1, 0, 1) for b in (-1, 0, 1) if 'passed' in t(nether + f'execute if block {bx + a} {by} {bz + b} minecraft:nether_portal')]
+            check(f'{p.name} arrives at a portal', bool(gates(s)), (bx, by, bz)); o(nether + f'forceload add {bx - 16} {bz - 16} {bx + 16} {bz + 16}'); check('the other server has the new portal too', until(lambda: gates(o), 15), (bx, by, bz))
+            if gates(s): # out and in again, the way home
+                gx, gz = gates(s)[0]; s(nether + f'tp {p.name} {gx + 0.5} {by + 30} {gz + 0.5}'); time.sleep(17); s(nether + f'tp {p.name} {gx + 0.5} {by} {gz + 0.5}'); time.sleep(0.3); p.do(f'!move {gx + 0.6:.1f} {by} {gz + 0.5}')
+                check(f'{p.name} comes home through it', until(lambda: both_in(p, 'overworld'), 25), [dims(p), 'portal there on its server/the other', gates(s), gates(o)]); back = place(s, p.name); check('to the portal it came from', back is not None and abs(back - x) < 4, f'{back} instead of {x}')
+        # a cow on its own
+        s(over + f'tp {p.name} {x + 5}.5 100 12.5'); time.sleep(3); tag = f'mpcow{i}'; s(over + f'summon minecraft:cow {x + 1}.0 101 5.5 {{Tags:["{tag}"],PersistenceRequired:1b}}'); time.sleep(1)
+        here = lambda t, where, at: 'passed' in t(where + f'execute positioned {at} 80 0 if entity @e[tag={tag},distance=..150]')
+        check('a cow in the portal leaves the overworld on both servers', until(lambda: not here(s1, over, x) and not here(s2, over, x), 25), [count(s1, tag), count(s2, tag)])
+        check('and is in the nether once', until(lambda: here(s1, nether, x // 8) or here(s2, nether, x // 8), 10) and max(count(s1, tag), count(s2, tag)) == 1, [count(s1, tag), count(s2, tag)])
+        # the end portal
+        o(over + f'setblock {x - 5} 100 3 minecraft:end_portal'); time.sleep(1); s(f'tp {p.name} {x - 5}.5 100 3.5'); time.sleep(0.3); p.do(f'!move {x - 5}.6 100 3.5')
+        check(f'{p.name} goes through an end portal', until(lambda: both_in(p, 'the_end'), 15), dims(p)); o(over + f'setblock {x - 5} 100 3 minecraft:air'); s(over + f'tp {p.name} {x}.5 100 12.5')
+        check(f'{p.name} is back in the overworld', until(lambda: both_in(p, 'overworld'), 10), dims(p)); both(f'kill @e[tag={tag}]')
+
+def sprint():
+    print('/tick sprint:')
+    if 'nknown' in s1('tick query') or 'ncorrect' in s1('tick query'): print('  --   not in this version'); return
+    now = lambda s: int(re.findall(r'\d+', s('time query gametime'))[-1]); runs = lambda s: 'sprint' in s('tick query').lower()
+    for s, o, name in ((s1, s2, 's1'), (s2, s1, 's2')):
+        a = [now(s1), now(s2)]; begin = time.time(); s('tick sprint 4000'); time.sleep(0.3); other = runs(o); until(lambda: not runs(s1) and not runs(s2), 90); took = time.time() - begin; b = [now(s1), now(s2)]
+        check(f'a sprint of 4000 ticks started on {name} runs on both servers', other and all(4000 <= after - before <= 4000 + took * 20 + 60 for before, after in zip(a, b)) and abs(b[0] - b[1]) < 60, f'the other one sprints: {other}, {a} -> {b} in {took:.1f} s')
+    s1('tick sprint 720000'); time.sleep(1); s2('tick sprint stop'); check('a sprint is stopped from the other server', until(lambda: not runs(s1) and not runs(s2), 5), s1('tick query')[:80])
+
+def restart():
+    """a plugin appears in the folder of the master: operators are told in the chat, on both servers, once"""
+    print('restart message:')
+    folder = os.path.join(os.path.dirname(os.path.realpath(out)), 'master/synced-server-files/plugins'); jar = folder + '/RestartMessage.jar'
+    said = lambda p: [l for l in p.lines if 'needs a restart' in l]
+    s1('op alice'); s2('deop bob'); os.makedirs(folder, exist_ok=True)
+    open(jar, 'wb').write(b'not loaded before a restart')
+    check('the operator on s1 is told which server and which plugin', until(lambda: said(alice), 60) and 's1' in said(alice)[0] and 'RestartMessage' in said(alice)[0], (said(alice) or alice.lines)[-2:])
+    time.sleep(35); check('only once', len(said(alice)) == 1, said(alice)); check('a player who is no operator is not told', not said(bob), said(bob))
+    s2('op bob'); check('someone who becomes operator later is told as well', until(lambda: said(bob), 40) and 's2' in said(bob)[0], (said(bob) or bob.lines)[-2:])
+    os.replace(jar, os.path.dirname(folder) + '/../RestartMessage.gone'); time.sleep(50); bob.quit(); n = len(alice.lines); bob.join(); time.sleep(25)
+    check('nothing more once the plugins are as before', not said(bob) and len(said(alice)) == 1, said(bob) + said(alice)); s1('deop alice'); s2('deop bob')
+
+def switching():
+    """bob changes between the servers with /server of Velocity while he plays: nothing of his gets lost or doubled"""
+    print('changing servers with /server:'); clean(); s1('tp alice 20.5 100 20.5'); s2('tp bob 6.5 100 20.5'); s2('give bob minecraft:diamond 20'); time.sleep(2); times = []; both('tag @a remove mpcount')
+    for i in range(8):
+        old, new, name = ((s2, s1, 's1'), (s1, s2, 's2'))[i % 2]; n = len(bob.lines); begin = time.time(); bob.do(f'server {name}')
+        if i > 1: time.sleep(0.03 * i); bob.do('!drop')
+        moved = until(lambda: 'bob' in new('data get entity bob Health') and 'Tried to' not in ''.join(bob.lines[n:]) and new('tag bob add mpcount').startswith('Added'), 12); times.append(round(time.time() - begin, 1)); bob.server = new; new('tag bob remove mpcount')
+        refused = [l for l in bob.lines[n:] if 'DISCONNECTED' in l or 'Unable to connect' in l]
+        if not check(f'change {i + 1} to {name}', moved and not refused and bob.p.poll() is None, refused or bob.lines[n:][-3:]): return
+        time.sleep(1.5); lying = ground(s1); check('20 diamonds stay 20', held(bob) + lying == 20 and ground(s2) == lying, f'{held(bob)} held, {lying} and {ground(s2)} on the ground')
+    print('       seconds:', times)
+    alice.do('!say after'); check('chat goes on', bob.wait(('PLAYERCHAT after', 'CHAT after'), 5), bob.lines[-3:])
+
+def stopping():
+    """s2 stops while bob is on it and alice on s1: bob goes on to s1 with his things, s2 saves its worlds"""
+    print('stopping a server with players on it:'); clean(); s2('give bob minecraft:diamond 7')
+    s2('tp bob 1008.5 100 1008.5'); time.sleep(6)
+    check('bob builds far away from alice', 'Changed' in until(lambda: (lambda r: r if 'Changed' in r else '')(s2('setblock 1008 100 1010 minecraft:gold_block')), 20))
+    n = len(bob.lines); subprocess.run(['docker', 'stop', '-t', '60', 'mpc-test-s2'], capture_output=True); log = subprocess.run(['docker', 'logs', 'mpc-test-s2'], capture_output=True, text=True); log = log.stdout + log.stderr
+    check('s2 saves its worlds', 'Saving worlds' in log and 'Exception stopping' not in log, log[-300:])
+    s1('forceload add 1008 1010'); check('the last block is on s1', until(lambda: 'passed' in s1('execute if block 1008 100 1010 minecraft:gold_block'), 20)); check('alice is still online', 'alice' in s1('list'), s1('list'))
+    check('bob is told that he is moved', any('you are moved to s1' in l for l in bob.lines[n:]), bob.lines[n:][-3:])
+    check('bob plays on on s1', bob.p.poll() is None and not any(l.startswith('DISCONNECTED') for l in bob.lines[n:]) and until(lambda: 'bob' in s1('list'), 10), bob.lines[n:][-3:])
+    items = re.search(r'(\d+) (?:matching )?item', s1('clear bob minecraft:diamond 0')); check('with everything he had', items and items[1] == '7', s1('clear bob minecraft:diamond 0'))
+    where = [float(x) for x in re.findall(r'(-?\d+\.\d+)d', s1('data get entity bob Pos'))]; check('and in the same place', len(where) == 3 and abs(where[0] - 1008.5) < 2 and abs(where[2] - 1008.5) < 2, where)
+    alice.do('!say still'); check('and reads the chat', bob.wait(('PLAYERCHAT still', 'CHAT still'), 5, n), bob.lines[n:][-3:])
+
+ALL = [chat, tps, chests, rush, cursor, quickquit, hop, drops, blocks, hands, crafter, death, worlds, ticks, fireball, bans, machines, vehicles, jockeys, portals, sprint, switching, restart, stopping]
 try:
     for f in ALL:
         if only and f.__name__ not in only: continue
