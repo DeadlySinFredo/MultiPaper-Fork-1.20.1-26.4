@@ -26,12 +26,19 @@ public class SetCompressionPacket extends ExternalServerPacket {
 
     @Override
     public void handle(ExternalServerConnection connection) {
-        connection.getChannel().pipeline()
-                .addFirst("decompresser", switch (compressionType) {
-                    case ZLIB_COMPRESSION -> createZlibCompressionDecoder();
-                    case ZSTD_COMPRESSION -> createZstdCompressionDecoder();
-                    default -> throw new IllegalArgumentException("Unknown compression type of " + compressionType);
-                })
+        io.netty.channel.ChannelHandler decompresser = switch (compressionType) {
+            case ZLIB_COMPRESSION -> createZlibCompressionDecoder();
+            case ZSTD_COMPRESSION -> createZstdCompressionDecoder();
+            default -> throw new IllegalArgumentException("Unknown compression type of " + compressionType);
+        };
+        io.netty.channel.ChannelPipeline pipeline = connection.getChannel().pipeline();
+        if (pipeline.get("security") != null) {
+            // Encrypted bytes do not compress, so this goes between the encryption and the packets
+            pipeline.addAfter("security", "decompresser", decompresser)
+                    .addAfter("decompresser", "splitter", new MessageLengthDecoder());
+            return;
+        }
+        pipeline.addFirst("decompresser", decompresser)
                 .addFirst("splitter", new MessageLengthDecoder());
     }
 

@@ -6,7 +6,10 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 import puregero.multipaper.mastermessagingprotocol.messages.masterbound.CallDataStorageMessage;
 import puregero.multipaper.mastermessagingprotocol.messages.serverbound.KeyValueStringMapMessageReply;
 import puregero.multipaper.mastermessagingprotocol.messages.serverbound.NullableStringMessageReply;
+import puregero.multipaper.server.FileLocker;
 import puregero.multipaper.server.ServerConnection;
+import puregero.multipaper.server.cluster.MasterCluster;
+import puregero.multipaper.server.cluster.Replication;
 
 import java.io.*;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -34,7 +37,9 @@ public class CallDataStorageHandler {
                 throw new IllegalArgumentException("Unexpected result: " + result + " (" + result.getClass().getName() + ")");
             }
         }).exceptionally(throwable -> {
-            throwable.printStackTrace();
+            if (MasterCluster.isActive()) {
+                throwable.printStackTrace();
+            }
             return null;
         });
     }
@@ -99,7 +104,16 @@ public class CallDataStorageHandler {
         return B;
     }
 
+    /** This master takes over, the file is newer than what it knows. */
+    public static synchronized void reload() {
+        yaml = null;
+    }
+
     private static synchronized void scheduleSave() {
+        if (MasterCluster.hasPeers()) {
+            saveYaml(); // the standby masters have to know it before it is confirmed
+            return;
+        }
         if (saveFuture == null || saveFuture.isDone()) {
             saveFuture = CompletableFuture.runAsync(CallDataStorageHandler::saveYaml, CompletableFuture.delayedExecutor(15, TimeUnit.SECONDS));
         }
@@ -118,13 +132,23 @@ public class CallDataStorageHandler {
                 new Yaml(options).dump(yaml, writer);
             }
 
-            try {
-                Files.move(tempFile, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING);
-            }
+            CompletableFuture<?>[] copied = new CompletableFuture[1];
+            FileLocker.locked(file.toFile(), () -> {
+                MasterCluster.requireActive();
+                try {
+                    Files.move(tempFile, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING);
+                }
+                copied[0] = Replication.file(file.toFile(), Files.readAllBytes(file));
+            });
+            copied[0].join();
         } catch (IOException e) {
             e.printStackTrace();
+            if (MasterCluster.hasPeers()) {
+                MasterCluster.diskFailed();
+                throw new java.io.UncheckedIOException(e); // not confirmed
+            }
         }
     }
 

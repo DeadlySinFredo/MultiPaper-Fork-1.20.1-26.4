@@ -169,7 +169,8 @@ public class MultiPaper {
     }
 
     public static void sendTickTime(long time, double tps) {
-        getConnection().send(new WriteTickTimeMessage(time, (float) tps));
+        // 0: the others and the proxies of the master send no players to a server that is stopping
+        getConnection().send(new WriteTickTimeMessage(time, MinecraftServer.getServer().isRunning() ? (float) tps : 0));
     }
 
     public static CompletableFuture<Boolean> sendPlayerConnect(ServerPlayer player) {
@@ -485,7 +486,8 @@ public class MultiPaper {
     public static void writePlayer(String world, String uuid, CompoundTag compoundTag) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         NbtIo.writeCompressed(compoundTag, buffer);
-        getConnection().send(new WritePlayerMessage(world, uuid, buffer.toByteArray()), message -> { /* do nothing */ });
+        CompletableFuture<Void> written = PlayerHandover.lastWrite = new CompletableFuture<>();
+        getConnection().send(new WritePlayerMessage(world, uuid, buffer.toByteArray()), message -> written.complete(null));
     }
 
     public static String readAdvancements(String world, String uuid) {

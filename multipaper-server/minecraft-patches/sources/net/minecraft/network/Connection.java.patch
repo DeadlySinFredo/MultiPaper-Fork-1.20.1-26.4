@@ -9,6 +9,22 @@
  public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
      private static final float AVERAGE_PACKETS_SMOOTHING = 0.75F;
      private static final Logger LOGGER = LogUtils.getLogger();
+@@ -71,6 +_,7 @@
+     public java.util.UUID spoofedUUID;
+     public com.mojang.authlib.properties.Property[] spoofedProfile;
+     public boolean preparing = true;
++    public volatile boolean released = false; // MultiPaper - the player went on to another server, the proxy is about to close this
+     // Spigot end
+     private volatile @Nullable PacketListener disconnectListener;
+     private volatile @Nullable PacketListener packetListener;
+@@ -607,6 +_,7 @@
+     private static int currTick; // Paper - Buffer joins to world
+     private static int tickSecond; // Purpur - Max joins per second
+     public void tick() {
++        if (this.released) { puregero.multipaper.PlayerHandover.tick(this); return; } // MultiPaper
+         this.flushQueue();
+         // Paper start - Buffer joins to world
+         if (Connection.currTick != net.minecraft.server.MinecraftServer.currentTick) {
 @@ -680,6 +_,9 @@
      public void disconnect(final DisconnectionDetails details) {
          this.preparing = false; // Spigot

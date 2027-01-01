@@ -8,7 +8,7 @@ import puregero.multipaper.MultiPaper;
 
 /**
  * Tick rate, freeze and steps of the {@code /tick} command, sent whenever a server changes them. The receiving servers
- * take them over without sending them on. A sprint stays on the server it was started on.
+ * take them over without sending them on. Sprints: {@link TickSprintPacket}.
  */
 public class TickStatePacket extends ExternalServerPacket {
 
@@ -39,25 +39,34 @@ public class TickStatePacket extends ExternalServerPacket {
 
     @Override
     public void handle(ExternalServerConnection connection) {
-        MultiPaper.runSync(() -> {
+        MultiPaper.runSync(() -> withoutSending(() -> {
             ServerTickRateManager manager = MinecraftServer.getServer().tickRateManager();
-            applying = true;
-            try {
-                if (manager.tickrate() != rate) {
-                    manager.setTickRate(rate);
-                }
-                if (manager.isFrozen() != frozen) {
-                    manager.setFrozen(frozen);
-                }
-                if (steps > 0) {
-                    manager.stepGameIfPaused(steps);
-                } else {
-                    manager.stopStepping();
-                }
-            } finally {
-                applying = false;
+            if (manager.tickrate() != rate) {
+                manager.setTickRate(rate);
             }
-        });
+            // Another server may finish a sprint earlier; this one freezes again at the end of its own
+            if (manager.isFrozen() != frozen && !manager.isSprinting()) {
+                manager.setFrozen(frozen);
+            }
+            if (steps > 0) {
+                manager.stepGameIfPaused(steps);
+            } else {
+                manager.stopStepping();
+            }
+        }));
+    }
+
+    static void withoutSending(Runnable change) {
+        applying = true;
+        try {
+            change.run();
+        } finally {
+            applying = false;
+        }
+    }
+
+    static boolean isApplying() {
+        return applying;
     }
 
     /** Called by ServerTickRateManager after a change on this server. */

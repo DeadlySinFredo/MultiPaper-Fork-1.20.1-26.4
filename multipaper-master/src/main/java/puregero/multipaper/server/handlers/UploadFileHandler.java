@@ -17,8 +17,7 @@ public class UploadFileHandler {
         File file = new File("synced-server-files", message.path);
         FileLocker.createLockAsync(file).thenAcceptAsync(lock -> {
             try {
-                FileLocker.writeBytes(file, message.data);
-                file.setLastModified(message.lastModified);
+                FileLocker.writeBytes(file, message.data, message.lastModified);
 
                 connection.sendReply(new BooleanMessageReply(true), message);
 
@@ -44,7 +43,7 @@ public class UploadFileHandler {
                 completableFuture.thenRun(() -> {
                     lock.complete(null);
                 });
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 e.printStackTrace();
                 lock.complete(null);
             }

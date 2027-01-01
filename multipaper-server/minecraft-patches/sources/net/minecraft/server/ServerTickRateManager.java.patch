@@ -13,3 +13,19 @@
      }
  
      public boolean stepGameIfPaused(final int ticks) {
+@@ -61,6 +_,7 @@
+ 
+     public boolean stopSprinting() {
+         if (this.remainingSprintTicks > 0L) {
++            puregero.multipaper.externalserverprotocol.TickSprintPacket.onSprint(0L); // MultiPaper - sync /tick sprint
+             this.finishTickSprint();
+             return true;
+         } else {
+@@ -82,6 +_,7 @@
+         this.remainingSprintTicks = time;
+         this.previousIsFrozen = this.isFrozen();
+         this.setFrozen(false);
++        puregero.multipaper.externalserverprotocol.TickSprintPacket.onSprint(this.scheduledCurrentSprintTicks); // MultiPaper - sync /tick sprint
+         return interrupted;
+     }
+ 

@@ -28,6 +28,7 @@ public class ServerBoundProtocol extends Protocol<ServerBoundMessage> {
         addMessage(NullableStringMessageReply.class, NullableStringMessageReply::new);
         addMessage(KeyValueStringMapMessageReply.class, KeyValueStringMapMessageReply::new);
         addMessage(IntegerPairMessageReply.class, IntegerPairMessageReply::new);
+        addMessage(ServerBoundClusterMessage.class, ServerBoundClusterMessage::new); // keep it last: older versions do not know it
     }
 
 }
