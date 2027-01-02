@@ -16,9 +16,9 @@ its own release with a ready-to-run server jar and a matching MultiPaper-Master 
 | 1.21.4 | [`ver/1.21.4`](../../tree/ver/1.21.4) | Purpur 1.21.4 | 21 | [v1.21.4-4](../../releases/tag/v1.21.4-4) |
 | 1.21.11 | [`ver/1.21.11`](../../tree/ver/1.21.11) | Purpur 1.21.11 | 21 | [v1.21.11-4](../../releases/tag/v1.21.11-4) |
 | 26.1.2 | [`ver/26.1.2`](../../tree/ver/26.1.2) | Purpur 26.1.2 | 25 | [v26.1.2-4](../../releases/tag/v26.1.2-4) |
-| 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2-4](../../releases/tag/v26.2-4) |
-| 26.3 | [`ver/26.3`](../../tree/ver/26.3) | Purpur 26.3 | 25 | [v26.3-4](../../releases/tag/v26.3-4) |
-| 26.4 | [`ver/26.4`](../../tree/ver/26.4) (also `main`) | Purpur 26.4 | 25 | [v26.4-4](../../releases/tag/v26.4-4) |
+| 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2-5](../../releases/tag/v26.2-5) |
+| 26.3 | [`ver/26.3`](../../tree/ver/26.3) | Purpur 26.3 | 25 | [v26.3-5](../../releases/tag/v26.3-5) |
+| 26.4 | [`ver/26.4`](../../tree/ver/26.4) (also `main`) | Purpur 26.4 | 25 | [v26.4-5](../../releases/tag/v26.4-5) |
 
 ### How it differs from the original MultiPaper
 
@@ -39,7 +39,7 @@ What stays the same: several servers run one world, and the master stores it and
 support several servers themselves.
 
 **Update to the `-4` releases: servers and master together.** A server from a `-4` release needs a master from a `-4`
-release. Older releases lose a block when a piston next to a server border pulls it, see "New in the `-4` releases" below.
+or `-5` release. Older releases lose a block when a piston next to a server border pulls it, see "New in the `-4` releases" below.
 
 ### Running
 
@@ -124,6 +124,12 @@ before the new one lets them in.
 - **1.21.4 and later:** region writes reach the master again (Moonrise `finishWrite`).
 - **1.20.6:** the player chunk loader waits for a chunk that is being reloaded with
   another server's data instead of crashing.
+
+### Fixed in the `-5` releases (26.2, 26.3 and 26.4)
+
+- **Master:** the first player who joined a brand-new world was rejected once (`Tried to access entity ID before ID
+  assignment`). Only the master has changed, the server jars are the same files as in the `-4` releases. Versions up to
+  26.1.2 do not have this problem.
 
 ### New in the `-4` releases
 
