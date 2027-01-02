@@ -16,7 +16,7 @@ its own release with a ready-to-run server jar and a matching MultiPaper-Master 
 | 1.21.4 | [`ver/1.21.4`](../../tree/ver/1.21.4) | Purpur 1.21.4 | 21 | [v1.21.4-4](../../releases/tag/v1.21.4-4) |
 | 1.21.11 | [`ver/1.21.11`](../../tree/ver/1.21.11) | Purpur 1.21.11 | 21 | [v1.21.11-4](../../releases/tag/v1.21.11-4) |
 | 26.1.2 | [`ver/26.1.2`](../../tree/ver/26.1.2) | Purpur 26.1.2 | 25 | [v26.1.2-4](../../releases/tag/v26.1.2-4) |
-| 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2-4](../../releases/tag/v26.2-4) |
+| 26.2 | [`ver/26.2`](../../tree/ver/26.2) | Purpur 26.2 | 25 | [v26.2-5](../../releases/tag/v26.2-5) |
 | 26.3 | [`ver/26.3`](../../tree/ver/26.3) | Purpur 26.3 | 25 | [v26.3-4](../../releases/tag/v26.3-4) |
 | 26.4 | [`ver/26.4`](../../tree/ver/26.4) (also `main`) | Purpur 26.4 | 25 | [v26.4-4](../../releases/tag/v26.4-4) |
 
