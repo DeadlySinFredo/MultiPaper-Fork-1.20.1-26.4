@@ -58,7 +58,8 @@ public class RequestEntityIdBlockHandler {
             e.printStackTrace();
         }
 
-        lastBlock = new AtomicInteger(0);
+        // Not 0: Minecraft 26.2 takes the id 0 for "no id yet" and rejects the player who gets it.
+        lastBlock = new AtomicInteger(1);
     }
 
     private static synchronized void saveLastBlock() {
